@@ -161,7 +161,7 @@ export const SiteSettingsView: React.FC<SiteSettingsViewProps> = ({
               >
                 {OFFICIAL_BRANCHES.map((b) => (
                   <option key={b.name} value={b.name}>
-                    {b.name} ({b.code}) — {b.city}
+                    {b.name} ({b.code}) — {b.location}
                   </option>
                 ))}
               </select>

@@ -74,7 +74,7 @@ export const GoogleAuthModal: React.FC = () => {
     const branchObj = OFFICIAL_BRANCHES.find(b => b.name === selectedBranchForGoogle) || OFFICIAL_BRANCHES[1];
     await signInWithActualGoogle({
       preferredBranchName: branchObj.name,
-      preferredRole: branchObj.managerRole || "Branch Manager"
+      preferredRole: "Graphic Artist"
     });
   };
 

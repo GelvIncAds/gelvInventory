@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
-import { GoogleUser, BranchRequest } from "../types";
+import { BranchRequest } from "../types";
 import { useAuth } from "../context/AuthContext";
+import { hasAdminDbAccess } from "../utils/roleAccess";
 import {
   User,
   Mail,
@@ -176,9 +177,13 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                   {user.name}
                 </h1>
-                {isAdmin && (
+                {hasAdminDbAccess(user.role) && isAdmin ? (
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                    HQ Administrator
+                    Admin DB Authorized
+                  </span>
+                ) : (
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+                    Standard Branch Access
                   </span>
                 )}
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
@@ -363,10 +368,10 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
                   >
                     <div>
                       <div className="flex items-center space-x-2">
-                        <span className="font-mono font-bold text-white">{req.requestNumber}</span>
+                        <span className="font-mono font-bold text-white">{req.id}</span>
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            req.status === "Approved" || req.status === "Dispatched"
+                            req.status === "Approved & Dispatched" || req.status === "Completed"
                               ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                               : req.status === "Declined"
                               ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"

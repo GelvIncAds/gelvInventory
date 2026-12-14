@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { EmployeeAccount } from "../types";
-import { OFFICIAL_BRANCHES, COMPANY_ROLES, MANAGER_ROLES_CATALOG } from "../data/branches";
+import { OFFICIAL_BRANCHES } from "../data/branches";
+import { useAuth } from "../context/AuthContext";
+import { hasAdminDbAccess, getRoleAccessMeta, ROLES_BY_HIERARCHY } from "../utils/roleAccess";
 import {
   Users,
   UserPlus,
@@ -38,11 +40,20 @@ interface AdminEmployeeManagerProps {
 }
 
 export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSwitchToRecovery }) => {
+  const { user } = useAuth();
   const [employees, setEmployees] = useState<EmployeeAccount[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [branchFilter, setBranchFilter] = useState<string>("All");
   const [statusFilter, setStatusFilter] = useState<string>("All");
+  const [accessFilter, setAccessFilter] = useState<"All" | "AdminDB" | "Standard">("All");
+
+  const getAdminHeaders = (extra: Record<string, string> = {}): Record<string, string> => {
+    const headers: Record<string, string> = { ...extra };
+    if (user?.email) headers["x-user-email"] = user.email;
+    if (user?.role) headers["x-user-role"] = user.role;
+    return headers;
+  };
 
   // Modal states
   const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
@@ -86,7 +97,9 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
   const fetchEmployees = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch("/api/admin/employees");
+      const res = await fetch("/api/admin/employees", {
+        headers: getAdminHeaders(),
+      });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
@@ -243,7 +256,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
         // Edit API
         const res = await fetch(`/api/admin/employees/${editingEmployee.id}`, {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
+          headers: getAdminHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify(formData),
         });
         const json = await res.json();
@@ -255,7 +268,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
         // Create API
         const res = await fetch("/api/admin/employees", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: getAdminHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify(formData),
         });
         const json = await res.json();
@@ -375,9 +388,28 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
     
     const matchesBranch = branchFilter === "All" || emp.branchName === branchFilter || emp.branchCode === branchFilter;
     const matchesStatus = statusFilter === "All" || emp.status === statusFilter;
+    const empHasAdmin = hasAdminDbAccess(emp.role);
+    const matchesAccess =
+      accessFilter === "All" ||
+      (accessFilter === "AdminDB" && empHasAdmin) ||
+      (accessFilter === "Standard" && !empHasAdmin);
 
-    return matchesSearch && matchesBranch && matchesStatus;
+    return matchesSearch && matchesBranch && matchesStatus && matchesAccess;
   });
+
+  if (user && !hasAdminDbAccess(user.role)) {
+    return (
+      <div className="bg-slate-900 border border-rose-500/30 rounded-3xl p-8 text-center space-y-3 shadow-xl">
+        <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mx-auto">
+          <Lock className="w-6 h-6" />
+        </div>
+        <h3 className="text-lg font-black text-white">Employee Accounts &amp; Admin DB Restricted</h3>
+        <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
+          Your role (<strong className="text-white">{user.role}</strong>) does not have Admin DB access. Only roles <strong className="text-amber-300">Admin</strong> (Admin Assistant / Executive) or higher (<strong className="text-amber-300">Branch Manager</strong>, <strong className="text-amber-300">Operations Manager</strong>, <strong className="text-amber-300">CEO</strong>) are permitted.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -446,10 +478,25 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
               {employees.filter(e => e.status === "Locked" || e.status === "Suspended").length}
             </span>
           </div>
-          <div className="bg-slate-950/60 p-3.5 rounded-2xl border border-slate-800/60">
-            <span className="text-[11px] font-bold text-blue-400 block uppercase tracking-wider">Official Branches</span>
-            <span className="text-xl font-black text-blue-400 mt-1 block">{OFFICIAL_BRANCHES.length}</span>
+          <div className="bg-slate-950/60 p-3.5 rounded-2xl border border-indigo-500/30">
+            <span className="text-[11px] font-bold text-indigo-400 block uppercase tracking-wider">Admin DB Authorized</span>
+            <span className="text-xl font-black text-indigo-300 mt-1 block">
+              {employees.filter(e => hasAdminDbAccess(e.role)).length}
+            </span>
           </div>
+        </div>
+
+        {/* Role-Based Admin DB Policy Notice */}
+        <div className="mt-4 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div className="flex items-start sm:items-center space-x-2.5 text-amber-200">
+            <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
+            <span>
+              <strong className="text-amber-300">Admin DB Clearance Rule:</strong> Only <strong className="text-white">Admin</strong> roles (<span className="text-amber-200">Admin Assistant, Admin Executive</span>) and higher (<span className="text-amber-200">Branch Manager, Operations Manager, CEO</span>) receive Admin DB Portal access.
+            </span>
+          </div>
+          <span className="text-[11px] font-mono text-amber-300/80 shrink-0">
+            {employees.filter(e => !hasAdminDbAccess(e.role)).length} Standard Staff
+          </span>
         </div>
       </div>
 
@@ -467,6 +514,19 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+          <div className="flex items-center space-x-1.5 bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-800 text-xs">
+            <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
+            <select
+              value={accessFilter}
+              onChange={(e) => setAccessFilter(e.target.value as any)}
+              className="bg-transparent text-slate-200 focus:outline-none text-xs font-semibold cursor-pointer"
+            >
+              <option value="All" className="bg-slate-900">All Access Levels</option>
+              <option value="AdminDB" className="bg-slate-900">Admin DB Access (Admin+ / Mgr / CEO)</option>
+              <option value="Standard" className="bg-slate-900">Standard Branch Only (No Admin DB)</option>
+            </select>
+          </div>
+
           <div className="flex items-center space-x-1.5 bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-800 text-xs">
             <Building2 className="w-3.5 h-3.5 text-slate-400" />
             <select
@@ -579,10 +639,23 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                         </div>
                       </td>
 
-                      {/* Role & Department */}
+                      {/* Role & Admin DB Clearance */}
                       <td className="py-3.5 px-4">
                         <div className="font-bold text-blue-300">{emp.role}</div>
                         <div className="text-[11px] text-slate-500">{emp.department || "Operations"}</div>
+                        <div className="mt-1">
+                          {hasAdminDbAccess(emp.role) ? (
+                            <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold">
+                              <ShieldCheck className="w-3 h-3" />
+                              <span>Admin DB Access</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-slate-800/80 border border-slate-700 text-slate-400 text-[10px] font-semibold">
+                              <Lock className="w-2.5 h-2.5" />
+                              <span>Standard Only (No Admin DB)</span>
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       {/* Status */}
@@ -757,10 +830,36 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                     onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-blue-500 cursor-pointer"
                   >
-                    {MANAGER_ROLES_CATALOG.map(r => (
-                      <option key={r} value={r} className="bg-slate-900">{r}</option>
+                    {ROLES_BY_HIERARCHY.map(r => (
+                      <option key={r} value={r} className="bg-slate-900">
+                        {r} {hasAdminDbAccess(r) ? "— Admin DB Access" : "— Branch Only"}
+                      </option>
                     ))}
                   </select>
+                  {(() => {
+                    const meta = getRoleAccessMeta(formData.role);
+                    return (
+                      <div
+                        className={`mt-2 px-3 py-2 rounded-xl border text-[11px] flex items-center space-x-2 ${
+                          meta.hasAccess
+                            ? "bg-amber-500/10 border-amber-500/30 text-amber-200"
+                            : "bg-slate-950 border-slate-800 text-slate-400"
+                        }`}
+                      >
+                        {meta.hasAccess ? (
+                          <ShieldCheck className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        ) : (
+                          <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                        )}
+                        <span>
+                          <strong className={meta.hasAccess ? "text-amber-300" : "text-slate-300"}>
+                            {meta.badgeText}:
+                          </strong>{" "}
+                          {meta.description}
+                        </span>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 

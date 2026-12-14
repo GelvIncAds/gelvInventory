@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { Navbar } from "./components/Navbar";
 import { CatalogView } from "./components/CatalogView";
@@ -9,14 +9,18 @@ import { UserReservations } from "./components/UserReservations";
 import { BranchRequestPortal } from "./components/BranchRequestPortal";
 import { GoogleAuthModal } from "./components/GoogleAuthModal";
 import { AdminPasscodeModal } from "./components/AdminPasscodeModal";
+import { UserProfileView } from "./components/UserProfileView";
+import { SiteSettingsView } from "./components/SiteSettingsView";
+import { hasAdminDbAccess } from "./utils/roleAccess";
 import { AdItem } from "./types";
 import { INITIAL_INVENTORY } from "./data/initialInventory";
 import { CheckCircle2, X } from "lucide-react";
 
 function MainApp() {
-  const { user, isAdmin, authSuccessMessage, setAuthSuccessMessage } = useAuth();
+  const { user, isAdmin, authSuccessMessage, setAuthSuccessMessage, redirectToProfileTrigger } = useAuth();
   
-  const [activeTab, setActiveTab] = useState<"catalog" | "requests" | "admin">("catalog");
+  const [activeTab, setActiveTab] = useState<"catalog" | "requests" | "admin" | "profile" | "settings">("catalog");
+  const prevUserRef = useRef(user);
   const [items, setItems] = useState<AdItem[]>(() => INITIAL_INVENTORY);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
@@ -109,12 +113,30 @@ function MainApp() {
     return () => clearInterval(timer);
   }, [autoRefresh, fetchInventory]);
 
-  // Redirect non-admin users if trying to access admin tab directly
+  const canUseAdminDb = Boolean(isAdmin && (!user || hasAdminDbAccess(user.role)));
+
+  // Redirect non-admin or ineligible-role users if trying to access admin tab directly
   useEffect(() => {
-    if (!isAdmin && activeTab === "admin") {
+    if (!canUseAdminDb && activeTab === "admin") {
       setActiveTab("catalog");
     }
-  }, [isAdmin, activeTab]);
+  }, [canUseAdminDb, activeTab]);
+
+  // Forward to Profile view when user signs in or triggers profile redirect while logged in
+  useEffect(() => {
+    if (!prevUserRef.current && user) {
+      setActiveTab("profile");
+    } else if (!user && (activeTab === "profile" || activeTab === "settings")) {
+      setActiveTab("catalog");
+    }
+    prevUserRef.current = user;
+  }, [user, activeTab]);
+
+  useEffect(() => {
+    if (redirectToProfileTrigger > 0 && user) {
+      setActiveTab("profile");
+    }
+  }, [redirectToProfileTrigger, user]);
 
   // Admin Manual Stock Change
   const handleUpdateStock = async (itemId: string, newStock: number, reason?: string) => {
@@ -262,7 +284,7 @@ function MainApp() {
           />
         )}
 
-        {activeTab === "admin" && isAdmin && (
+        {activeTab === "admin" && canUseAdminDb && (
           <AdminPortal
             items={items}
             onUpdateStock={handleUpdateStock}
@@ -270,6 +292,18 @@ function MainApp() {
             onDeleteItem={handleDeleteItem}
             onResetDatabase={handleResetDatabase}
             onRefresh={() => fetchInventory(true)}
+          />
+        )}
+
+        {activeTab === "profile" && (
+          <UserProfileView onNavigate={setActiveTab} />
+        )}
+
+        {activeTab === "settings" && (
+          <SiteSettingsView
+            onNavigate={setActiveTab}
+            autoRefresh={autoRefresh}
+            setAutoRefresh={setAutoRefresh}
           />
         )}
       </main>

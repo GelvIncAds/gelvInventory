@@ -14,6 +14,7 @@ import {
 } from "../lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { OFFICIAL_BRANCHES } from "../data/branches";
+import { hasAdminDbAccess } from "../utils/roleAccess";
 
 interface AuthContextType {
   user: GoogleUser | null;
@@ -108,6 +109,64 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem("gelv_admin_mode", String(isAdmin));
   }, [isAdmin]);
 
+  // Enforce role-based Admin DB access whenever user session changes
+  useEffect(() => {
+    if (user && !hasAdminDbAccess(user.role)) {
+      if (isAdmin) {
+        setIsAdmin(false);
+      }
+    }
+  }, [user, isAdmin]);
+
+  // Helper to resolve authoritative employee role & branch from Employee Accounts Portal DB
+  const resolveEmployeeRecord = async (email: string): Promise<{
+    role?: string;
+    branchName?: string;
+    branchCode?: string;
+    name?: string;
+    status?: string;
+  } | null> => {
+    try {
+      const res = await fetch(`/api/auth/employee-role?email=${encodeURIComponent(email.trim().toLowerCase())}`);
+      if (!res.ok) return null;
+      const json = await res.json();
+      if (json.success && json.found && json.data) {
+        return json.data;
+      }
+    } catch {
+      // Static fallback / offline
+    }
+    return null;
+  };
+
+  // Sync currently logged-in user's role with Employee Accounts Portal on load
+  useEffect(() => {
+    if (!user?.email) return;
+    let cancelled = false;
+    resolveEmployeeRecord(user.email).then((emp) => {
+      if (cancelled || !emp) return;
+      const updatedRole = emp.role || user.role;
+      const updatedBranch = emp.branchName || user.branchName;
+      const updatedCode = emp.branchCode || user.branchCode;
+      if (updatedRole !== user.role || updatedBranch !== user.branchName || updatedCode !== user.branchCode) {
+        setUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                role: updatedRole,
+                branchName: updatedBranch,
+                branchCode: updatedCode,
+              }
+            : null
+        );
+      }
+      setIsAdmin(hasAdminDbAccess(updatedRole));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.email]);
+
   const openSignInModal = () => {
     // If user is already logged in, do not show login screen; forward straight to their profile
     if (user) {
@@ -173,16 +232,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
           let branchName = isUserAdmin ? "GELV INC Advertising" : "Great Print & Sign";
           let branchCode = isUserAdmin ? "GELV-01" : "GPS-02";
-          let role = isUserAdmin ? "CEO" : "Branch Manager";
+          let role = isUserAdmin ? "CEO" : "Graphic Artist";
+
+          const empRecord = await resolveEmployeeRecord(userEmail);
+          if (empRecord) {
+            if (empRecord.branchName) branchName = empRecord.branchName;
+            if (empRecord.branchCode) branchCode = empRecord.branchCode;
+            if (empRecord.role) role = empRecord.role;
+          }
 
           if (userSnap.exists()) {
             const data = userSnap.data();
-            if (data.branchName) branchName = data.branchName;
-            if (data.branchCode) branchCode = data.branchCode;
-            if (data.role) role = data.role;
+            if (!empRecord?.branchName && data.branchName) branchName = data.branchName;
+            if (!empRecord?.branchCode && data.branchCode) branchCode = data.branchCode;
+            if (!empRecord?.role && data.role) role = data.role;
           } else {
             // Seed user profile
-            const branchObj = OFFICIAL_BRANCHES.find(b => b.name === branchName) || OFFICIAL_BRANCHES[0];
             await setDoc(userDocRef, {
               id: fbUser.uid,
               name: fbUser.displayName || userEmail.split("@")[0],
@@ -198,7 +263,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
           const resolvedUser: GoogleUser = {
             id: fbUser.uid,
-            name: fbUser.displayName || userEmail.split("@")[0],
+            name: empRecord?.name || fbUser.displayName || userEmail.split("@")[0],
             email: userEmail,
             picture: fbUser.photoURL || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(fbUser.displayName || userEmail)}`,
             givenName: fbUser.displayName ? fbUser.displayName.split(" ")[0] : userEmail.split("@")[0],
@@ -208,23 +273,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           };
 
           setUser(resolvedUser);
-          if (isUserAdmin) {
-            setIsAdmin(true);
-          }
+          setIsAdmin(hasAdminDbAccess(role));
         } catch (err) {
           console.warn("Firestore user sync warning:", err);
+          const empRecord = await resolveEmployeeRecord(userEmail);
+          const fallbackRole = empRecord?.role || (isUserAdmin ? "CEO" : "Graphic Artist");
           const resolvedUser: GoogleUser = {
             id: fbUser.uid,
-            name: fbUser.displayName || userEmail.split("@")[0],
+            name: empRecord?.name || fbUser.displayName || userEmail.split("@")[0],
             email: userEmail,
             picture: fbUser.photoURL || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(fbUser.displayName || userEmail)}`,
             givenName: fbUser.displayName ? fbUser.displayName.split(" ")[0] : userEmail.split("@")[0],
-            branchName: isUserAdmin ? "GELV INC Advertising" : "Great Print & Sign",
-            branchCode: isUserAdmin ? "GELV-01" : "GPS-02",
-            role: isUserAdmin ? "CEO" : "Branch Manager",
+            branchName: empRecord?.branchName || (isUserAdmin ? "GELV INC Advertising" : "Great Print & Sign"),
+            branchCode: empRecord?.branchCode || (isUserAdmin ? "GELV-01" : "GPS-02"),
+            role: fallbackRole,
           };
           setUser(resolvedUser);
-          if (isUserAdmin) setIsAdmin(true);
+          setIsAdmin(hasAdminDbAccess(fallbackRole));
         }
       } else if (!fbUser) {
         // If not logged into Firebase, don't force mock session unless user had signed in
@@ -328,7 +393,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       setUser(signedUpUser);
-      if (isUserAdmin) setIsAdmin(true);
+      setIsAdmin(hasAdminDbAccess(signedUpUser.role));
 
       setAuthSuccessMessage(`Account created successfully! Welcome, ${name}.`);
       setShowAuthModal(false);
@@ -365,16 +430,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         let branchName = isUserAdmin ? "GELV INC Advertising" : "Great Print & Sign";
         let branchCode = isUserAdmin ? "GELV-01" : "GPS-02";
-        let role = isUserAdmin ? "CEO" : "Branch Manager";
+        let role = isUserAdmin ? "CEO" : "Graphic Artist";
+
+        const empRecord = await resolveEmployeeRecord(normalizedEmail);
+        if (empRecord) {
+          if (empRecord.branchName) branchName = empRecord.branchName;
+          if (empRecord.branchCode) branchCode = empRecord.branchCode;
+          if (empRecord.role) role = empRecord.role;
+        }
 
         try {
           const userDocRef = doc(db, "users", fbUser.uid);
           const userSnap = await getDoc(userDocRef);
           if (userSnap.exists()) {
             const data = userSnap.data();
-            if (data.branchName) branchName = data.branchName;
-            if (data.branchCode) branchCode = data.branchCode;
-            if (data.role) role = data.role;
+            if (!empRecord?.branchName && data.branchName) branchName = data.branchName;
+            if (!empRecord?.branchCode && data.branchCode) branchCode = data.branchCode;
+            if (!empRecord?.role && data.role) role = data.role;
           }
           await setDoc(userDocRef, { lastLogin: new Date().toISOString() }, { merge: true });
         } catch (e) {
@@ -383,7 +455,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         signedInUser = {
           id: fbUser.uid,
-          name: fbUser.displayName || normalizedEmail.split("@")[0],
+          name: empRecord?.name || fbUser.displayName || normalizedEmail.split("@")[0],
           email: normalizedEmail,
           picture: fbUser.photoURL || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(fbUser.displayName || normalizedEmail)}`,
           givenName: fbUser.displayName ? fbUser.displayName.split(" ")[0] : normalizedEmail.split("@")[0],
@@ -450,7 +522,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       setUser(signedInUser);
-      if (isUserAdmin) setIsAdmin(true);
+      setIsAdmin(hasAdminDbAccess(signedInUser.role));
 
       setAuthSuccessMessage(`Welcome back, ${signedInUser.name}!`);
       setShowAuthModal(false);
@@ -475,10 +547,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const userEmail = fbUser.email?.toLowerCase() || "";
       const isUserAdmin = ADMIN_EMAILS.includes(userEmail);
 
-      let branchName = options?.preferredBranchName || (isUserAdmin ? "GELV INC Advertising" : "Great Print & Sign");
+      const empRecord = await resolveEmployeeRecord(userEmail);
+      let branchName = empRecord?.branchName || options?.preferredBranchName || (isUserAdmin ? "GELV INC Advertising" : "Great Print & Sign");
       const branchObj = OFFICIAL_BRANCHES.find(b => b.name === branchName) || OFFICIAL_BRANCHES[1];
-      let branchCode = branchObj.code;
-      let role = options?.preferredRole || (isUserAdmin ? "CEO" : (branchObj.managerRole || "Branch Manager"));
+      let branchCode = empRecord?.branchCode || branchObj.code;
+      let role = empRecord?.role || options?.preferredRole || (isUserAdmin ? "CEO" : "Graphic Artist");
 
       try {
         const userDocRef = doc(db, "users", fbUser.uid);
@@ -498,7 +571,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const signedInGoogleUser: GoogleUser = {
         id: fbUser.uid,
-        name: fbUser.displayName || userEmail.split("@")[0],
+        name: empRecord?.name || fbUser.displayName || userEmail.split("@")[0],
         email: userEmail,
         picture: fbUser.photoURL || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(fbUser.displayName || userEmail)}`,
         givenName: fbUser.displayName ? fbUser.displayName.split(" ")[0] : userEmail.split("@")[0],
@@ -508,9 +581,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
 
       setUser(signedInGoogleUser);
-      if (isUserAdmin) {
-        setIsAdmin(true);
-      }
+      setIsAdmin(hasAdminDbAccess(role));
       setAuthSuccessMessage(`Signed in as ${signedInGoogleUser.name}`);
       setShowAuthModal(false);
     } catch (error: any) {
@@ -561,6 +632,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const toggleAdminMode = () => {
+    if (user && !hasAdminDbAccess(user.role)) {
+      setIsAdmin(false);
+      setShowAdminPasscodeModal(true);
+      return;
+    }
     if (isAdmin) {
       setIsAdmin(false);
     } else {
@@ -569,6 +645,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const verifyAndEnableAdmin = (passcode: string): boolean => {
+    if (user && !hasAdminDbAccess(user.role)) {
+      setIsAdmin(false);
+      return false;
+    }
     const cleaned = passcode.trim().toLowerCase();
     if (
       cleaned === "admin123" || 
@@ -616,6 +696,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setAuthError,
         authSuccessMessage,
         setAuthSuccessMessage,
+        redirectToProfileTrigger,
+        triggerProfileRedirect,
       }}
     >
       {children}

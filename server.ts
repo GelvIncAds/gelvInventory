@@ -31,6 +31,28 @@ let employeesDb: EmployeeAccount[] = [];
 
 const VALID_CATEGORIES = ['Tarpaulin', 'Panaflex', 'Stickers', 'Photopapers', 'Paperstocks', 'Inks', 'Films'];
 
+const ADMIN_DB_ROLES = new Set([
+  "Admin Assistant",
+  "Admin Executive",
+  "Branch Manager",
+  "Operations Manager",
+  "CEO",
+]);
+
+function hasAdminDbAccess(role?: string | null): boolean {
+  if (!role || typeof role !== "string") return false;
+  const trimmed = role.trim();
+  if (!trimmed) return false;
+  if (ADMIN_DB_ROLES.has(trimmed)) return true;
+  const lower = trimmed.toLowerCase();
+  return (
+    lower.includes("ceo") ||
+    lower.includes("chief executive") ||
+    lower.includes("manager") ||
+    lower.includes("admin")
+  );
+}
+
 // Helper to write individual JSON file for every provisioned employee/user
 function saveUserProvisioningJson(user: EmployeeAccount, provisionedBy = "HQ Administrator"): { filename: string; filePath: string; payload: any } {
   try {
@@ -51,6 +73,7 @@ function saveUserProvisioningJson(user: EmployeeAccount, provisionedBy = "HQ Adm
       branchName: user.branchName,
       branchCode: user.branchCode,
       role: user.role,
+      adminDbAccess: hasAdminDbAccess(user.role),
       department: user.department || "Operations",
       phone: user.phone || "",
       status: user.status || "Active",
@@ -136,7 +159,11 @@ function loadData() {
       saveData();
     }
 
-    // Ensure all employees in the database have their JSON provisioning file written
+    // Ensure all employees carry adminDbAccess flag and have their JSON provisioning file written
+    employeesDb = employeesDb.map((emp) => ({
+      ...emp,
+      adminDbAccess: hasAdminDbAccess(emp.role),
+    }));
     employeesDb.forEach((emp) => {
       saveUserProvisioningJson(emp, "System Bootstrapping & Directory Initialization");
     });
@@ -302,7 +329,65 @@ async function startServer() {
 
   app.use(express.json());
 
+  // Role-based Admin DB access guard for /api/admin/* endpoints when caller identity headers are provided
+  app.use("/api/admin", (req, res, next) => {
+    const publicAuthPaths = [
+      "/employees/verify-login",
+      "/employees/sync-user",
+    ];
+    if (publicAuthPaths.includes(req.path) || req.path.startsWith("/provisioned-users/by-id/")) {
+      return next();
+    }
+
+    const callerEmail = (req.headers["x-user-email"] as string | undefined)?.trim().toLowerCase();
+    const callerRole = (req.headers["x-user-role"] as string | undefined)?.trim();
+
+    if (callerEmail) {
+      const emp = employeesDb.find((e) => e.email.toLowerCase() === callerEmail);
+      const effectiveRole = emp ? emp.role : callerRole;
+      if (effectiveRole && !hasAdminDbAccess(effectiveRole)) {
+        return res.status(403).json({
+          success: false,
+          error: `Access denied: Role '${effectiveRole}' does not have Admin DB clearance. Required: Admin Assistant/Executive, Branch/Operations Manager, or CEO.`,
+        });
+      }
+    } else if (callerRole && !hasAdminDbAccess(callerRole)) {
+      return res.status(403).json({
+        success: false,
+        error: `Access denied: Role '${callerRole}' does not have Admin DB clearance.`,
+      });
+    }
+
+    next();
+  });
+
   // === API ROUTES ===
+
+  // GET /api/auth/employee-role - Resolve authoritative role & Admin DB access from Employee Directory
+  app.get("/api/auth/employee-role", (req, res) => {
+    const email = (req.query.email as string | undefined)?.trim().toLowerCase();
+    if (!email) {
+      return res.status(400).json({ success: false, error: "Email query parameter required" });
+    }
+    const emp = employeesDb.find((e) => e.email.toLowerCase() === email);
+    if (!emp) {
+      return res.json({ success: true, found: false, data: null });
+    }
+    res.json({
+      success: true,
+      found: true,
+      data: {
+        id: emp.id,
+        name: emp.name,
+        email: emp.email,
+        branchName: emp.branchName,
+        branchCode: emp.branchCode,
+        role: emp.role,
+        status: emp.status,
+        adminDbAccess: hasAdminDbAccess(emp.role),
+      },
+    });
+  });
 
   // GET /api/inventory - Search and filter inventory in real-time
   app.get("/api/inventory", (req, res) => {
@@ -1030,6 +1115,7 @@ async function startServer() {
       branchName: branchName.trim(),
       branchCode: branchCode || "GELV-01",
       role: role || "Graphic Artist",
+      adminDbAccess: hasAdminDbAccess(role || "Graphic Artist"),
       department: department || "Operations",
       phone: phone || "",
       status: (status as any) || "Active",
@@ -1081,7 +1167,10 @@ async function startServer() {
     if (email) emp.email = email.trim().toLowerCase();
     if (branchName) emp.branchName = branchName;
     if (branchCode) emp.branchCode = branchCode;
-    if (role) emp.role = role;
+    if (role) {
+      emp.role = role;
+      emp.adminDbAccess = hasAdminDbAccess(role);
+    }
     if (department !== undefined) emp.department = department;
     if (phone !== undefined) emp.phone = phone;
     if (status) emp.status = status;
@@ -1292,11 +1381,15 @@ async function startServer() {
       if (picture) existing.picture = picture;
       if (branchName && existing.branchName !== branchName) existing.branchName = branchName;
       if (branchCode && existing.branchCode !== branchCode) existing.branchCode = branchCode;
-      if (role && existing.role !== role) existing.role = role;
+      if (role && existing.role !== role) {
+        existing.role = role;
+      }
+      existing.adminDbAccess = hasAdminDbAccess(existing.role);
       saveData();
       return res.json({ success: true, message: "Employee session synced", data: existing });
     }
 
+    const assignedRole = role || "Graphic Artist";
     const newEmp: EmployeeAccount = {
       id: `EMP-${Date.now().toString().slice(-4)}`,
       uid: `uid-${Date.now()}`,
@@ -1304,7 +1397,8 @@ async function startServer() {
       email: email.trim().toLowerCase(),
       branchName: branchName || "GELV INC Advertising",
       branchCode: branchCode || "GELV-01",
-      role: role || "Graphic Artist",
+      role: assignedRole,
+      adminDbAccess: hasAdminDbAccess(assignedRole),
       department: "Branch Operations",
       status: "Active",
       authProvider: (authProvider as any) || "google",

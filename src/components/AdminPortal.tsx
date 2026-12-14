@@ -5,6 +5,8 @@ import { OFFICIAL_BRANCHES } from "../data/branches";
 import { AdminEmployeeManager } from "./AdminEmployeeManager";
 import { AdminInventoryCatalogManager } from "./AdminInventoryCatalogManager";
 import { AdminAccountRecovery } from "./AdminAccountRecovery";
+import { useAuth } from "../context/AuthContext";
+import { hasAdminDbAccess } from "../utils/roleAccess";
 import {
   Database,
   Plus,
@@ -75,6 +77,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   onResetDatabase,
   onRefresh,
 }) => {
+  const { user } = useAuth();
   const [stockInputs, setStockInputs] = useState<Record<string, number>>({});
   const [savingItemIds, setSavingItemIds] = useState<Record<string, boolean>>({});
   const [auditLogs, setAuditLogs] = useState<StockAuditLog[]>([]);
@@ -614,6 +617,20 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     downloadAnchor.click();
     downloadAnchor.remove();
   };
+
+  if (user && !hasAdminDbAccess(user.role)) {
+    return (
+      <div className="max-w-xl mx-auto py-16 text-center space-y-4 bg-slate-900 border border-rose-500/30 rounded-3xl p-8 shadow-xl">
+        <div className="w-14 h-14 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 flex items-center justify-center mx-auto">
+          <ShieldAlert className="w-7 h-7" />
+        </div>
+        <h2 className="text-xl font-black text-white">Admin DB Access Restricted</h2>
+        <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+          Your account role (<strong className="text-white">{user.role || "Branch Staff"}</strong>) does not have permission to access the Admin DB Console. Only roles <strong className="text-amber-300">Admin</strong> (Admin Assistant / Admin Executive) or higher (<strong className="text-amber-300">Branch Manager</strong>, <strong className="text-amber-300">Operations Manager</strong>, <strong className="text-amber-300">CEO</strong>) are authorized.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">

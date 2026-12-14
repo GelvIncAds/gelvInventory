@@ -77,6 +77,7 @@ export interface EmployeeAccount {
   recoveryNote?: string;
   tempPassword?: string;
   picture?: string;
+  adminDbAccess?: boolean;
 }
 
 export interface Inquiry {
