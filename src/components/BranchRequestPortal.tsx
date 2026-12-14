@@ -37,6 +37,7 @@ import { AdItem, AdCategory, BranchRequest, BranchRequestItem, GoogleUser } from
 import { generateBranchRequestPDF } from "../utils/pdfGenerator";
 import { OFFICIAL_BRANCHES, COMPANY_ROLES, MANAGER_ROLES_CATALOG } from "../data/branches";
 import { useAuth } from "../context/AuthContext";
+import { hasAdminDbAccess } from "../utils/roleAccess";
 
 interface BranchRequestPortalProps {
   items: AdItem[];
@@ -52,6 +53,7 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
   onRefreshInventory,
 }) => {
   const { isAdmin } = useAuth();
+  const canViewAllRequisitions = Boolean(user ? hasAdminDbAccess(user.role) : isAdmin);
   const [activeTab, setActiveTab] = useState<"form" | "history">("form");
 
   // Determine user branch default
@@ -154,7 +156,7 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
   // Sync with logged in user
   useEffect(() => {
     if (user) {
-      if (user.branchName && !isAdmin) {
+      if (user.branchName && !canViewAllRequisitions) {
         setSelectedBranch(user.branchName);
         if (user.branchCode) setBranchCode(user.branchCode);
       }
@@ -162,7 +164,10 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
       if (user.email) setRequesterEmail(user.email);
       if (user.role) setRequesterRole(user.role);
     }
-  }, [user, isAdmin]);
+    if (!canViewAllRequisitions) {
+      setHistoryFilterBranch("All");
+    }
+  }, [user, canViewAllRequisitions]);
 
   // Close Branch Dropdown on click outside or Escape key
   useEffect(() => {
@@ -192,20 +197,35 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
     }
   }, [items, selectedItemId]);
 
-  // Fetch History with branch parameter for non-admin
+  // Fetch History with strict role & branch isolation
   const fetchHistory = async () => {
+    if (!user && !canViewAllRequisitions) {
+      setHistory([]);
+      return;
+    }
+
     setIsLoadingHistory(true);
     try {
       let queryParam = "";
-      if (!isAdmin && user?.branchCode) {
+      if (!canViewAllRequisitions && user?.branchCode) {
         queryParam = `?branchCode=${encodeURIComponent(user.branchCode)}`;
-      } else if (!isAdmin && user?.branchName) {
+      } else if (!canViewAllRequisitions && user?.branchName) {
         queryParam = `?branchName=${encodeURIComponent(user.branchName)}`;
       }
-      const res = await fetch(`/api/branch-requests${queryParam}`);
+
+      const headers: Record<string, string> = {};
+      if (user?.email) headers["x-user-email"] = user.email;
+      if (user?.role) headers["x-user-role"] = user.role;
+      if (user?.branchCode) headers["x-user-branch-code"] = user.branchCode;
+      if (user?.branchName) headers["x-user-branch-name"] = user.branchName;
+      if (isAdmin) headers["x-admin-session"] = "true";
+
+      const res = await fetch(`/api/branch-requests${queryParam}`, { headers });
       const data = await res.json();
-      if (data.success) {
+      if (data.success && Array.isArray(data.data)) {
         setHistory(data.data);
+      } else {
+        setHistory([]);
       }
     } catch (err) {
       console.error("Error fetching branch requests history:", err);
@@ -216,7 +236,7 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
 
   useEffect(() => {
     fetchHistory();
-  }, [activeTab]);
+  }, [activeTab, user?.email, user?.role, user?.branchCode, user?.branchName, canViewAllRequisitions, isAdmin]);
 
   const handleBranchChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const bName = e.target.value;
@@ -383,19 +403,26 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
     }
   };
 
-  // Determine user branch default & accessibility
-  const userBranch = user?.branchName || "Great Print & Sign";
-  const userBranchCode = user?.branchCode || "GPS-02";
+  // Determine user branch assignment
+  const userBranch = user?.branchName || "";
+  const userBranchCode = user?.branchCode || "";
 
-  // Requisitions accessible by current user role
-  const userAccessibleHistory = isAdmin
+  // Requisitions accessible by current user role:
+  // Only Admins (Admin Assistant / Admin Executive), Managers (Branch / Operations Manager), and CEO can view all branches.
+  // Branch staff only see requisitions submitted by their own branch.
+  const userAccessibleHistory = canViewAllRequisitions
     ? history
-    : history.filter(
-        (r) =>
-          r.branchCode?.toLowerCase() === userBranchCode.toLowerCase() ||
-          r.branchName?.toLowerCase() === userBranch.toLowerCase() ||
-          (user?.email && r.requesterEmail?.toLowerCase() === user.email.toLowerCase())
-      );
+    : user
+    ? history.filter((r) => {
+        const matchesCode =
+          Boolean(userBranchCode) &&
+          r.branchCode?.toLowerCase() === userBranchCode.toLowerCase();
+        const matchesName =
+          Boolean(userBranch) &&
+          r.branchName?.toLowerCase() === userBranch.toLowerCase();
+        return matchesCode || matchesName;
+      })
+    : [];
 
   const filteredHistory = userAccessibleHistory.filter((req) => {
     const matchesSearch =
@@ -406,7 +433,7 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
 
     const matchesStatus = historyFilterStatus === "All" || req.status === historyFilterStatus;
     const matchesBranch =
-      !isAdmin ||
+      !canViewAllRequisitions ||
       historyFilterBranch === "All" ||
       req.branchName === historyFilterBranch ||
       req.branchCode === historyFilterBranch;
@@ -600,8 +627,8 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
               </div>
 
               <div className="space-y-4">
-                {/* Branch Selection Dropdown / Locked Branch for Non-Admins */}
-                {!isAdmin ? (
+                {/* Branch Selection Dropdown / Locked Branch for Non-Privileged Branch Staff */}
+                {!canViewAllRequisitions ? (
                   <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl space-y-2">
                     <div className="flex items-center justify-between">
                       <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
@@ -1399,17 +1426,23 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
               </div>
             </div>
 
-            {/* Non-Admin Branch Isolation Notice Banner */}
-            {!isAdmin && (
+            {/* Non-Admin/Manager/CEO Branch Isolation Notice Banner */}
+            {!canViewAllRequisitions && (
               <div className="bg-amber-50/90 border border-amber-200/80 p-3.5 rounded-2xl flex items-center justify-between text-xs text-amber-900">
                 <div className="flex items-center space-x-2.5">
                   <div className="w-7 h-7 rounded-xl bg-amber-500 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
                     <ShieldCheck className="w-4 h-4" />
                   </div>
                   <div>
-                    <div className="font-bold">Branch Access Restricted: {selectedBranch} ({branchCode})</div>
+                    <div className="font-bold">
+                      {user
+                        ? `Branch Access Restricted: ${userBranch}${userBranchCode ? ` (${userBranchCode})` : ""}`
+                        : "Sign In Required to View Branch Requisitions"}
+                    </div>
                     <div className="text-[11px] text-amber-800">
-                      Showing material requisitions for this branch only. Orders from other branches are strictly restricted to HQ Admin.
+                      {user
+                        ? "Showing material requisitions requested by your branch only. All-branch requisition visibility is restricted to Admins, Managers, and the CEO."
+                        : "Each branch can only view its own submitted requisitions. Please sign in with your branch account to track your branch's requests."}
                     </div>
                   </div>
                 </div>
@@ -1420,7 +1453,7 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
             )}
 
             {/* Branch Filter Chips */}
-            {isAdmin ? (
+            {canViewAllRequisitions ? (
               <div className="flex items-center space-x-2 overflow-x-auto pt-1 pb-1">
                 <span className="text-xs text-slate-500 font-bold uppercase tracking-wider shrink-0">Branch:</span>
                 <button
@@ -1460,18 +1493,18 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                   );
                 })}
               </div>
-            ) : (
+            ) : user ? (
               <div className="flex items-center space-x-2 pt-1 pb-1">
                 <span className="text-xs text-slate-500 font-bold uppercase tracking-wider shrink-0">Your Branch:</span>
                 <div className="px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-xs flex items-center space-x-2">
                   <Store className="w-3.5 h-3.5" />
-                  <span>{selectedBranch} ({branchCode})</span>
+                  <span>{userBranch}{userBranchCode ? ` (${userBranchCode})` : ""}</span>
                   <span className="text-[10px] px-1.5 py-0.2 rounded-md bg-white/20 text-white">
                     {userAccessibleHistory.length} Requisitions
                   </span>
                 </div>
               </div>
-            )}
+            ) : null}
           </div>
 
           {/* History List */}
@@ -1480,7 +1513,11 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
           ) : filteredHistory.length === 0 ? (
             <div className="p-12 text-center bg-white rounded-3xl border border-slate-200 text-slate-400 text-xs space-y-2">
               <FileText className="w-10 h-10 mx-auto text-slate-300" />
-              <div>No branch requisitions found matching your filter criteria.</div>
+              <div>
+                {!user && !canViewAllRequisitions
+                  ? "Sign in with your branch employee account to view requisitions submitted by your branch."
+                  : "No branch requisitions found matching your filter criteria."}
+              </div>
             </div>
           ) : (
             <div className="space-y-4">

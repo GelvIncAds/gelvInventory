@@ -747,14 +747,52 @@ async function startServer() {
 
   // GET /api/branch-requests
   app.get("/api/branch-requests", (req, res) => {
-    const { branchCode, branchName, email, status, isAdmin } = req.query;
+    const { branchCode, branchName, email, status } = req.query;
+    const callerEmail = (req.headers["x-user-email"] as string | undefined)?.trim().toLowerCase();
+    const callerRole = (req.headers["x-user-role"] as string | undefined)?.trim();
+    const callerBranchCode = (req.headers["x-user-branch-code"] as string | undefined)?.trim();
+    const callerBranchName = (req.headers["x-user-branch-name"] as string | undefined)?.trim();
+    const callerAdminSession = (req.headers["x-admin-session"] as string | undefined)?.trim() === "true";
+
+    const matchedEmp = callerEmail
+      ? employeesDb.find((e) => e.email.toLowerCase() === callerEmail)
+      : undefined;
+
+    const effectiveRole = matchedEmp ? matchedEmp.role : callerRole;
+    const effectiveBranchCode = matchedEmp?.branchCode || callerBranchCode;
+    const effectiveBranchName = matchedEmp?.branchName || callerBranchName;
+
+    // Exceptions: Admins (Admin Assistant / Admin Executive), Managers (Branch / Operations Manager), and CEO can view all requisitions.
+    // Also allow explicit admin-passcode HQ sessions when no non-privileged employee identity is bound.
+    const canViewAllRequisitions = Boolean(
+      (effectiveRole && hasAdminDbAccess(effectiveRole)) ||
+      (!callerEmail && !callerRole && callerAdminSession)
+    );
+
     let list = [...branchRequestsDb];
 
-    // Non-admin branch isolation: if branchCode or branchName is specified, filter strictly
-    if (branchCode && typeof branchCode === "string" && branchCode !== "All") {
-      list = list.filter(r => r.branchCode.toLowerCase() === branchCode.toLowerCase());
-    } else if (branchName && typeof branchName === "string" && branchName !== "All") {
-      list = list.filter(r => r.branchName.toLowerCase() === branchName.toLowerCase());
+    if (!canViewAllRequisitions) {
+      // Strict branch isolation: branch staff only see requisitions from their own assigned branch
+      if (!effectiveBranchCode && !effectiveBranchName) {
+        return res.json({ success: true, count: 0, scope: "unauthenticated", data: [] });
+      }
+
+      list = list.filter((r) => {
+        const matchesCode =
+          Boolean(effectiveBranchCode) &&
+          r.branchCode.toLowerCase() === effectiveBranchCode!.toLowerCase();
+        const matchesName =
+          Boolean(effectiveBranchName) &&
+          r.branchName.toLowerCase() === effectiveBranchName!.toLowerCase();
+        return matchesCode || matchesName;
+      });
+    } else {
+      // Privileged roles (Admin, Manager, CEO) can filter across any branch or view all
+      if (branchCode && typeof branchCode === "string" && branchCode !== "All") {
+        list = list.filter(r => r.branchCode.toLowerCase() === branchCode.toLowerCase());
+      } else if (branchName && typeof branchName === "string" && branchName !== "All") {
+        list = list.filter(r => r.branchName.toLowerCase() === branchName.toLowerCase());
+      }
     }
 
     if (email && typeof email === "string" && email !== "All") {
@@ -765,7 +803,12 @@ async function startServer() {
       list = list.filter(r => r.status === status);
     }
 
-    res.json({ success: true, count: list.length, data: list });
+    res.json({
+      success: true,
+      count: list.length,
+      scope: canViewAllRequisitions ? "all" : "branch",
+      data: list,
+    });
   });
 
   // POST /api/branch-requests - Create a new branch item request to HQ

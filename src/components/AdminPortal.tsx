@@ -195,7 +195,13 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
   const fetchBranchRequests = async () => {
     try {
-      const res = await fetch("/api/branch-requests");
+      const headers: Record<string, string> = {
+        "x-admin-session": "true",
+      };
+      if (user?.email) headers["x-user-email"] = user.email;
+      if (user?.role) headers["x-user-role"] = user.role;
+
+      const res = await fetch("/api/branch-requests", { headers });
       const json = await res.json();
       if (json.success) {
         setBranchRequests(json.data);

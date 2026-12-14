@@ -84,14 +84,24 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
     const fetchRequests = async () => {
       setIsLoadingRequests(true);
       try {
-        const res = await fetch("/api/branch-requests");
+        const headers: Record<string, string> = {};
+        if (user.email) headers["x-user-email"] = user.email;
+        if (user.role) headers["x-user-role"] = user.role;
+        if (user.branchCode) headers["x-user-branch-code"] = user.branchCode;
+        if (user.branchName) headers["x-user-branch-name"] = user.branchName;
+        if (isAdmin) headers["x-admin-session"] = "true";
+
+        const res = await fetch("/api/branch-requests", { headers });
         const json = await res.json();
         if (json.success && Array.isArray(json.data)) {
-          const matching = json.data.filter(
-            (r: BranchRequest) =>
-              (r.requesterEmail && r.requesterEmail.toLowerCase() === user.email.toLowerCase()) ||
-              (r.branchName && user.branchName && r.branchName.toLowerCase() === user.branchName.toLowerCase())
-          );
+          const canViewAll = hasAdminDbAccess(user.role);
+          const matching = canViewAll
+            ? json.data
+            : json.data.filter(
+                (r: BranchRequest) =>
+                  (user.branchCode && r.branchCode && r.branchCode.toLowerCase() === user.branchCode.toLowerCase()) ||
+                  (user.branchName && r.branchName && r.branchName.toLowerCase() === user.branchName.toLowerCase())
+              );
           setUserRequests(matching.slice(0, 5));
         }
       } catch (err) {
