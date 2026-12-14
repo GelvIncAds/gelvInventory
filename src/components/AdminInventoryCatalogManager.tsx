@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from "react";
 import { AdItem, AdCategory } from "../types";
 import { OFFICIAL_BRANCHES } from "../data/branches";
+import { useAuth } from "../context/AuthContext";
+import { buildAdminSubStrainHeaders } from "../admin/adminApiClient";
 import {
   Layers,
   Search,
@@ -40,7 +42,9 @@ const CATEGORIES: (AdCategory | 'All')[] = [
   'Photopapers',
   'Paperstocks',
   'Inks',
-  'Films'
+  'Films',
+  'Tape',
+  'Miscellaneous'
 ];
 
 export const AdminInventoryCatalogManager: React.FC<AdminInventoryCatalogManagerProps> = ({
@@ -51,6 +55,7 @@ export const AdminInventoryCatalogManager: React.FC<AdminInventoryCatalogManager
   onOpenCalibration,
   onRefresh,
 }) => {
+  const { user, isAdmin } = useAuth();
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [selectedBranch, setSelectedBranch] = useState<string>("All");
@@ -114,7 +119,7 @@ export const AdminInventoryCatalogManager: React.FC<AdminInventoryCatalogManager
 
       const res = await fetch(`/api/admin/inventory/${editingItem.id}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: buildAdminSubStrainHeaders(user, isAdmin, { "Content-Type": "application/json" }),
         body: JSON.stringify(updatedPayload),
       });
       const json = await res.json();

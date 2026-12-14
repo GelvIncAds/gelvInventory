@@ -1,9 +1,8 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { Navbar } from "./components/Navbar";
 import { CatalogView } from "./components/CatalogView";
 import { ItemDetailModal } from "./components/ItemDetailModal";
-import { AdminPortal } from "./components/AdminPortal";
 import { CampaignCalculator } from "./components/CampaignCalculator";
 import { UserReservations } from "./components/UserReservations";
 import { BranchRequestPortal } from "./components/BranchRequestPortal";
@@ -12,14 +11,29 @@ import { AdminPasscodeModal } from "./components/AdminPasscodeModal";
 import { UserProfileView } from "./components/UserProfileView";
 import { SiteSettingsView } from "./components/SiteSettingsView";
 import { hasAdminDbAccess } from "./utils/roleAccess";
+import { buildAdminSubStrainHeaders } from "./admin/adminApiClient";
+import { isAdminSubStrainPath, getAdminTabFromPath, AdminSubStrainTab } from "./admin/adminRoutes";
 import { AdItem } from "./types";
 import { INITIAL_INVENTORY } from "./data/initialInventory";
 import { CheckCircle2, X } from "lucide-react";
 
+const AdminSubStrainRoot = React.lazy(() => import("./admin/AdminSubStrainRoot"));
+
 function MainApp() {
   const { user, isAdmin, authSuccessMessage, setAuthSuccessMessage, redirectToProfileTrigger } = useAuth();
   
-  const [activeTab, setActiveTab] = useState<"catalog" | "requests" | "admin" | "profile" | "settings">("catalog");
+  const [activeTab, setActiveTab] = useState<"catalog" | "requests" | "admin" | "profile" | "settings">(() => {
+    if (typeof window !== "undefined" && isAdminSubStrainPath(window.location.pathname)) {
+      return "admin";
+    }
+    return "catalog";
+  });
+  const [initialAdminSubTab] = useState<AdminSubStrainTab>(() => {
+    if (typeof window !== "undefined" && isAdminSubStrainPath(window.location.pathname)) {
+      return getAdminTabFromPath(window.location.pathname);
+    }
+    return "employees";
+  });
   const prevUserRef = useRef(user);
   const [items, setItems] = useState<AdItem[]>(() => INITIAL_INVENTORY);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -115,11 +129,41 @@ function MainApp() {
 
   const canUseAdminDb = Boolean(isAdmin && (!user || hasAdminDbAccess(user.role)));
 
-  // Redirect non-admin or ineligible-role users if trying to access admin tab directly
+  // Redirect non-admin or ineligible-role users if trying to access admin sub-strain directly
   useEffect(() => {
     if (!canUseAdminDb && activeTab === "admin") {
       setActiveTab("catalog");
+      if (typeof window !== "undefined" && isAdminSubStrainPath(window.location.pathname)) {
+        window.history.replaceState({}, "", "/");
+      }
     }
+  }, [canUseAdminDb, activeTab]);
+
+  // Keep browser URL synchronized when leaving Admin Sub-Strain for main user tabs
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (activeTab !== "admin" && isAdminSubStrainPath(window.location.pathname)) {
+      window.history.pushState({}, "", "/");
+    }
+  }, [activeTab]);
+
+  // Handle browser back/forward between main app and /admin/* sub-strain
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handlePopState = () => {
+      if (isAdminSubStrainPath(window.location.pathname)) {
+        if (canUseAdminDb) {
+          setActiveTab("admin");
+        } else {
+          window.history.replaceState({}, "", "/");
+          setActiveTab("catalog");
+        }
+      } else if (activeTab === "admin") {
+        setActiveTab("catalog");
+      }
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
   }, [canUseAdminDb, activeTab]);
 
   // Forward to Profile view when user signs in or triggers profile redirect while logged in
@@ -143,7 +187,7 @@ function MainApp() {
     try {
       const res = await fetch(`/api/admin/inventory/${itemId}/stock`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: buildAdminSubStrainHeaders(user, isAdmin, { "Content-Type": "application/json" }),
         body: JSON.stringify({
           newStock,
           updatedBy: isAdmin ? "Admin Portal" : user ? user.name : "System User",
@@ -165,7 +209,7 @@ function MainApp() {
   const handleAddItem = async (newItemData: Partial<AdItem>) => {
     const res = await fetch("/api/admin/inventory", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: buildAdminSubStrainHeaders(user, isAdmin, { "Content-Type": "application/json" }),
       body: JSON.stringify(newItemData),
     });
     const json = await res.json();
@@ -179,6 +223,7 @@ function MainApp() {
   const handleDeleteItem = async (itemId: string) => {
     const res = await fetch(`/api/admin/inventory/${itemId}`, {
       method: "DELETE",
+      headers: buildAdminSubStrainHeaders(user, isAdmin),
     });
     const json = await res.json();
     if (!json.success) {
@@ -189,7 +234,10 @@ function MainApp() {
 
   // Admin Reset Database
   const handleResetDatabase = async () => {
-    const res = await fetch("/api/admin/reset", { method: "POST" });
+    const res = await fetch("/api/admin/reset", {
+      method: "POST",
+      headers: buildAdminSubStrainHeaders(user, isAdmin),
+    });
     const json = await res.json();
     if (!json.success) {
       throw new Error(json.error || "Failed to reset database");
@@ -285,14 +333,24 @@ function MainApp() {
         )}
 
         {activeTab === "admin" && canUseAdminDb && (
-          <AdminPortal
-            items={items}
-            onUpdateStock={handleUpdateStock}
-            onAddItem={handleAddItem}
-            onDeleteItem={handleDeleteItem}
-            onResetDatabase={handleResetDatabase}
-            onRefresh={() => fetchInventory(true)}
-          />
+          <Suspense
+            fallback={
+              <div className="p-12 text-center bg-slate-900 border border-slate-800 rounded-3xl text-amber-300 text-xs font-bold">
+                Loading Admin Sub-Strain workspace...
+              </div>
+            }
+          >
+            <AdminSubStrainRoot
+              items={items}
+              onUpdateStock={handleUpdateStock}
+              onAddItem={handleAddItem}
+              onDeleteItem={handleDeleteItem}
+              onResetDatabase={handleResetDatabase}
+              onRefresh={() => fetchInventory(true)}
+              onExitSubStrain={() => setActiveTab("catalog")}
+              initialSubTab={initialAdminSubTab}
+            />
+          </Suspense>
         )}
 
         {activeTab === "profile" && (

@@ -5,7 +5,9 @@ export type AdCategory =
   | 'Photopapers'
   | 'Paperstocks'
   | 'Inks'
-  | 'Films';
+  | 'Films'
+  | 'Tape'
+  | 'Miscellaneous';
 
 export interface AdItemSpecs {
   resolution?: string;

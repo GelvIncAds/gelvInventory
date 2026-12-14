@@ -46,6 +46,8 @@ const CATEGORIES: (AdCategory | "All")[] = [
   "Paperstocks",
   "Inks",
   "Films",
+  "Tape",
+  "Miscellaneous",
 ];
 
 export const CatalogView: React.FC<CatalogViewProps> = ({

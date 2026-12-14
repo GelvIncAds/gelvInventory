@@ -29,7 +29,7 @@ let inquiriesDb: Inquiry[] = [];
 let branchRequestsDb: BranchRequest[] = [];
 let employeesDb: EmployeeAccount[] = [];
 
-const VALID_CATEGORIES = ['Tarpaulin', 'Panaflex', 'Stickers', 'Photopapers', 'Paperstocks', 'Inks', 'Films'];
+const VALID_CATEGORIES = ['Tarpaulin', 'Panaflex', 'Stickers', 'Photopapers', 'Paperstocks', 'Inks', 'Films', 'Tape', 'Miscellaneous'];
 
 const ADMIN_DB_ROLES = new Set([
   "Admin Assistant",
@@ -329,7 +329,7 @@ async function startServer() {
 
   app.use(express.json());
 
-  // Role-based Admin DB access guard for /api/admin/* endpoints when caller identity headers are provided
+  // Admin Sub-Strain access guard for /api/admin/* endpoints
   app.use("/api/admin", (req, res, next) => {
     const publicAuthPaths = [
       "/employees/verify-login",
@@ -341,24 +341,85 @@ async function startServer() {
 
     const callerEmail = (req.headers["x-user-email"] as string | undefined)?.trim().toLowerCase();
     const callerRole = (req.headers["x-user-role"] as string | undefined)?.trim();
+    const callerAdminSession = (req.headers["x-admin-session"] as string | undefined)?.trim() === "true";
 
     if (callerEmail) {
       const emp = employeesDb.find((e) => e.email.toLowerCase() === callerEmail);
       const effectiveRole = emp ? emp.role : callerRole;
-      if (effectiveRole && !hasAdminDbAccess(effectiveRole)) {
+      if (!effectiveRole || !hasAdminDbAccess(effectiveRole)) {
         return res.status(403).json({
           success: false,
-          error: `Access denied: Role '${effectiveRole}' does not have Admin DB clearance. Required: Admin Assistant/Executive, Branch/Operations Manager, or CEO.`,
+          error: `Access denied: Role '${effectiveRole || "Standard User"}' does not have Admin Sub-Strain clearance. Required: Admin Assistant/Executive, Branch/Operations Manager, or CEO.`,
         });
       }
-    } else if (callerRole && !hasAdminDbAccess(callerRole)) {
-      return res.status(403).json({
-        success: false,
-        error: `Access denied: Role '${callerRole}' does not have Admin DB clearance.`,
-      });
+      (req as any).adminSubStrain = {
+        subStrainActive: true,
+        email: callerEmail,
+        role: effectiveRole,
+        branchCode: emp?.branchCode || (req.headers["x-user-branch-code"] as string | undefined) || "GELV-01",
+      };
+      return next();
     }
 
-    next();
+    if (callerRole) {
+      if (!hasAdminDbAccess(callerRole)) {
+        return res.status(403).json({
+          success: false,
+          error: `Access denied: Role '${callerRole}' does not have Admin Sub-Strain clearance.`,
+        });
+      }
+      (req as any).adminSubStrain = {
+        subStrainActive: true,
+        role: callerRole,
+      };
+      return next();
+    }
+
+    if (callerAdminSession) {
+      (req as any).adminSubStrain = {
+        subStrainActive: true,
+        role: "HQ Admin Passcode Session",
+      };
+      return next();
+    }
+
+    return res.status(403).json({
+      success: false,
+      error: "Admin Sub-Strain access denied: Valid Admin, Manager, CEO role or HQ Admin clearance required.",
+    });
+  });
+
+  // GET /api/admin/substrain/status - Verify and return Admin Sub-Strain clearance metadata
+  app.get("/api/admin/substrain/status", (req, res) => {
+    const ctx = (req as any).adminSubStrain || { subStrainActive: true, role: "HQ Admin" };
+    const roleLower = String(ctx.role || "").toLowerCase();
+    const clearanceRank = roleLower.includes("ceo")
+      ? 5
+      : roleLower.includes("operations manager")
+      ? 4
+      : roleLower.includes("manager")
+      ? 3
+      : 2;
+
+    res.json({
+      success: true,
+      subStrainActive: true,
+      role: ctx.role,
+      tierLabel:
+        clearanceRank >= 5
+          ? "Executive Tier"
+          : clearanceRank >= 3
+          ? "Management Tier"
+          : "Admin Tier",
+      clearanceRank,
+      permissions: {
+        viewAllRequisitions: true,
+        manageEmployees: true,
+        manageInventory: true,
+        resetDatabase: true,
+        recoverAccounts: true,
+      },
+    });
   });
 
   // === API ROUTES ===

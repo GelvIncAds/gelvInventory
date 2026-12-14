@@ -3,6 +3,7 @@ import { EmployeeAccount } from "../types";
 import { OFFICIAL_BRANCHES } from "../data/branches";
 import { useAuth } from "../context/AuthContext";
 import { hasAdminDbAccess, getRoleAccessMeta, ROLES_BY_HIERARCHY } from "../utils/roleAccess";
+import { buildAdminSubStrainHeaders } from "../admin/adminApiClient";
 import {
   Users,
   UserPlus,
@@ -40,7 +41,7 @@ interface AdminEmployeeManagerProps {
 }
 
 export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSwitchToRecovery }) => {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [employees, setEmployees] = useState<EmployeeAccount[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -49,10 +50,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
   const [accessFilter, setAccessFilter] = useState<"All" | "AdminDB" | "Standard">("All");
 
   const getAdminHeaders = (extra: Record<string, string> = {}): Record<string, string> => {
-    const headers: Record<string, string> = { ...extra };
-    if (user?.email) headers["x-user-email"] = user.email;
-    if (user?.role) headers["x-user-role"] = user.role;
-    return headers;
+    return buildAdminSubStrainHeaders(user, isAdmin, extra);
   };
 
   // Modal states
@@ -214,7 +212,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
     try {
       const res = await fetch(`/api/admin/employees/${passwordModalEmployee.id}/set-password`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAdminHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           newPassword: quickPassword.trim(),
           adminReason: quickPasswordReason,
@@ -289,7 +287,9 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
   // View individual provisioned JSON record
   const handleViewEmployeeJson = async (emp: EmployeeAccount) => {
     try {
-      const res = await fetch(`/api/admin/provisioned-users/by-id/${emp.id}`);
+      const res = await fetch(`/api/admin/provisioned-users/by-id/${emp.id}`, {
+        headers: getAdminHeaders(),
+      });
       const json = await res.json();
       if (json.success) {
         setSelectedUserJson({ fileName: json.fileName, data: json.data });
@@ -325,7 +325,9 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
     setShowAllProvisionedFilesModal(true);
     setIsLoadingFiles(true);
     try {
-      const res = await fetch("/api/admin/provisioned-users");
+      const res = await fetch("/api/admin/provisioned-users", {
+        headers: getAdminHeaders(),
+      });
       const json = await res.json();
       if (json.success) {
         setProvisionedFilesList(json.data || []);
@@ -343,7 +345,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
     try {
       const res = await fetch(`/api/admin/employees/${emp.id}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: getAdminHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ status: nextStatus }),
       });
       const json = await res.json();
@@ -363,6 +365,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
     try {
       const res = await fetch(`/api/admin/employees/${deletingEmployee.id}`, {
         method: "DELETE",
+        headers: getAdminHeaders(),
       });
       const json = await res.json();
       if (!json.success) throw new Error(json.error || "Failed to delete employee");

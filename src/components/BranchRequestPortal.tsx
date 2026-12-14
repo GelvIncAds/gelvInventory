@@ -1138,6 +1138,8 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                           <option value="Paperstocks">Paperstocks</option>
                           <option value="Inks">Inks</option>
                           <option value="Films">Films</option>
+                          <option value="Tape">Tape</option>
+                          <option value="Miscellaneous">Miscellaneous</option>
                           <option value="Other">Other / Specialty Supplies</option>
                         </select>
                       </div>

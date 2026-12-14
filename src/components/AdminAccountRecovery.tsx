@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { EmployeeAccount } from "../types";
 import { OFFICIAL_BRANCHES } from "../data/branches";
+import { useAuth } from "../context/AuthContext";
+import { buildAdminSubStrainHeaders } from "../admin/adminApiClient";
 import {
   KeyRound,
   ShieldCheck,
@@ -36,6 +38,7 @@ export const AdminAccountRecovery: React.FC<AdminAccountRecoveryProps> = ({
   initialEmail,
   onClearInitialEmail,
 }) => {
+  const { user, isAdmin } = useAuth();
   const [employees, setEmployees] = useState<EmployeeAccount[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>(initialEmail || "");
@@ -63,7 +66,9 @@ export const AdminAccountRecovery: React.FC<AdminAccountRecoveryProps> = ({
   const fetchEmployees = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch("/api/admin/employees");
+      const res = await fetch("/api/admin/employees", {
+        headers: buildAdminSubStrainHeaders(user, isAdmin),
+      });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
@@ -120,7 +125,7 @@ export const AdminAccountRecovery: React.FC<AdminAccountRecoveryProps> = ({
     try {
       const res = await fetch(`/api/admin/employees/${selectedEmployee.id}/set-password`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: buildAdminSubStrainHeaders(user, isAdmin, { "Content-Type": "application/json" }),
         body: JSON.stringify({
           newPassword: customNewPass.trim(),
           adminReason: recoveryReason,
@@ -182,7 +187,7 @@ export const AdminAccountRecovery: React.FC<AdminAccountRecoveryProps> = ({
       // 2. Register audit log and recovery token on backend
       const res = await fetch(`/api/admin/employees/${selectedEmployee.id}/recover`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: buildAdminSubStrainHeaders(user, isAdmin, { "Content-Type": "application/json" }),
         body: JSON.stringify({
           actionType: "Password Reset & Emergency Token",
           adminReason: recoveryReason,
@@ -215,7 +220,7 @@ export const AdminAccountRecovery: React.FC<AdminAccountRecoveryProps> = ({
     try {
       const res = await fetch(`/api/admin/employees/${selectedEmployee.id}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: buildAdminSubStrainHeaders(user, isAdmin, { "Content-Type": "application/json" }),
         body: JSON.stringify({
           status: "Active",
           recoveryNote: `Admin emergency override: Unlocked on ${new Date().toLocaleString()}`,

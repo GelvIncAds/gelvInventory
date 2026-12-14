@@ -7,6 +7,8 @@ import { AdminInventoryCatalogManager } from "./AdminInventoryCatalogManager";
 import { AdminAccountRecovery } from "./AdminAccountRecovery";
 import { useAuth } from "../context/AuthContext";
 import { hasAdminDbAccess } from "../utils/roleAccess";
+import { buildAdminSubStrainHeaders } from "../admin/adminApiClient";
+import { AdminSubStrainTab } from "../admin/adminRoutes";
 import {
   Database,
   Plus,
@@ -67,6 +69,8 @@ interface AdminPortalProps {
   onDeleteItem: (itemId: string) => Promise<void>;
   onResetDatabase: () => Promise<void>;
   onRefresh: () => void;
+  controlledSubTab?: AdminSubStrainTab;
+  onSubTabChange?: (tab: AdminSubStrainTab) => void;
 }
 
 export const AdminPortal: React.FC<AdminPortalProps> = ({
@@ -76,16 +80,21 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   onDeleteItem,
   onResetDatabase,
   onRefresh,
+  controlledSubTab,
+  onSubTabChange,
 }) => {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [stockInputs, setStockInputs] = useState<Record<string, number>>({});
   const [savingItemIds, setSavingItemIds] = useState<Record<string, boolean>>({});
   const [auditLogs, setAuditLogs] = useState<StockAuditLog[]>([]);
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [branchRequests, setBranchRequests] = useState<BranchRequest[]>([]);
-  const [activeAdminTab, setActiveAdminTab] = useState<
-    "employees" | "catalog-manager" | "recovery" | "stock" | "add" | "logs" | "inquiries" | "branch-requests"
-  >("employees");
+  const [internalAdminTab, setInternalAdminTab] = useState<AdminSubStrainTab>(controlledSubTab || "employees");
+  const activeAdminTab = controlledSubTab ?? internalAdminTab;
+  const setActiveAdminTab = (nextTab: AdminSubStrainTab) => {
+    setInternalAdminTab(nextTab);
+    onSubTabChange?.(nextTab);
+  };
   const [targetRecoveryEmail, setTargetRecoveryEmail] = useState<string>("");
 
   // Branch Requests Filter State
@@ -171,7 +180,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
   const fetchAuditLogs = async () => {
     try {
-      const res = await fetch("/api/admin/audit-logs");
+      const res = await fetch("/api/admin/audit-logs", {
+        headers: buildAdminSubStrainHeaders(user, isAdmin),
+      });
       const json = await res.json();
       if (json.success) {
         setAuditLogs(json.data);
@@ -183,7 +194,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
   const fetchInquiries = async () => {
     try {
-      const res = await fetch("/api/inquiries");
+      const res = await fetch("/api/inquiries", {
+        headers: buildAdminSubStrainHeaders(user, isAdmin),
+      });
       const json = await res.json();
       if (json.success) {
         setInquiries(json.data);
@@ -195,13 +208,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
   const fetchBranchRequests = async () => {
     try {
-      const headers: Record<string, string> = {
-        "x-admin-session": "true",
-      };
-      if (user?.email) headers["x-user-email"] = user.email;
-      if (user?.role) headers["x-user-role"] = user.role;
-
-      const res = await fetch("/api/branch-requests", { headers });
+      const res = await fetch("/api/branch-requests", {
+        headers: buildAdminSubStrainHeaders(user, isAdmin),
+      });
       const json = await res.json();
       if (json.success) {
         setBranchRequests(json.data);
@@ -955,6 +964,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 <option value="Paperstocks">Paperstocks</option>
                 <option value="Inks">Inks</option>
                 <option value="Films">Films</option>
+                <option value="Tape">Tape</option>
+                <option value="Miscellaneous">Miscellaneous</option>
               </select>
 
               {/* Status Filter */}
@@ -1305,6 +1316,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   <option value="Paperstocks">Paperstocks</option>
                   <option value="Inks">Inks</option>
                   <option value="Films">Films</option>
+                  <option value="Tape">Tape</option>
+                  <option value="Miscellaneous">Miscellaneous</option>
                 </select>
               </div>
 
