@@ -32,6 +32,7 @@ let employeesDb: EmployeeAccount[] = [];
 const VALID_CATEGORIES = ['Tarpaulin', 'Panaflex', 'Stickers', 'Photopapers', 'Paperstocks', 'Inks', 'Films', 'Tape', 'Miscellaneous'];
 
 const ADMIN_DB_ROLES = new Set([
+  "Admin",
   "Admin Assistant",
   "Admin Executive",
   "Branch Manager",

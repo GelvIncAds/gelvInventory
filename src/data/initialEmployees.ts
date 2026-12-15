@@ -8,15 +8,15 @@ export const INITIAL_EMPLOYEES: EmployeeAccount[] = [
     email: "jade.gelv8@gmail.com",
     branchName: "GELV INC Advertising",
     branchCode: "GELV-01",
-    role: "Admin Assistant",
-    department: "Admin & Operations",
+    role: "Admin",
+    department: "HQ Administration",
     phone: "+63 969 036 7593",
     status: "Active",
     authProvider: "password",
     tempPassword: "Tokikaze@1",
     createdAt: "2025-01-10T08:00:00.000Z",
     lastLogin: new Date().toISOString(),
-    recoveryNote: "HQ Admin Assistant for GELV INC Advertising location."
+    recoveryNote: "HQ Admin account for GELV INC Advertising location."
   },
   {
     id: "EMP-002",

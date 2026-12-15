@@ -15,6 +15,7 @@ export const ROLE_HIERARCHY_RANK: Record<string, number> = {
   "Operations Manager": 4,
   "Branch Manager": 3,
   "Admin Executive": 2,
+  "Admin": 2,
   "Admin Assistant": 2,
   "Field Supervisor": 1,
   "Sales Executive": 1,
@@ -23,10 +24,11 @@ export const ROLE_HIERARCHY_RANK: Record<string, number> = {
   "Logistics": 0,
 };
 
-export const ADMIN_DB_MINIMUM_RANK = 2; // Admin Assistant / Admin Executive and above
+export const ADMIN_DB_MINIMUM_RANK = 2; // Admin / Admin Assistant / Admin Executive and above
 
 export const ADMIN_DB_ELIGIBLE_ROLES: readonly string[] = [
   "Admin Assistant",
+  "Admin",
   "Admin Executive",
   "Branch Manager",
   "Operations Manager",

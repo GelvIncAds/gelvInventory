@@ -11,6 +11,7 @@ export interface BranchInfo {
 export const COMPANY_ROLES = [
   "Branch Manager",
   "Graphic Artist",
+  "Admin",
   "Admin Assistant",
   "Admin Executive",
   "Sales Assistant",
@@ -33,7 +34,7 @@ export const OFFICIAL_BRANCHES: BranchInfo[] = [
     location: "Main Office - Door 11, TDRC BLDG, Sucat, Paranaque",
     badgeColor: "#2C28B5",
     managerRole: "CEO",
-    roles: ["CEO", "Operations Manager", "Admin Executive", "Admin Assistant", "Logistics"],
+    roles: ["CEO", "Operations Manager", "Admin Executive", "Admin", "Admin Assistant", "Logistics"],
     description: "Primary headquarters facility and central distribution warehouse.",
   },
   {

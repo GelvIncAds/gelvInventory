@@ -281,6 +281,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             if (!empRecord?.branchName && data.branchName) branchName = data.branchName;
             if (!empRecord?.branchCode && data.branchCode) branchCode = data.branchCode;
             if (!empRecord?.role && data.role) role = data.role;
+            if (empRecord && (data.role !== role || data.branchName !== branchName || data.branchCode !== branchCode)) {
+              await setDoc(userDocRef, {
+                branchName,
+                branchCode,
+                role,
+                lastLogin: new Date().toISOString()
+              }, { merge: true });
+            }
           } else {
             // Seed user profile
             await setDoc(userDocRef, {
@@ -487,7 +495,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             if (!empRecord?.branchCode && data.branchCode) branchCode = data.branchCode;
             if (!empRecord?.role && data.role) role = data.role;
           }
-          await setDoc(userDocRef, { lastLogin: new Date().toISOString() }, { merge: true });
+          await setDoc(userDocRef, {
+            branchName,
+            branchCode,
+            role,
+            lastLogin: new Date().toISOString()
+          }, { merge: true });
         } catch (e) {
           console.warn("Could not retrieve Firestore user record:", e);
         }

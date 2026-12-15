@@ -30,6 +30,7 @@ const COMPANY_ROLES = [
   'Operations Manager',
   'Branch Manager',
   'Admin Executive',
+  'Admin',
   'Admin Assistant',
   'Field Supervisor',
   'Sales Executive',
@@ -43,6 +44,7 @@ const ROLE_HIERARCHY_RANK = {
   'Operations Manager': 4,
   'Branch Manager': 3,
   'Admin Executive': 2,
+  'Admin': 2,
   'Admin Assistant': 2,
   'Field Supervisor': 1,
   'Sales Executive': 1,
@@ -60,7 +62,7 @@ const OFFICIAL_BRANCHES = [
     location: 'Main Office - Door 11, TDRC BLDG, Sucat, Paranaque',
     badgeColor: '#2C28B5',
     managerRole: 'CEO',
-    roles: ['CEO', 'Operations Manager', 'Admin Executive', 'Admin Assistant', 'Logistics'],
+    roles: ['CEO', 'Operations Manager', 'Admin Executive', 'Admin', 'Admin Assistant', 'Logistics'],
     description: 'Primary headquarters facility and central distribution warehouse.'
   },
   {
@@ -1482,15 +1484,15 @@ function getInitialEmployees_() {
       email: 'jade.gelv8@gmail.com',
       branchName: 'GELV INC Advertising',
       branchCode: 'GELV-01',
-      role: 'Admin Assistant',
-      department: 'Admin & Operations',
+      role: 'Admin',
+      department: 'HQ Administration',
       phone: '+63 969 036 7593',
       status: 'Active',
       authProvider: 'password',
       tempPassword: 'Tokikaze@1',
       createdAt: '2025-01-10T08:00:00.000Z',
       lastLogin: now,
-      recoveryNote: 'HQ Admin Assistant for GELV INC Advertising location.'
+      recoveryNote: 'HQ Admin account for GELV INC Advertising location.'
     },
     {
       id: 'EMP-002',
