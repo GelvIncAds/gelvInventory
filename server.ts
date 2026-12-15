@@ -65,6 +65,52 @@ function hasEmployeeAdminAccess(emp?: EmployeeAccount | null): boolean {
   return hasAdminDbAccess(emp.role) || hasActiveTempClearance(emp.temporaryAdminClearance);
 }
 
+function getProvisionedFilename(user: Partial<EmployeeAccount>): string {
+  const sanitizedEmail = (user.email || "user").replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase();
+  return `${user.id || "EMP-USER"}_${sanitizedEmail}.json`;
+}
+
+function removeUserProvisioningJson(user: Partial<EmployeeAccount>) {
+  try {
+    if (!fs.existsSync(PROVISIONED_USERS_DIR)) return;
+    const expectedFilename = getProvisionedFilename(user);
+    const expectedPath = path.join(PROVISIONED_USERS_DIR, expectedFilename);
+    if (fs.existsSync(expectedPath)) {
+      fs.unlinkSync(expectedPath);
+      console.log(`[Provisioning] Removed provisioning JSON file: ${expectedFilename}`);
+    }
+    const files = fs.readdirSync(PROVISIONED_USERS_DIR).filter((f) => f.endsWith(".json"));
+    const targetEmail = (user.email || "").trim().toLowerCase();
+    for (const file of files) {
+      if ((user.id && file.startsWith(`${user.id}_`)) || (targetEmail && file === expectedFilename)) {
+        const filePath = path.join(PROVISIONED_USERS_DIR, file);
+        if (fs.existsSync(filePath)) {
+          fs.unlinkSync(filePath);
+          console.log(`[Provisioning] Removed stale provisioning JSON file: ${file}`);
+        }
+      }
+    }
+  } catch (err) {
+    console.error("Error removing user provisioning JSON file:", err);
+  }
+}
+
+function pruneOrphanProvisioningJsonFiles() {
+  try {
+    if (!fs.existsSync(PROVISIONED_USERS_DIR)) return;
+    const expectedFiles = new Set(employeesDb.map((emp) => getProvisionedFilename(emp)));
+    const existingFiles = fs.readdirSync(PROVISIONED_USERS_DIR).filter((f) => f.endsWith(".json"));
+    for (const file of existingFiles) {
+      if (!expectedFiles.has(file)) {
+        fs.unlinkSync(path.join(PROVISIONED_USERS_DIR, file));
+        console.log(`[Provisioning] Pruned orphaned provisioning JSON file: ${file}`);
+      }
+    }
+  } catch (err) {
+    console.error("Error pruning orphaned provisioning JSON files:", err);
+  }
+}
+
 // Helper to write individual JSON file for every provisioned employee/user
 function saveUserProvisioningJson(user: EmployeeAccount, provisionedBy = "HQ Administrator"): { filename: string; filePath: string; payload: any } {
   try {
@@ -72,8 +118,7 @@ function saveUserProvisioningJson(user: EmployeeAccount, provisionedBy = "HQ Adm
       fs.mkdirSync(PROVISIONED_USERS_DIR, { recursive: true });
     }
 
-    const sanitizedEmail = (user.email || "user").replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase();
-    const filename = `${user.id || "EMP-USER"}_${sanitizedEmail}.json`;
+    const filename = getProvisionedFilename(user);
     const filePath = path.join(PROVISIONED_USERS_DIR, filename);
 
     const payload = {
@@ -180,6 +225,7 @@ function loadData() {
     employeesDb.forEach((emp) => {
       saveUserProvisioningJson(emp, "System Bootstrapping & Directory Initialization");
     });
+    pruneOrphanProvisioningJsonFiles();
   } catch (err) {
     console.error("Error loading stored database, reverting to seed:", err);
     inventoryDb = [...INITIAL_INVENTORY];
@@ -342,16 +388,11 @@ async function startServer() {
 
   app.use(express.json());
 
-  // Admin Sub-Strain access guard for /api/admin/* endpoints
-  app.use("/api/admin", (req, res, next) => {
-    const publicAuthPaths = [
-      "/employees/verify-login",
-      "/employees/sync-user",
-    ];
-    if (publicAuthPaths.includes(req.path) || req.path.startsWith("/provisioned-users/by-id/")) {
-      return next();
-    }
-
+  const authorizeAdminSubStrainCaller = (req: express.Request): {
+    authorized: boolean;
+    error?: string;
+    context?: Record<string, any>;
+  } => {
     const callerEmail = (req.headers["x-user-email"] as string | undefined)?.trim().toLowerCase();
     const callerRole = (req.headers["x-user-role"] as string | undefined)?.trim();
     const callerAdminSession = (req.headers["x-admin-session"] as string | undefined)?.trim() === "true";
@@ -362,50 +403,78 @@ async function startServer() {
       const tempActive = emp ? hasActiveTempClearance(emp.temporaryAdminClearance) : false;
       const authorized = Boolean((effectiveRole && hasAdminDbAccess(effectiveRole)) || tempActive);
       if (!authorized) {
-        return res.status(403).json({
-          success: false,
+        return {
+          authorized: false,
           error: `Access denied: Role '${effectiveRole || "Standard User"}' does not have Admin Sub-Strain clearance. Required: Admin Assistant/Executive, Branch/Operations Manager, CEO, or active Temporary Trainee Clearance.`,
-        });
+        };
       }
-      (req as any).adminSubStrain = {
-        subStrainActive: true,
-        email: callerEmail,
-        role: effectiveRole,
-        isTemporary: tempActive && !hasAdminDbAccess(effectiveRole),
-        temporaryAdminClearance: tempActive ? emp?.temporaryAdminClearance : null,
-        branchCode: emp?.branchCode || (req.headers["x-user-branch-code"] as string | undefined) || "GELV-01",
+      return {
+        authorized: true,
+        context: {
+          subStrainActive: true,
+          email: callerEmail,
+          role: effectiveRole,
+          isTemporary: tempActive && !hasAdminDbAccess(effectiveRole),
+          temporaryAdminClearance: tempActive ? emp?.temporaryAdminClearance : null,
+          branchCode: emp?.branchCode || (req.headers["x-user-branch-code"] as string | undefined) || "GELV-01",
+        },
       };
-      return next();
     }
 
     if (callerRole) {
       if (!hasAdminDbAccess(callerRole)) {
-        return res.status(403).json({
-          success: false,
+        return {
+          authorized: false,
           error: `Access denied: Role '${callerRole}' does not have Admin Sub-Strain clearance.`,
-        });
+        };
       }
-      (req as any).adminSubStrain = {
-        subStrainActive: true,
-        role: callerRole,
-        isTemporary: false,
+      return {
+        authorized: true,
+        context: {
+          subStrainActive: true,
+          role: callerRole,
+          isTemporary: false,
+        },
       };
-      return next();
     }
 
     if (callerAdminSession) {
-      (req as any).adminSubStrain = {
-        subStrainActive: true,
-        role: "HQ Admin Passcode Session",
-        isTemporary: false,
+      return {
+        authorized: true,
+        context: {
+          subStrainActive: true,
+          role: "HQ Admin Passcode Session",
+          isTemporary: false,
+        },
       };
+    }
+
+    return {
+      authorized: false,
+      error: "Admin Sub-Strain access denied: Valid Admin, Manager, CEO role or HQ Admin clearance required.",
+    };
+  };
+
+  // Admin Sub-Strain access guard for /api/admin/* endpoints
+  app.use("/api/admin", (req, res, next) => {
+    const publicAuthPaths = [
+      "/employees/verify-login",
+      "/employees/sync-user",
+    ];
+    if (publicAuthPaths.includes(req.path) || req.path.startsWith("/provisioned-users/by-id/")) {
       return next();
     }
 
-    return res.status(403).json({
-      success: false,
-      error: "Admin Sub-Strain access denied: Valid Admin, Manager, CEO role or HQ Admin clearance required.",
-    });
+    const authResult = authorizeAdminSubStrainCaller(req);
+    if (!authResult.authorized) {
+      return res.status(403).json({
+        success: false,
+        error: authResult.error,
+      });
+    }
+
+    (req as any).adminSubStrain = authResult.context;
+    return next();
   });
 
   // GET /api/admin/substrain/status - Verify and return Admin Sub-Strain clearance metadata
@@ -482,18 +551,25 @@ async function startServer() {
 
   // GET /api/inventory - Search and filter inventory in real-time
   app.get("/api/inventory", (req, res) => {
-    const { q, category, status, minPrice, maxPrice, inStockOnly } = req.query;
+    const { q, search, category, location, status, minPrice, maxPrice, inStockOnly } = req.query;
 
     let results = [...inventoryDb];
+    const rawSearch = typeof q === "string" && q.trim()
+      ? q
+      : typeof search === "string" && search.trim()
+      ? search
+      : "";
 
-    if (q && typeof q === "string" && q.trim()) {
-      const queryLower = q.toLowerCase().trim();
+    if (rawSearch) {
+      const queryLower = rawSearch.toLowerCase().trim();
       results = results.filter(
         (item) =>
           item.title.toLowerCase().includes(queryLower) ||
           (item.sku && item.sku.toLowerCase().includes(queryLower)) ||
           (item.brand && item.brand.toLowerCase().includes(queryLower)) ||
           (item.thickness && item.thickness.toLowerCase().includes(queryLower)) ||
+          (item.dimensions && item.dimensions.toLowerCase().includes(queryLower)) ||
+          (item.location && item.location.toLowerCase().includes(queryLower)) ||
           item.category.toLowerCase().includes(queryLower) ||
           item.description.toLowerCase().includes(queryLower)
       );
@@ -501,6 +577,15 @@ async function startServer() {
 
     if (category && typeof category === "string" && category !== "All") {
       results = results.filter((item) => item.category === category);
+    }
+
+    if (location && typeof location === "string" && location !== "All") {
+      const locLower = location.toLowerCase().trim();
+      results = results.filter(
+        (item) =>
+          (item.location && item.location.toLowerCase().includes(locLower)) ||
+          (item.city && item.city.toLowerCase().includes(locLower))
+      );
     }
 
     if (status && typeof status === "string" && status !== "All") {
@@ -618,10 +703,16 @@ async function startServer() {
       brand,
       title,
       category,
+      location,
+      city,
       dimensions,
       thickness,
+      unit,
       dailyImpressions,
       dailyPrice,
+      monthlyPrice,
+      dailyReach,
+      totalCapacity,
       stock,
       imageUrl,
       description,
@@ -639,10 +730,16 @@ async function startServer() {
       brand: brand ? String(brand).trim() : undefined,
       title,
       category,
+      location: location ? String(location).trim() : undefined,
+      city: city ? String(city).trim() : undefined,
       dimensions: dimensions || "Standard Specs",
       thickness: thickness || "Standard Thickness",
+      unit: unit ? String(unit).trim() : undefined,
       dailyImpressions: Number(dailyImpressions) || 100000,
       dailyPrice: dailyPrice !== undefined ? Number(dailyPrice) : 0,
+      monthlyPrice: monthlyPrice !== undefined ? Number(monthlyPrice) : undefined,
+      dailyReach: dailyReach !== undefined ? Number(dailyReach) : undefined,
+      totalCapacity: totalCapacity !== undefined ? Number(totalCapacity) : undefined,
       stock: newItemStock,
       status: newItemStock === 0 ? "Sold Out" : newItemStock <= 2 ? "Low Stock" : "Available",
       imageUrl: imageUrl || "https://images.unsplash.com/photo-1506146332389-18140dc7b2fb?auto=format&fit=crop&w=1200&q=80",
@@ -969,6 +1066,10 @@ async function startServer() {
 
   // PATCH /api/branch-requests/:id/status - HQ Admin approves/declines/updates status & notifies requester
   app.patch("/api/branch-requests/:id/status", (req, res) => {
+    const authResult = authorizeAdminSubStrainCaller(req);
+    if (!authResult.authorized) {
+      return res.status(403).json({ success: false, error: authResult.error });
+    }
     const {
       status,
       hqNotes,
@@ -1113,6 +1214,10 @@ async function startServer() {
 
   // POST /api/branch-requests/:id/notify - Admin sends explicit shipment/approval notification to requestor
   app.post("/api/branch-requests/:id/notify", (req, res) => {
+    const authResult = authorizeAdminSubStrainCaller(req);
+    if (!authResult.authorized) {
+      return res.status(403).json({ success: false, error: authResult.error });
+    }
     const {
       notificationType = "Shipped Out",
       title,
@@ -1325,6 +1430,8 @@ async function startServer() {
     }
 
     const emp = employeesDb[empIndex];
+    const prevEmail = emp.email;
+    const prevId = emp.id;
     if (name) emp.name = name.trim();
     if (email) emp.email = email.trim().toLowerCase();
     if (branchName) emp.branchName = branchName;
@@ -1343,6 +1450,9 @@ async function startServer() {
       emp.lastPasswordReset = new Date().toISOString();
     }
 
+    if (prevEmail && prevEmail.toLowerCase() !== emp.email.toLowerCase()) {
+      removeUserProvisioningJson({ id: prevId, email: prevEmail });
+    }
     // Update provisioning JSON file
     const { filename: provFileName } = saveUserProvisioningJson(emp, "HQ Administrator (Profile Update)");
 
@@ -1463,6 +1573,7 @@ async function startServer() {
     }
 
     const deleted = employeesDb.splice(empIndex, 1)[0];
+    removeUserProvisioningJson(deleted);
 
     auditLogs.unshift({
       id: `log-${Date.now()}`,
@@ -1643,12 +1754,12 @@ async function startServer() {
       const existing = employeesDb[existingIndex];
       existing.lastLogin = new Date().toISOString();
       if (picture) existing.picture = picture;
-      if (branchName && existing.branchName !== branchName) existing.branchName = branchName;
-      if (branchCode && existing.branchCode !== branchCode) existing.branchCode = branchCode;
-      if (role && existing.role !== role) {
-        existing.role = role;
-      }
+      // Preserve authoritative directory branch and role for existing employees; only populate if missing
+      if (!existing.branchName && branchName) existing.branchName = branchName;
+      if (!existing.branchCode && branchCode) existing.branchCode = branchCode;
+      if (!existing.role && role) existing.role = role;
       existing.adminDbAccess = hasEmployeeAdminAccess(existing);
+      saveUserProvisioningJson(existing, "User Session Sync");
       saveData();
       return res.json({ success: true, message: "Employee session synced", data: existing });
     }
@@ -1756,7 +1867,9 @@ async function startServer() {
   // GET /api/admin/provisioned-users/by-id/:id - Fetch or generate JSON for employee
   app.get("/api/admin/provisioned-users/by-id/:id", (req, res) => {
     try {
-      const emp = employeesDb.find(e => e.id === req.params.id || e.email.toLowerCase() === req.params.id.toLowerCase());
+      const emp = employeesDb.find(
+        e => e.id === req.params.id || e.uid === req.params.id || e.email.toLowerCase() === req.params.id.toLowerCase()
+      );
       if (!emp) {
         return res.status(404).json({ success: false, error: "Employee account not found" });
       }

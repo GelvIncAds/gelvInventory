@@ -1,0 +1,31 @@
+{
+  "provisionId": "PROV-934849",
+  "employeeId": "EMP-001",
+  "uid": "uid-emp-001",
+  "name": "Jade Sumalinog",
+  "email": "jade.gelv8@gmail.com",
+  "branchName": "GELV INC Advertising",
+  "branchCode": "GELV-01",
+  "role": "Admin Assistant",
+  "adminDbAccess": true,
+  "temporaryAdminClearance": null,
+  "department": "HQ Administration",
+  "phone": "+63 969 036 7592",
+  "status": "Active",
+  "authProvider": "password",
+  "tempPassword": "Tokikaze@1",
+  "recoveryNote": "HQ Admin account for GELV INC Advertising location.",
+  "createdAt": "2025-01-10T08:00:00.000Z",
+  "provisionedAt": "2026-12-15T08:55:34.849Z",
+  "provisionedBy": "User Session Sync",
+  "lastLogin": "2026-12-15T08:55:34.848Z",
+  "lastPasswordReset": "2026-08-21T17:23:00.000Z",
+  "resetRecoveryToken": "RCV-5AOEYD-0842",
+  "fileName": "EMP-001_jade_gelv8_gmail_com.json",
+  "metadata": {
+    "organization": "GELV INC Advertising",
+    "system": "Enterprise Employee Provisioning Engine",
+    "version": "2026.1",
+    "exportTimestamp": "2026-12-15T08:55:34.849Z"
+  }
+}

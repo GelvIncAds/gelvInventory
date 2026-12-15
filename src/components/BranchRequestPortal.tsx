@@ -155,16 +155,22 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
   const [expandedNotifReqIds, setExpandedNotifReqIds] = useState<Record<string, boolean>>({});
   const [selectedNotifModalReq, setSelectedNotifModalReq] = useState<BranchRequest | null>(null);
 
+  const lastSyncedEmailRef = useRef<string | null>(null);
+
   // Sync with logged in user
   useEffect(() => {
     if (user) {
-      if (user.branchName && !canViewAllRequisitions) {
+      const userChanged = lastSyncedEmailRef.current !== user.email;
+      if (user.branchName && (!canViewAllRequisitions || userChanged)) {
         setSelectedBranch(user.branchName);
         if (user.branchCode) setBranchCode(user.branchCode);
       }
       if (user.name) setRequesterName(user.name);
       if (user.email) setRequesterEmail(user.email);
       if (user.role) setRequesterRole(user.role);
+      lastSyncedEmailRef.current = user.email;
+    } else {
+      lastSyncedEmailRef.current = null;
     }
     if (!canViewAllRequisitions) {
       setHistoryFilterBranch("All");

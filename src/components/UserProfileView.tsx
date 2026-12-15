@@ -51,7 +51,7 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
     const fetchJson = async () => {
       setIsLoadingJson(true);
       try {
-        const lookupKey = user.id || user.email;
+        const lookupKey = user.email || user.id;
         const res = await fetch(`/api/admin/provisioned-users/by-id/${encodeURIComponent(lookupKey)}`);
         const json = await res.json();
         if (json.success && json.data) {

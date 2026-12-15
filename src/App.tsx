@@ -79,10 +79,11 @@ function MainApp() {
         setItems(json.data);
 
         // Keep modal up to date if open
-        if (selectedItemModal) {
-          const updatedSelected = json.data.find((i: AdItem) => i.id === selectedItemModal.id);
-          if (updatedSelected) setSelectedItemModal(updatedSelected);
-        }
+        setSelectedItemModal((prev) => {
+          if (!prev) return null;
+          const updatedSelected = json.data.find((i: AdItem) => i.id === prev.id);
+          return updatedSelected || prev;
+        });
       }
     } catch (err) {
       // Fallback for static environments (GitHub Pages, etc.)
@@ -111,7 +112,7 @@ function MainApp() {
       setIsLoading(false);
       setIsSyncing(false);
     }
-  }, [searchQuery, selectedCategory, selectedCity, inStockOnly, selectedItemModal]);
+  }, [searchQuery, selectedCategory, selectedCity, inStockOnly]);
 
   // Trigger fetch on filter change
   useEffect(() => {

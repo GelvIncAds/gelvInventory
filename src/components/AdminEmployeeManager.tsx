@@ -522,7 +522,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
     return matchesSearch && matchesBranch && matchesStatus && matchesAccess;
   });
 
-  if (user && !hasAdminDbAccess(user.role)) {
+  if (user && !hasAdminDbAccess(user.role, user.temporaryAdminClearance)) {
     return (
       <div className="bg-slate-900 border border-rose-500/30 rounded-3xl p-8 text-center space-y-3 shadow-xl">
         <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mx-auto">

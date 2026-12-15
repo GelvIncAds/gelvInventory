@@ -178,7 +178,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     fetchAuditLogs();
     fetchInquiries();
     fetchBranchRequests();
-  }, []);
+  }, [user?.email, isAdmin]);
 
   const fetchAuditLogs = async () => {
     try {
@@ -327,7 +327,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       if (dispatchActionType === "approve") {
         const res = await fetch(`/api/branch-requests/${dispatchModalReq.id}/status`, {
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
+          headers: buildAdminSubStrainHeaders(user, isAdmin, { "Content-Type": "application/json" }),
           body: JSON.stringify({
             status: "Approved & Dispatched",
             shippingStatus: notifyShippingStatus,
@@ -354,7 +354,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       } else if (dispatchActionType === "ship") {
         const res = await fetch(`/api/branch-requests/${dispatchModalReq.id}/notify`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: buildAdminSubStrainHeaders(user, isAdmin, { "Content-Type": "application/json" }),
           body: JSON.stringify({
             notificationType: "Shipped Out",
             title: notifySubject.trim() || `Materials Shipped Out for ${dispatchModalReq.id}`,
@@ -378,7 +378,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       } else if (dispatchActionType === "notify") {
         const res = await fetch(`/api/branch-requests/${dispatchModalReq.id}/notify`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: buildAdminSubStrainHeaders(user, isAdmin, { "Content-Type": "application/json" }),
           body: JSON.stringify({
             notificationType: "General Update",
             title: notifySubject.trim() || `Update on ${dispatchModalReq.id}`,
@@ -402,7 +402,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       } else if (dispatchActionType === "decline") {
         const res = await fetch(`/api/branch-requests/${dispatchModalReq.id}/status`, {
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
+          headers: buildAdminSubStrainHeaders(user, isAdmin, { "Content-Type": "application/json" }),
           body: JSON.stringify({
             status: "Declined",
             hqNotes: notifyMessage.trim(),
@@ -436,7 +436,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     try {
       const res = await fetch(`/api/branch-requests/${reqId}/status`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: buildAdminSubStrainHeaders(user, isAdmin, { "Content-Type": "application/json" }),
         body: JSON.stringify({
           status,
           hqNotes: notes || `Updated by HQ Admin on ${new Date().toLocaleString()}`,

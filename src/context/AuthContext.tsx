@@ -64,6 +64,13 @@ const ADMIN_EMAILS = [
   "operations@gelvinc.com"
 ];
 
+function getDefaultAdminRoleForEmail(email: string): string {
+  const normalized = email.trim().toLowerCase();
+  if (normalized === "jys@gelvinc.com") return "CEO";
+  if (normalized === "jade.gelv8@gmail.com") return "Admin";
+  return "Admin";
+}
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -267,7 +274,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
           let branchName = isUserAdmin ? "GELV INC Advertising" : "Great Print & Sign";
           let branchCode = isUserAdmin ? "GELV-01" : "GPS-02";
-          let role = isUserAdmin ? "CEO" : "Graphic Artist";
+          let role = isUserAdmin ? getDefaultAdminRoleForEmail(userEmail) : "Graphic Artist";
 
           const empRecord = await resolveEmployeeRecord(userEmail);
           if (empRecord) {
@@ -322,7 +329,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } catch (err) {
           console.warn("Firestore user sync warning:", err);
           const empRecord = await resolveEmployeeRecord(userEmail);
-          const fallbackRole = empRecord?.role || (isUserAdmin ? "CEO" : "Graphic Artist");
+          const fallbackRole = empRecord?.role || (isUserAdmin ? getDefaultAdminRoleForEmail(userEmail) : "Graphic Artist");
           const tempClearance = empRecord?.temporaryAdminClearance ?? null;
           const resolvedUser: GoogleUser = {
             id: fbUser.uid,
@@ -391,6 +398,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.warn("Could not update Firebase profile display name:", e);
       }
 
+      const existingEmp = await resolveEmployeeRecord(normalizedEmail);
+      const resolvedBranchName = existingEmp?.branchName || (isUserAdmin ? "GELV INC Advertising" : branchName);
+      const resolvedBranchCode = existingEmp?.branchCode || (isUserAdmin ? "GELV-01" : branchCode);
+      const resolvedRole = existingEmp?.role || (isUserAdmin ? getDefaultAdminRoleForEmail(normalizedEmail) : userRole);
+
       // Store in Firestore
       try {
         const userDocRef = doc(db, "users", fbUser.uid);
@@ -399,9 +411,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           name,
           email: normalizedEmail,
           picture: photoURL,
-          branchName: isUserAdmin ? "GELV INC Advertising" : branchName,
-          branchCode: isUserAdmin ? "GELV-01" : branchCode,
-          role: isUserAdmin ? "CEO" : userRole,
+          branchName: resolvedBranchName,
+          branchCode: resolvedBranchCode,
+          role: resolvedRole,
           createdAt: new Date().toISOString(),
           lastLogin: new Date().toISOString()
         }, { merge: true });
@@ -415,9 +427,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         email: normalizedEmail,
         picture: photoURL,
         givenName: name.split(" ")[0] || normalizedEmail.split("@")[0],
-        branchName: isUserAdmin ? "GELV INC Advertising" : branchName,
-        branchCode: isUserAdmin ? "GELV-01" : branchCode,
-        role: isUserAdmin ? "CEO" : userRole,
+        branchName: resolvedBranchName,
+        branchCode: resolvedBranchCode,
+        role: resolvedRole,
+        temporaryAdminClearance: existingEmp?.temporaryAdminClearance ?? null,
       };
 
       // Sync to backend to generate persistent employee record and individual JSON provisioning file
@@ -477,7 +490,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         let branchName = isUserAdmin ? "GELV INC Advertising" : "Great Print & Sign";
         let branchCode = isUserAdmin ? "GELV-01" : "GPS-02";
-        let role = isUserAdmin ? "CEO" : "Graphic Artist";
+        let role = isUserAdmin ? getDefaultAdminRoleForEmail(normalizedEmail) : "Graphic Artist";
 
         const empRecord = await resolveEmployeeRecord(normalizedEmail);
         if (empRecord) {
@@ -607,7 +620,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       let branchName = empRecord?.branchName || options?.preferredBranchName || (isUserAdmin ? "GELV INC Advertising" : "Great Print & Sign");
       const branchObj = OFFICIAL_BRANCHES.find(b => b.name === branchName) || OFFICIAL_BRANCHES[1];
       let branchCode = empRecord?.branchCode || branchObj.code;
-      let role = empRecord?.role || options?.preferredRole || (isUserAdmin ? "CEO" : "Graphic Artist");
+      let role = empRecord?.role || options?.preferredRole || (isUserAdmin ? getDefaultAdminRoleForEmail(userEmail) : "Graphic Artist");
+      const photoURL = fbUser.photoURL || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(fbUser.displayName || userEmail)}`;
 
       try {
         const userDocRef = doc(db, "users", fbUser.uid);
@@ -615,7 +629,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           id: fbUser.uid,
           name: fbUser.displayName || userEmail.split("@")[0],
           email: userEmail,
-          picture: fbUser.photoURL || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(fbUser.displayName || userEmail)}`,
+          picture: photoURL,
           branchName,
           branchCode,
           role,
@@ -625,12 +639,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.warn("Could not write user to Firestore:", err);
       }
 
+      // Sync with backend Employee Directory (provisions new Google accounts and refreshes lastLogin/picture)
+      try {
+        const syncRes = await fetch("/api/admin/employees/sync-user", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: empRecord?.name || fbUser.displayName || userEmail.split("@")[0],
+            email: userEmail,
+            branchName,
+            branchCode,
+            role,
+            picture: photoURL,
+            authProvider: "google",
+          }),
+        });
+        if (syncRes.ok) {
+          const syncJson = await syncRes.json();
+          if (syncJson.success && syncJson.data) {
+            branchName = syncJson.data.branchName || branchName;
+            branchCode = syncJson.data.branchCode || branchCode;
+            role = syncJson.data.role || role;
+          }
+        }
+      } catch (syncErr) {
+        console.warn("Google SSO backend sync warning:", syncErr);
+      }
+
       const tempClearance = empRecord?.temporaryAdminClearance ?? null;
       const signedInGoogleUser: GoogleUser = {
         id: fbUser.uid,
         name: empRecord?.name || fbUser.displayName || userEmail.split("@")[0],
         email: userEmail,
-        picture: fbUser.photoURL || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(fbUser.displayName || userEmail)}`,
+        picture: photoURL,
         givenName: fbUser.displayName ? fbUser.displayName.split(" ")[0] : userEmail.split("@")[0],
         branchName,
         branchCode,

@@ -167,7 +167,7 @@ export const AdminInventoryCatalogManager: React.FC<AdminInventoryCatalogManager
               Maintain Inventory Catalogs
             </h2>
             <p className="text-xs md:text-sm text-slate-400 mt-1 max-w-2xl">
-              Configure product specifications, dimension sizes, pricing formulas, SKU barcodes, and branch warehouse allocations for all 7 advertising material lines.
+              Configure product specifications, dimension sizes, pricing formulas, SKU barcodes, and branch warehouse allocations for all 9 advertising material lines.
             </p>
           </div>
 
@@ -196,7 +196,7 @@ export const AdminInventoryCatalogManager: React.FC<AdminInventoryCatalogManager
           </div>
           <div className="bg-slate-950/60 p-3.5 rounded-2xl border border-slate-800/60">
             <span className="text-[11px] font-bold text-emerald-400 block uppercase tracking-wider">Active Material Lines</span>
-            <span className="text-xl font-black text-emerald-400 mt-1 block">7 Substrate Types</span>
+            <span className="text-xl font-black text-emerald-400 mt-1 block">9 Substrate Types</span>
           </div>
           <div className="bg-slate-950/60 p-3.5 rounded-2xl border border-slate-800/60">
             <span className="text-[11px] font-bold text-rose-400 block uppercase tracking-wider">Low / Depleted Stock</span>

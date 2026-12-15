@@ -20,7 +20,7 @@ export const CampaignCalculator: React.FC<CampaignCalculatorProps> = ({ items, o
   };
 
   const selectedItems = items.filter((item) => selectedItemIds.includes(item.id));
-  const totalDailyPrice = selectedItems.reduce((acc, curr) => acc + curr.dailyPrice, 0);
+  const totalDailyPrice = selectedItems.reduce((acc, curr) => acc + (curr.dailyPrice || 0), 0);
   const totalDailyReach = selectedItems.reduce((acc, curr) => acc + curr.dailyImpressions, 0);
   const campaignTotalPrice = totalDailyPrice * durationDays;
   const campaignTotalImpressions = totalDailyReach * durationDays;
@@ -92,7 +92,7 @@ export const CampaignCalculator: React.FC<CampaignCalculatorProps> = ({ items, o
 
                   <div className="flex items-center justify-between border-t border-slate-100 pt-2 text-xs font-semibold">
                     <span className="text-slate-500">{(item.dailyImpressions / 1000).toFixed(0)}k reach/day</span>
-                    <span className="text-slate-900 font-extrabold">${item.dailyPrice}/day</span>
+                    <span className="text-slate-900 font-extrabold">${item.dailyPrice || 0}/day</span>
                   </div>
                 </div>
               );
