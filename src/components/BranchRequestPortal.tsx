@@ -53,7 +53,9 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
   onRefreshInventory,
 }) => {
   const { isAdmin } = useAuth();
-  const canViewAllRequisitions = Boolean(user ? hasAdminDbAccess(user.role) : isAdmin);
+  const canViewAllRequisitions = Boolean(
+    user ? hasAdminDbAccess(user.role, user.temporaryAdminClearance) : isAdmin
+  );
   const [activeTab, setActiveTab] = useState<"form" | "history">("form");
 
   // Determine user branch default

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { GoogleUser } from "../types";
+import { GoogleUser, TemporaryAdminClearance } from "../types";
 import { 
   auth, 
   googleProvider, 
@@ -14,7 +14,7 @@ import {
 } from "../lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { OFFICIAL_BRANCHES } from "../data/branches";
-import { hasAdminDbAccess } from "../utils/roleAccess";
+import { hasAdminDbAccess, hasActiveTemporaryClearance } from "../utils/roleAccess";
 
 interface AuthContextType {
   user: GoogleUser | null;
@@ -109,22 +109,48 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem("gelv_admin_mode", String(isAdmin));
   }, [isAdmin]);
 
-  // Enforce role-based Admin DB access whenever user session changes
+  // Enforce role-based / temporary Admin DB access whenever user session changes
   useEffect(() => {
-    if (user && !hasAdminDbAccess(user.role)) {
+    if (user && !hasAdminDbAccess(user.role, user.temporaryAdminClearance)) {
       if (isAdmin) {
         setIsAdmin(false);
       }
     }
   }, [user, isAdmin]);
 
-  // Helper to resolve authoritative employee role & branch from Employee Accounts Portal DB
+  // Auto-expire trainee temporary admin clearance when expiresAt passes
+  useEffect(() => {
+    const clearance = user?.temporaryAdminClearance;
+    if (!user || !clearance || !clearance.active || hasAdminDbAccess(user.role)) return;
+    const msRemaining = new Date(clearance.expiresAt).getTime() - Date.now();
+    if (msRemaining <= 0) {
+      setIsAdmin(false);
+      setUser((prev) =>
+        prev && prev.temporaryAdminClearance
+          ? { ...prev, temporaryAdminClearance: { ...prev.temporaryAdminClearance, active: false } }
+          : prev
+      );
+      return;
+    }
+    const timer = setTimeout(() => {
+      setIsAdmin(false);
+      setUser((prev) =>
+        prev && prev.temporaryAdminClearance
+          ? { ...prev, temporaryAdminClearance: { ...prev.temporaryAdminClearance, active: false } }
+          : prev
+      );
+    }, Math.min(msRemaining, 2147483647));
+    return () => clearTimeout(timer);
+  }, [user?.email, user?.role, user?.temporaryAdminClearance?.active, user?.temporaryAdminClearance?.expiresAt]);
+
+  // Helper to resolve authoritative employee role, branch & temporary clearance from Employee Accounts Portal DB
   const resolveEmployeeRecord = async (email: string): Promise<{
     role?: string;
     branchName?: string;
     branchCode?: string;
     name?: string;
     status?: string;
+    temporaryAdminClearance?: TemporaryAdminClearance | null;
   } | null> => {
     try {
       const res = await fetch(`/api/auth/employee-role?email=${encodeURIComponent(email.trim().toLowerCase())}`);
@@ -139,7 +165,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return null;
   };
 
-  // Sync currently logged-in user's role with Employee Accounts Portal on load
+  // Sync currently logged-in user's role & temporary trainee clearance with Employee Accounts Portal on load
   useEffect(() => {
     if (!user?.email) return;
     let cancelled = false;
@@ -148,7 +174,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const updatedRole = emp.role || user.role;
       const updatedBranch = emp.branchName || user.branchName;
       const updatedCode = emp.branchCode || user.branchCode;
-      if (updatedRole !== user.role || updatedBranch !== user.branchName || updatedCode !== user.branchCode) {
+      const updatedTemp = emp.temporaryAdminClearance ?? null;
+      const prevTempStr = JSON.stringify(user.temporaryAdminClearance ?? null);
+      const nextTempStr = JSON.stringify(updatedTemp);
+      if (
+        updatedRole !== user.role ||
+        updatedBranch !== user.branchName ||
+        updatedCode !== user.branchCode ||
+        prevTempStr !== nextTempStr
+      ) {
         setUser((prev) =>
           prev
             ? {
@@ -156,11 +190,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 role: updatedRole,
                 branchName: updatedBranch,
                 branchCode: updatedCode,
+                temporaryAdminClearance: updatedTemp,
               }
             : null
         );
       }
-      setIsAdmin(hasAdminDbAccess(updatedRole));
+      setIsAdmin(hasAdminDbAccess(updatedRole, updatedTemp));
     });
     return () => {
       cancelled = true;
@@ -261,6 +296,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             }, { merge: true });
           }
 
+          const tempClearance = empRecord?.temporaryAdminClearance ?? null;
           const resolvedUser: GoogleUser = {
             id: fbUser.uid,
             name: empRecord?.name || fbUser.displayName || userEmail.split("@")[0],
@@ -270,14 +306,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             branchName,
             branchCode,
             role,
+            temporaryAdminClearance: tempClearance,
           };
 
           setUser(resolvedUser);
-          setIsAdmin(hasAdminDbAccess(role));
+          setIsAdmin(hasAdminDbAccess(role, tempClearance));
         } catch (err) {
           console.warn("Firestore user sync warning:", err);
           const empRecord = await resolveEmployeeRecord(userEmail);
           const fallbackRole = empRecord?.role || (isUserAdmin ? "CEO" : "Graphic Artist");
+          const tempClearance = empRecord?.temporaryAdminClearance ?? null;
           const resolvedUser: GoogleUser = {
             id: fbUser.uid,
             name: empRecord?.name || fbUser.displayName || userEmail.split("@")[0],
@@ -287,9 +325,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             branchName: empRecord?.branchName || (isUserAdmin ? "GELV INC Advertising" : "Great Print & Sign"),
             branchCode: empRecord?.branchCode || (isUserAdmin ? "GELV-01" : "GPS-02"),
             role: fallbackRole,
+            temporaryAdminClearance: tempClearance,
           };
           setUser(resolvedUser);
-          setIsAdmin(hasAdminDbAccess(fallbackRole));
+          setIsAdmin(hasAdminDbAccess(fallbackRole, tempClearance));
         }
       } else if (!fbUser) {
         // If not logged into Firebase, don't force mock session unless user had signed in
@@ -462,6 +501,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           branchName,
           branchCode,
           role,
+          temporaryAdminClearance: empRecord?.temporaryAdminClearance ?? null,
         };
       } catch (firebaseErr: any) {
         // Fallback: Check backend database for admin-set corporate password
@@ -487,6 +527,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               branchName: emp.branchName,
               branchCode: emp.branchCode,
               role: emp.role,
+              temporaryAdminClearance: hasActiveTemporaryClearance(emp.temporaryAdminClearance)
+                ? emp.temporaryAdminClearance
+                : null,
             };
 
             // Also try creating Firebase Auth account in background so future logins succeed on Firebase too
@@ -522,7 +565,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       setUser(signedInUser);
-      setIsAdmin(hasAdminDbAccess(signedInUser.role));
+      setIsAdmin(hasAdminDbAccess(signedInUser.role, signedInUser.temporaryAdminClearance));
 
       setAuthSuccessMessage(`Welcome back, ${signedInUser.name}!`);
       setShowAuthModal(false);
@@ -569,6 +612,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.warn("Could not write user to Firestore:", err);
       }
 
+      const tempClearance = empRecord?.temporaryAdminClearance ?? null;
       const signedInGoogleUser: GoogleUser = {
         id: fbUser.uid,
         name: empRecord?.name || fbUser.displayName || userEmail.split("@")[0],
@@ -578,10 +622,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         branchName,
         branchCode,
         role,
+        temporaryAdminClearance: tempClearance,
       };
 
       setUser(signedInGoogleUser);
-      setIsAdmin(hasAdminDbAccess(role));
+      setIsAdmin(hasAdminDbAccess(role, tempClearance));
       setAuthSuccessMessage(`Signed in as ${signedInGoogleUser.name}`);
       setShowAuthModal(false);
     } catch (error: any) {
@@ -632,7 +677,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const toggleAdminMode = () => {
-    if (user && !hasAdminDbAccess(user.role)) {
+    if (user && !hasAdminDbAccess(user.role, user.temporaryAdminClearance)) {
       setIsAdmin(false);
       setShowAdminPasscodeModal(true);
       return;
@@ -645,7 +690,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const verifyAndEnableAdmin = (passcode: string): boolean => {
-    if (user && !hasAdminDbAccess(user.role)) {
+    if (user && !hasAdminDbAccess(user.role, user.temporaryAdminClearance)) {
       setIsAdmin(false);
       return false;
     }

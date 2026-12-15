@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { EmployeeAccount } from "../types";
 import { OFFICIAL_BRANCHES } from "../data/branches";
 import { useAuth } from "../context/AuthContext";
-import { hasAdminDbAccess, getRoleAccessMeta, ROLES_BY_HIERARCHY } from "../utils/roleAccess";
+import { hasAdminDbAccess, hasActiveTemporaryClearance, getRoleAccessMeta, ROLES_BY_HIERARCHY } from "../utils/roleAccess";
 import { buildAdminSubStrainHeaders } from "../admin/adminApiClient";
 import {
   Users,
@@ -47,7 +47,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [branchFilter, setBranchFilter] = useState<string>("All");
   const [statusFilter, setStatusFilter] = useState<string>("All");
-  const [accessFilter, setAccessFilter] = useState<"All" | "AdminDB" | "Standard">("All");
+  const [accessFilter, setAccessFilter] = useState<"All" | "AdminDB" | "TempClearance" | "Standard">("All");
 
   const getAdminHeaders = (extra: Record<string, string> = {}): Record<string, string> => {
     return buildAdminSubStrainHeaders(user, isAdmin, extra);
@@ -63,6 +63,14 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
   const [showQuickPassword, setShowQuickPassword] = useState<boolean>(false);
   const [copiedQuickCreds, setCopiedQuickCreds] = useState<boolean>(false);
   const [assignedCredsData, setAssignedCredsData] = useState<{ email: string; name: string; pass: string } | null>(null);
+
+  // Temporary Trainee Admin Clearance Modal state
+  const [tempClearanceEmployee, setTempClearanceEmployee] = useState<EmployeeAccount | null>(null);
+  const [tempDurationHours, setTempDurationHours] = useState<number>(8);
+  const [tempUseCustomExpiry, setTempUseCustomExpiry] = useState<boolean>(false);
+  const [tempCustomExpiresAt, setTempCustomExpiresAt] = useState<string>("");
+  const [tempClearanceReason, setTempClearanceReason] = useState<string>("Trainee Admin Onboarding & Supervised Operations");
+  const [tempClearanceError, setTempClearanceError] = useState<string | null>(null);
 
   // Provisioning JSON Viewer states
   const [selectedUserJson, setSelectedUserJson] = useState<{ fileName: string; data: any } | null>(null);
@@ -83,6 +91,8 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
     status: "Active" as 'Active' | 'Locked' | 'Suspended' | 'Pending Verification',
     tempPassword: "",
     recoveryNote: "",
+    grantTempClearance: false,
+    tempClearanceHours: 24,
   });
   const [showFormPassword, setShowFormPassword] = useState<boolean>(false);
 
@@ -160,6 +170,8 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
       status: "Active",
       tempPassword: defaultPass,
       recoveryNote: "Provisioned by HQ Administrator",
+      grantTempClearance: false,
+      tempClearanceHours: 24,
     });
     setShowFormPassword(true);
     setFormError(null);
@@ -180,9 +192,104 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
       status: emp.status,
       tempPassword: emp.tempPassword || "",
       recoveryNote: emp.recoveryNote || "",
+      grantTempClearance: hasActiveTemporaryClearance(emp.temporaryAdminClearance),
+      tempClearanceHours: 24,
     });
     setShowFormPassword(false);
     setFormError(null);
+  };
+
+  // Format Date for <input type="datetime-local" />
+  const toLocalDateTimeInput = (date: Date) => {
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  };
+
+  // Open Temporary Trainee Admin Clearance Modal
+  const handleOpenTempClearanceModal = (emp: EmployeeAccount) => {
+    setTempClearanceEmployee(emp);
+    setTempClearanceError(null);
+    setTempUseCustomExpiry(false);
+    setTempDurationHours(8);
+    const defaultCustom = emp.temporaryAdminClearance?.expiresAt && hasActiveTemporaryClearance(emp.temporaryAdminClearance)
+      ? new Date(emp.temporaryAdminClearance.expiresAt)
+      : new Date(Date.now() + 24 * 3600000);
+    setTempCustomExpiresAt(toLocalDateTimeInput(defaultCustom));
+    setTempClearanceReason(
+      emp.temporaryAdminClearance?.reason || "Trainee Admin Onboarding & Supervised Operations"
+    );
+  };
+
+  // Grant or extend Temporary Trainee Admin Clearance
+  const handleGrantTempClearance = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!tempClearanceEmployee) return;
+
+    setTempClearanceError(null);
+    setIsSubmitting(true);
+
+    try {
+      const payload: Record<string, any> = {
+        reason: tempClearanceReason.trim() || "Trainee Admin Onboarding & Supervised Operations",
+        grantedBy: user?.email || "HQ Administrator",
+      };
+
+      if (tempUseCustomExpiry) {
+        if (!tempCustomExpiresAt) {
+          throw new Error("Please select an expiration date and time.");
+        }
+        const parsed = new Date(tempCustomExpiresAt);
+        if (Number.isNaN(parsed.getTime()) || parsed.getTime() <= Date.now()) {
+          throw new Error("Custom expiration date and time must be in the future.");
+        }
+        payload.customExpiresAt = parsed.toISOString();
+      } else {
+        payload.durationHours = tempDurationHours;
+      }
+
+      const res = await fetch(`/api/admin/employees/${tempClearanceEmployee.id}/temp-clearance`, {
+        method: "POST",
+        headers: getAdminHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!json.success) {
+        throw new Error(json.error || "Failed to activate temporary admin clearance.");
+      }
+
+      showToast(json.message || `Temporary Trainee Admin Clearance activated for ${tempClearanceEmployee.name}.`);
+      setTempClearanceEmployee(json.data || null);
+      await fetchEmployees();
+    } catch (err: any) {
+      setTempClearanceError(err.message || "Failed to update temporary clearance.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Revoke Temporary Trainee Admin Clearance
+  const handleRevokeTempClearance = async (emp: EmployeeAccount) => {
+    setTempClearanceError(null);
+    setIsSubmitting(true);
+
+    try {
+      const res = await fetch(`/api/admin/employees/${emp.id}/temp-clearance`, {
+        method: "DELETE",
+        headers: getAdminHeaders(),
+      });
+      const json = await res.json();
+      if (!json.success) {
+        throw new Error(json.error || "Failed to revoke temporary admin clearance.");
+      }
+
+      showToast(json.message || `Temporary Trainee Admin Clearance revoked for ${emp.name}.`);
+      setTempClearanceEmployee(null);
+      await fetchEmployees();
+    } catch (err: any) {
+      setTempClearanceError(err.message || "Failed to revoke temporary clearance.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   // Open Quick Set Password Modal
@@ -264,10 +371,22 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
         setEditingEmployee(null);
       } else {
         // Create API
+        const createPayload: any = {
+          ...formData,
+        };
+        if (!hasAdminDbAccess(formData.role) && formData.grantTempClearance) {
+          createPayload.temporaryAdminClearance = {
+            active: true,
+            grantedAt: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + (formData.tempClearanceHours || 24) * 3600000).toISOString(),
+            grantedBy: user?.email || "HQ Administrator",
+            reason: "Trainee Admin Provisioned with Temporary Clearance",
+          };
+        }
         const res = await fetch("/api/admin/employees", {
           method: "POST",
           headers: getAdminHeaders({ "Content-Type": "application/json" }),
-          body: JSON.stringify(formData),
+          body: JSON.stringify(createPayload),
         });
         const json = await res.json();
         if (!json.success) throw new Error(json.error || "Failed to create employee");
@@ -391,10 +510,13 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
     
     const matchesBranch = branchFilter === "All" || emp.branchName === branchFilter || emp.branchCode === branchFilter;
     const matchesStatus = statusFilter === "All" || emp.status === statusFilter;
-    const empHasAdmin = hasAdminDbAccess(emp.role);
+    const empHasPermanentAdmin = hasAdminDbAccess(emp.role);
+    const empHasTempAdmin = !empHasPermanentAdmin && hasActiveTemporaryClearance(emp.temporaryAdminClearance);
+    const empHasAdmin = empHasPermanentAdmin || empHasTempAdmin;
     const matchesAccess =
       accessFilter === "All" ||
       (accessFilter === "AdminDB" && empHasAdmin) ||
+      (accessFilter === "TempClearance" && empHasTempAdmin) ||
       (accessFilter === "Standard" && !empHasAdmin);
 
     return matchesSearch && matchesBranch && matchesStatus && matchesAccess;
@@ -483,9 +605,16 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
           </div>
           <div className="bg-slate-950/60 p-3.5 rounded-2xl border border-indigo-500/30">
             <span className="text-[11px] font-bold text-indigo-400 block uppercase tracking-wider">Admin DB Authorized</span>
-            <span className="text-xl font-black text-indigo-300 mt-1 block">
-              {employees.filter(e => hasAdminDbAccess(e.role)).length}
-            </span>
+            <div className="flex items-baseline space-x-2 mt-1">
+              <span className="text-xl font-black text-indigo-300">
+                {employees.filter(e => hasAdminDbAccess(e.role, e.temporaryAdminClearance)).length}
+              </span>
+              {employees.some(e => !hasAdminDbAccess(e.role) && hasActiveTemporaryClearance(e.temporaryAdminClearance)) && (
+                <span className="text-[10px] font-bold text-violet-300 bg-violet-500/15 px-1.5 py-0.5 rounded border border-violet-500/30">
+                  {employees.filter(e => !hasAdminDbAccess(e.role) && hasActiveTemporaryClearance(e.temporaryAdminClearance)).length} Trainee Temp
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -494,11 +623,11 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
           <div className="flex items-start sm:items-center space-x-2.5 text-amber-200">
             <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
             <span>
-              <strong className="text-amber-300">Admin DB Clearance Rule:</strong> Only <strong className="text-white">Admin</strong> roles (<span className="text-amber-200">Admin Assistant, Admin Executive</span>) and higher (<span className="text-amber-200">Branch Manager, Operations Manager, CEO</span>) receive Admin DB Portal access.
+              <strong className="text-amber-300">Admin DB Clearance Rule:</strong> Permanent access applies to <strong className="text-white">Admin</strong> (<span className="text-amber-200">Admin Assistant, Admin Executive</span>) and higher (<span className="text-amber-200">Branch Manager, Operations Manager, CEO</span>). Standard staff can receive time-limited <strong className="text-violet-300">Temporary Trainee Admin Clearance</strong> via the clock action.
             </span>
           </div>
           <span className="text-[11px] font-mono text-amber-300/80 shrink-0">
-            {employees.filter(e => !hasAdminDbAccess(e.role)).length} Standard Staff
+            {employees.filter(e => !hasAdminDbAccess(e.role, e.temporaryAdminClearance)).length} Standard Staff
           </span>
         </div>
       </div>
@@ -525,7 +654,8 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
               className="bg-transparent text-slate-200 focus:outline-none text-xs font-semibold cursor-pointer"
             >
               <option value="All" className="bg-slate-900">All Access Levels</option>
-              <option value="AdminDB" className="bg-slate-900">Admin DB Access (Admin+ / Mgr / CEO)</option>
+              <option value="AdminDB" className="bg-slate-900">Admin DB Access (Permanent + Trainee Temp)</option>
+              <option value="TempClearance" className="bg-slate-900">Temporary Trainee Clearance Active</option>
               <option value="Standard" className="bg-slate-900">Standard Branch Only (No Admin DB)</option>
             </select>
           </div>
@@ -646,12 +776,22 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                       <td className="py-3.5 px-4">
                         <div className="font-bold text-blue-300">{emp.role}</div>
                         <div className="text-[11px] text-slate-500">{emp.department || "Operations"}</div>
-                        <div className="mt-1">
+                        <div className="mt-1 space-y-1">
                           {hasAdminDbAccess(emp.role) ? (
                             <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold">
                               <ShieldCheck className="w-3 h-3" />
                               <span>Admin DB Access</span>
                             </span>
+                          ) : hasActiveTemporaryClearance(emp.temporaryAdminClearance) ? (
+                            <div className="space-y-0.5">
+                              <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-violet-500/20 border border-violet-500/40 text-violet-200 text-[10px] font-bold">
+                                <Clock className="w-3 h-3 text-violet-300" />
+                                <span>Temp Admin (Trainee)</span>
+                              </span>
+                              <div className="text-[10px] text-violet-300/80 font-mono">
+                                Until {new Date(emp.temporaryAdminClearance!.expiresAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                              </div>
+                            </div>
                           ) : (
                             <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-slate-800/80 border border-slate-700 text-slate-400 text-[10px] font-semibold">
                               <Lock className="w-2.5 h-2.5" />
@@ -691,6 +831,25 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                       {/* Actions */}
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end space-x-1.5">
+                          {/* Temporary Trainee Admin Clearance Button */}
+                          {!hasAdminDbAccess(emp.role) && (
+                            <button
+                              onClick={() => handleOpenTempClearanceModal(emp)}
+                              title={
+                                hasActiveTemporaryClearance(emp.temporaryAdminClearance)
+                                  ? "Manage / Revoke Temporary Trainee Admin Clearance"
+                                  : "Grant Temporary Admin Clearance (Trainee Admin)"
+                              }
+                              className={`p-1.5 rounded-lg border transition-colors ${
+                                hasActiveTemporaryClearance(emp.temporaryAdminClearance)
+                                  ? "bg-violet-500/25 border-violet-400/50 text-violet-200 hover:bg-violet-500/35"
+                                  : "bg-violet-500/10 border-violet-500/20 text-violet-400 hover:bg-violet-500/20"
+                              }`}
+                            >
+                              <Clock className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
                           {/* View & Download Provisioning JSON Record */}
                           <button
                             onClick={() => handleViewEmployeeJson(emp)}
@@ -954,6 +1113,47 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                   Password will be active immediately and allows the employee to log in via branch portal.
                 </p>
               </div>
+
+              {/* Optional Trainee Temporary Clearance during Provisioning */}
+              {!editingEmployee && !hasAdminDbAccess(formData.role) && (
+                <div className="bg-violet-950/30 border border-violet-500/30 rounded-2xl p-4 space-y-3">
+                  <label className="flex items-center justify-between cursor-pointer">
+                    <div className="flex items-center space-x-2">
+                      <Clock className="w-4 h-4 text-violet-400" />
+                      <div>
+                        <span className="font-bold text-violet-200 block">
+                          Grant Temporary Trainee Admin Clearance
+                        </span>
+                        <span className="text-[11px] text-violet-300/70">
+                          Temporarily unlocks Admin DB access for trainee onboarding
+                        </span>
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={formData.grantTempClearance}
+                      onChange={(e) => setFormData({ ...formData, grantTempClearance: e.target.checked })}
+                      className="w-4 h-4 accent-violet-500 rounded cursor-pointer"
+                    />
+                  </label>
+                  {formData.grantTempClearance && (
+                    <div className="flex items-center space-x-2 pt-1">
+                      <span className="text-[11px] font-semibold text-violet-200">Clearance Duration:</span>
+                      <select
+                        value={formData.tempClearanceHours}
+                        onChange={(e) => setFormData({ ...formData, tempClearanceHours: Number(e.target.value) })}
+                        className="bg-slate-900 border border-violet-500/40 rounded-lg px-2.5 py-1 text-xs font-bold text-white outline-none"
+                      >
+                        <option value={2}>2 Hours</option>
+                        <option value={8}>8 Hours (1 Shift)</option>
+                        <option value={24}>24 Hours</option>
+                        <option value={72}>3 Days (72 Hours)</option>
+                        <option value={168}>7 Days</option>
+                      </select>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="flex items-center justify-end space-x-3 pt-4 border-t border-slate-800">
                 <button
@@ -1370,6 +1570,159 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                 {isSubmitting ? "Removing..." : "Yes, Delete Account"}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* TEMPORARY TRAINEE ADMIN CLEARANCE MODAL */}
+      {tempClearanceEmployee && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-violet-500/40 rounded-3xl w-full max-w-lg p-6 shadow-2xl relative animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 rounded-xl bg-violet-500/15 border border-violet-500/30 text-violet-300 flex items-center justify-center">
+                  <Clock className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-white">Temporary Trainee Admin Clearance</h3>
+                  <p className="text-xs text-slate-400">
+                    Time-limited Admin DB elevation for <span className="text-white font-bold">{tempClearanceEmployee.name}</span> ({tempClearanceEmployee.role})
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setTempClearanceEmployee(null)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg text-lg font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            {tempClearanceError && (
+              <div className="mt-4 p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-rose-300 text-xs font-semibold flex items-center space-x-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{tempClearanceError}</span>
+              </div>
+            )}
+
+            {/* Current Active Clearance Banner */}
+            {hasActiveTemporaryClearance(tempClearanceEmployee.temporaryAdminClearance) && (
+              <div className="mt-4 p-4 rounded-2xl bg-violet-950/50 border border-violet-500/40 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center space-x-1.5 font-extrabold text-violet-200">
+                    <ShieldCheck className="w-4 h-4 text-violet-400" />
+                    <span>Temporary Clearance Currently Active</span>
+                  </span>
+                  <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-violet-500/20 text-violet-200 border border-violet-400/30">
+                    Trainee Admin
+                  </span>
+                </div>
+                <div className="text-slate-300 space-y-1 text-[11px]">
+                  <div>Expires: <strong className="text-white font-mono">{new Date(tempClearanceEmployee.temporaryAdminClearance!.expiresAt).toLocaleString()}</strong></div>
+                  <div>Granted By: <strong className="text-slate-200">{tempClearanceEmployee.temporaryAdminClearance!.grantedBy}</strong></div>
+                  {tempClearanceEmployee.temporaryAdminClearance!.reason && (
+                    <div>Reason: <span className="text-slate-300">{tempClearanceEmployee.temporaryAdminClearance!.reason}</span></div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => handleRevokeTempClearance(tempClearanceEmployee)}
+                  className="w-full py-2 px-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 font-bold text-xs transition-colors"
+                >
+                  {isSubmitting ? "Revoking..." : "Revoke Temporary Clearance Now"}
+                </button>
+              </div>
+            )}
+
+            <form onSubmit={handleGrantTempClearance} className="mt-5 space-y-4 text-xs">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="font-bold text-slate-300">Select Clearance Duration</label>
+                  <button
+                    type="button"
+                    onClick={() => setTempUseCustomExpiry((prev) => !prev)}
+                    className="text-[11px] font-bold text-violet-400 hover:text-violet-300"
+                  >
+                    {tempUseCustomExpiry ? "Use Quick Presets" : "Use Custom Date & Time"}
+                  </button>
+                </div>
+
+                {!tempUseCustomExpiry ? (
+                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                    {[
+                      { label: "2 Hours", hours: 2 },
+                      { label: "8 Hours", hours: 8 },
+                      { label: "24 Hours", hours: 24 },
+                      { label: "3 Days", hours: 72 },
+                      { label: "7 Days", hours: 168 },
+                    ].map((opt) => (
+                      <button
+                        key={opt.hours}
+                        type="button"
+                        onClick={() => setTempDurationHours(opt.hours)}
+                        className={`py-2 px-2 rounded-xl font-bold border transition-all ${
+                          tempDurationHours === opt.hours
+                            ? "bg-violet-600 border-violet-400 text-white shadow-md shadow-violet-600/20"
+                            : "bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <input
+                    type="datetime-local"
+                    required
+                    value={tempCustomExpiresAt}
+                    onChange={(e) => setTempCustomExpiresAt(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-violet-500"
+                  />
+                )}
+              </div>
+
+              <div>
+                <label className="block text-slate-300 font-bold mb-1.5">
+                  Training / Authorization Note
+                </label>
+                <input
+                  type="text"
+                  value={tempClearanceReason}
+                  onChange={(e) => setTempClearanceReason(e.target.value)}
+                  placeholder="e.g. Trainee Admin Onboarding & Supervised Operations"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-600 focus:outline-none focus:border-violet-500"
+                />
+              </div>
+
+              <div className="p-3 bg-slate-950 rounded-xl border border-slate-800/80 text-[11px] text-slate-400 leading-relaxed">
+                Trainee accounts receive temporary access to the Admin DB sub-strain and all-branch requisition tracking until expiration. Access automatically reverts to standard branch-only permissions once expired or revoked.
+              </div>
+
+              <div className="flex items-center justify-end space-x-3 pt-4 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setTempClearanceEmployee(null)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-700 text-slate-300 font-bold hover:bg-slate-800 transition-colors"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-extrabold shadow-lg shadow-violet-600/20 transition-all flex items-center space-x-2"
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>
+                    {isSubmitting
+                      ? "Saving..."
+                      : hasActiveTemporaryClearance(tempClearanceEmployee.temporaryAdminClearance)
+                      ? "Extend / Update Clearance"
+                      : "Activate Temporary Clearance"}
+                  </span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

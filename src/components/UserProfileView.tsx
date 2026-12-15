@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { BranchRequest } from "../types";
 import { useAuth } from "../context/AuthContext";
-import { hasAdminDbAccess } from "../utils/roleAccess";
+import { hasAdminDbAccess, hasActiveTemporaryClearance } from "../utils/roleAccess";
 import {
   User,
   Mail,
@@ -94,7 +94,7 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
         const res = await fetch("/api/branch-requests", { headers });
         const json = await res.json();
         if (json.success && Array.isArray(json.data)) {
-          const canViewAll = hasAdminDbAccess(user.role);
+          const canViewAll = hasAdminDbAccess(user.role, user.temporaryAdminClearance);
           const matching = canViewAll
             ? json.data
             : json.data.filter(
@@ -187,10 +187,16 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                   {user.name}
                 </h1>
-                {hasAdminDbAccess(user.role) && isAdmin ? (
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                    Admin DB Authorized
-                  </span>
+                {hasAdminDbAccess(user.role, user.temporaryAdminClearance) && isAdmin ? (
+                  hasActiveTemporaryClearance(user.temporaryAdminClearance) && !hasAdminDbAccess(user.role) ? (
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-violet-500/20 text-violet-300 border border-violet-500/40">
+                      Trainee Temp Admin (Until {new Date(user.temporaryAdminClearance!.expiresAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })})
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                      Admin DB Authorized
+                    </span>
+                  )
                 ) : (
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">
                     Standard Branch Access

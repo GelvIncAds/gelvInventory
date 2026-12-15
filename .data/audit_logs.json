@@ -1,5 +1,65 @@
 [
   {
+    "id": "log-1797223050161",
+    "itemId": "EMP-0121",
+    "itemTitle": "Employee Account Removed: Trainee Verification User",
+    "previousStock": 0,
+    "newStock": 0,
+    "updatedBy": "HQ Administrator",
+    "timestamp": "2026-12-14T04:37:30.161Z",
+    "reason": "Permanently removed employee record (trainee.verify@gelvinc.com) from database"
+  },
+  {
+    "id": "log-1797223050151",
+    "itemId": "EMP-0121",
+    "itemTitle": "Temporary Admin Clearance Revoked: Trainee Verification User",
+    "previousStock": 0,
+    "newStock": 0,
+    "updatedBy": "jys@gelvinc.com",
+    "timestamp": "2026-12-14T04:37:30.151Z",
+    "reason": "Revoked temporary trainee admin clearance for trainee.verify@gelvinc.com [File: EMP-0121_trainee_verify_gelvinc_com.json]"
+  },
+  {
+    "id": "log-1797223050135",
+    "itemId": "EMP-0121",
+    "itemTitle": "Temporary Admin Clearance Granted: Trainee Verification User",
+    "previousStock": 0,
+    "newStock": 0,
+    "updatedBy": "jys@gelvinc.com",
+    "timestamp": "2026-12-14T04:37:30.135Z",
+    "reason": "Granted temporary trainee admin clearance to trainee.verify@gelvinc.com until 12/14/2026, 8:37:30 AM. Reason: Trainee onboarding verification [File: EMP-0121_trainee_verify_gelvinc_com.json]"
+  },
+  {
+    "id": "log-1797223050122",
+    "itemId": "EMP-0121",
+    "itemTitle": "Employee Account Created: Trainee Verification User",
+    "previousStock": 0,
+    "newStock": 0,
+    "updatedBy": "HQ Administrator",
+    "timestamp": "2026-12-14T04:37:30.122Z",
+    "reason": "Provisioned new employee profile (trainee.verify@gelvinc.com) for branch Gelv Printing Services [File: EMP-0121_trainee_verify_gelvinc_com.json]"
+  },
+  {
+    "id": "log-1797223050109",
+    "itemId": "EMP-7316",
+    "itemTitle": "Employee Account Removed: Trainee Verification User",
+    "previousStock": 0,
+    "newStock": 0,
+    "updatedBy": "HQ Administrator",
+    "timestamp": "2026-12-14T04:37:30.109Z",
+    "reason": "Permanently removed employee record (trainee.verify@gelvinc.com) from database"
+  },
+  {
+    "id": "log-1797223027331",
+    "itemId": "EMP-7316",
+    "itemTitle": "Employee Account Created: Trainee Verification User",
+    "previousStock": 0,
+    "newStock": 0,
+    "updatedBy": "HQ Administrator",
+    "timestamp": "2026-12-14T04:37:07.331Z",
+    "reason": "Provisioned new employee profile (trainee.verify@gelvinc.com) for branch Gelv Printing Services [File: EMP-7316_trainee_verify_gelvinc_com.json]"
+  },
+  {
     "id": "log-1787306160280",
     "itemId": "EMP-001",
     "itemTitle": "Manual Password Set: Jade Sumalinog",

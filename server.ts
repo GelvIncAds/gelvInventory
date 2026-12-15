@@ -4,7 +4,7 @@ import fs from "fs";
 import { createServer as createViteServer } from "vite";
 import { INITIAL_INVENTORY } from "./src/data/initialInventory";
 import { INITIAL_EMPLOYEES } from "./src/data/initialEmployees";
-import { AdItem, StockAuditLog, Inquiry, InventoryStats, BranchRequest, EmployeeAccount } from "./src/types";
+import { AdItem, StockAuditLog, Inquiry, InventoryStats, BranchRequest, EmployeeAccount, TemporaryAdminClearance } from "./src/types";
 
 const DATA_DIR = path.join(process.cwd(), ".data");
 const INVENTORY_FILE = path.join(DATA_DIR, "inventory.json");
@@ -53,6 +53,17 @@ function hasAdminDbAccess(role?: string | null): boolean {
   );
 }
 
+function hasActiveTempClearance(clearance?: TemporaryAdminClearance | null): boolean {
+  if (!clearance || !clearance.active || clearance.revokedAt) return false;
+  const expiresMs = new Date(clearance.expiresAt).getTime();
+  return Number.isFinite(expiresMs) && expiresMs > Date.now();
+}
+
+function hasEmployeeAdminAccess(emp?: EmployeeAccount | null): boolean {
+  if (!emp) return false;
+  return hasAdminDbAccess(emp.role) || hasActiveTempClearance(emp.temporaryAdminClearance);
+}
+
 // Helper to write individual JSON file for every provisioned employee/user
 function saveUserProvisioningJson(user: EmployeeAccount, provisionedBy = "HQ Administrator"): { filename: string; filePath: string; payload: any } {
   try {
@@ -73,7 +84,8 @@ function saveUserProvisioningJson(user: EmployeeAccount, provisionedBy = "HQ Adm
       branchName: user.branchName,
       branchCode: user.branchCode,
       role: user.role,
-      adminDbAccess: hasAdminDbAccess(user.role),
+      adminDbAccess: hasEmployeeAdminAccess(user),
+      temporaryAdminClearance: user.temporaryAdminClearance || null,
       department: user.department || "Operations",
       phone: user.phone || "",
       status: user.status || "Active",
@@ -159,10 +171,10 @@ function loadData() {
       saveData();
     }
 
-    // Ensure all employees carry adminDbAccess flag and have their JSON provisioning file written
+    // Ensure all employees carry accurate adminDbAccess flag and have their JSON provisioning file written
     employeesDb = employeesDb.map((emp) => ({
       ...emp,
-      adminDbAccess: hasAdminDbAccess(emp.role),
+      adminDbAccess: hasEmployeeAdminAccess(emp),
     }));
     employeesDb.forEach((emp) => {
       saveUserProvisioningJson(emp, "System Bootstrapping & Directory Initialization");
@@ -346,16 +358,20 @@ async function startServer() {
     if (callerEmail) {
       const emp = employeesDb.find((e) => e.email.toLowerCase() === callerEmail);
       const effectiveRole = emp ? emp.role : callerRole;
-      if (!effectiveRole || !hasAdminDbAccess(effectiveRole)) {
+      const tempActive = emp ? hasActiveTempClearance(emp.temporaryAdminClearance) : false;
+      const authorized = Boolean((effectiveRole && hasAdminDbAccess(effectiveRole)) || tempActive);
+      if (!authorized) {
         return res.status(403).json({
           success: false,
-          error: `Access denied: Role '${effectiveRole || "Standard User"}' does not have Admin Sub-Strain clearance. Required: Admin Assistant/Executive, Branch/Operations Manager, or CEO.`,
+          error: `Access denied: Role '${effectiveRole || "Standard User"}' does not have Admin Sub-Strain clearance. Required: Admin Assistant/Executive, Branch/Operations Manager, CEO, or active Temporary Trainee Clearance.`,
         });
       }
       (req as any).adminSubStrain = {
         subStrainActive: true,
         email: callerEmail,
         role: effectiveRole,
+        isTemporary: tempActive && !hasAdminDbAccess(effectiveRole),
+        temporaryAdminClearance: tempActive ? emp?.temporaryAdminClearance : null,
         branchCode: emp?.branchCode || (req.headers["x-user-branch-code"] as string | undefined) || "GELV-01",
       };
       return next();
@@ -371,6 +387,7 @@ async function startServer() {
       (req as any).adminSubStrain = {
         subStrainActive: true,
         role: callerRole,
+        isTemporary: false,
       };
       return next();
     }
@@ -379,6 +396,7 @@ async function startServer() {
       (req as any).adminSubStrain = {
         subStrainActive: true,
         role: "HQ Admin Passcode Session",
+        isTemporary: false,
       };
       return next();
     }
@@ -391,9 +409,11 @@ async function startServer() {
 
   // GET /api/admin/substrain/status - Verify and return Admin Sub-Strain clearance metadata
   app.get("/api/admin/substrain/status", (req, res) => {
-    const ctx = (req as any).adminSubStrain || { subStrainActive: true, role: "HQ Admin" };
+    const ctx = (req as any).adminSubStrain || { subStrainActive: true, role: "HQ Admin", isTemporary: false };
     const roleLower = String(ctx.role || "").toLowerCase();
-    const clearanceRank = roleLower.includes("ceo")
+    const clearanceRank = ctx.isTemporary
+      ? 2
+      : roleLower.includes("ceo")
       ? 5
       : roleLower.includes("operations manager")
       ? 4
@@ -405,18 +425,21 @@ async function startServer() {
       success: true,
       subStrainActive: true,
       role: ctx.role,
-      tierLabel:
-        clearanceRank >= 5
-          ? "Executive Tier"
-          : clearanceRank >= 3
-          ? "Management Tier"
-          : "Admin Tier",
+      isTemporary: Boolean(ctx.isTemporary),
+      temporaryAdminClearance: ctx.temporaryAdminClearance || null,
+      tierLabel: ctx.isTemporary
+        ? "Trainee Admin (Temporary)"
+        : clearanceRank >= 5
+        ? "Executive Tier"
+        : clearanceRank >= 3
+        ? "Management Tier"
+        : "Admin Tier",
       clearanceRank,
       permissions: {
         viewAllRequisitions: true,
         manageEmployees: true,
         manageInventory: true,
-        resetDatabase: true,
+        resetDatabase: !ctx.isTemporary,
         recoverAccounts: true,
       },
     });
@@ -434,6 +457,11 @@ async function startServer() {
     if (!emp) {
       return res.json({ success: true, found: false, data: null });
     }
+    const activeTemp = hasActiveTempClearance(emp.temporaryAdminClearance)
+      ? emp.temporaryAdminClearance
+      : emp.temporaryAdminClearance
+      ? { ...emp.temporaryAdminClearance, active: false }
+      : null;
     res.json({
       success: true,
       found: true,
@@ -445,7 +473,8 @@ async function startServer() {
         branchCode: emp.branchCode,
         role: emp.role,
         status: emp.status,
-        adminDbAccess: hasAdminDbAccess(emp.role),
+        adminDbAccess: hasEmployeeAdminAccess(emp),
+        temporaryAdminClearance: activeTemp,
       },
     });
   });
@@ -823,10 +852,12 @@ async function startServer() {
     const effectiveBranchCode = matchedEmp?.branchCode || callerBranchCode;
     const effectiveBranchName = matchedEmp?.branchName || callerBranchName;
 
-    // Exceptions: Admins (Admin Assistant / Admin Executive), Managers (Branch / Operations Manager), and CEO can view all requisitions.
+    // Exceptions: Admins (Admin Assistant / Admin Executive), Managers (Branch / Operations Manager), CEO,
+    // and trainee admins with active temporary clearance can view all requisitions.
     // Also allow explicit admin-passcode HQ sessions when no non-privileged employee identity is bound.
     const canViewAllRequisitions = Boolean(
       (effectiveRole && hasAdminDbAccess(effectiveRole)) ||
+      (matchedEmp && hasActiveTempClearance(matchedEmp.temporaryAdminClearance)) ||
       (!callerEmail && !callerRole && callerAdminSession)
     );
 
@@ -1200,7 +1231,20 @@ async function startServer() {
 
   // POST /api/admin/employees - Create new employee profile
   app.post("/api/admin/employees", (req, res) => {
-    const { name, email, branchName, branchCode, role, department, phone, status, authProvider, recoveryNote, tempPassword } = req.body;
+    const {
+      name,
+      email,
+      branchName,
+      branchCode,
+      role,
+      department,
+      phone,
+      status,
+      authProvider,
+      recoveryNote,
+      tempPassword,
+      temporaryAdminClearance,
+    } = req.body;
 
     if (!name || !email || !branchName) {
       return res.status(400).json({ success: false, error: "Missing required employee profile fields" });
@@ -1211,6 +1255,18 @@ async function startServer() {
       return res.status(400).json({ success: false, error: `An employee with email '${email}' already exists.` });
     }
 
+    const assignedRole = role || "Graphic Artist";
+    const normalizedTempClearance: TemporaryAdminClearance | undefined =
+      temporaryAdminClearance && temporaryAdminClearance.active && temporaryAdminClearance.expiresAt
+        ? {
+            active: true,
+            grantedAt: temporaryAdminClearance.grantedAt || new Date().toISOString(),
+            expiresAt: temporaryAdminClearance.expiresAt,
+            grantedBy: temporaryAdminClearance.grantedBy || "HQ Administrator",
+            reason: temporaryAdminClearance.reason || "Trainee Admin Temporary Clearance",
+          }
+        : undefined;
+
     const newEmp: EmployeeAccount = {
       id: `EMP-${Date.now().toString().slice(-4)}`,
       uid: `uid-emp-${Date.now()}`,
@@ -1218,8 +1274,9 @@ async function startServer() {
       email: email.trim().toLowerCase(),
       branchName: branchName.trim(),
       branchCode: branchCode || "GELV-01",
-      role: role || "Graphic Artist",
-      adminDbAccess: hasAdminDbAccess(role || "Graphic Artist"),
+      role: assignedRole,
+      adminDbAccess: hasAdminDbAccess(assignedRole) || hasActiveTempClearance(normalizedTempClearance),
+      temporaryAdminClearance: normalizedTempClearance,
       department: department || "Operations",
       phone: phone || "",
       status: (status as any) || "Active",
@@ -1243,7 +1300,7 @@ async function startServer() {
       newStock: 0,
       updatedBy: "HQ Administrator",
       timestamp: new Date().toISOString(),
-      reason: `Provisioned new employee profile (${newEmp.email}) for branch ${newEmp.branchName} [File: ${provFileName}]`,
+      reason: `Provisioned new employee profile (${newEmp.email}) for branch ${newEmp.branchName}${normalizedTempClearance ? " with Temporary Trainee Admin Clearance" : ""} [File: ${provFileName}]`,
     });
 
     saveData();
@@ -1273,8 +1330,8 @@ async function startServer() {
     if (branchCode) emp.branchCode = branchCode;
     if (role) {
       emp.role = role;
-      emp.adminDbAccess = hasAdminDbAccess(role);
     }
+    emp.adminDbAccess = hasEmployeeAdminAccess(emp);
     if (department !== undefined) emp.department = department;
     if (phone !== undefined) emp.phone = phone;
     if (status) emp.status = status;
@@ -1426,6 +1483,108 @@ async function startServer() {
     });
   });
 
+  // POST /api/admin/employees/:id/temp-clearance - Grant or update Temporary Admin Clearance for trainee admins
+  app.post("/api/admin/employees/:id/temp-clearance", (req, res) => {
+    const { durationHours, customExpiresAt, reason, grantedBy } = req.body;
+    const empIndex = employeesDb.findIndex(e => e.id === req.params.id || e.email.toLowerCase() === req.params.id.toLowerCase());
+
+    if (empIndex === -1) {
+      return res.status(404).json({ success: false, error: "Employee account not found" });
+    }
+
+    const now = Date.now();
+    let expiresMs: number;
+    if (customExpiresAt) {
+      expiresMs = new Date(customExpiresAt).getTime();
+      if (!Number.isFinite(expiresMs) || expiresMs <= now) {
+        return res.status(400).json({ success: false, error: "Custom expiration date/time must be in the future." });
+      }
+    } else {
+      const hours = Number(durationHours);
+      if (!Number.isFinite(hours) || hours <= 0 || hours > 24 * 30) {
+        return res.status(400).json({ success: false, error: "Duration hours must be between 0.5 and 720 hours (30 days)." });
+      }
+      expiresMs = now + hours * 3600000;
+    }
+
+    const emp = employeesDb[empIndex];
+    const adminActor = grantedBy || (req as any).adminSubStrain?.email || "HQ Administrator";
+    const clearance: TemporaryAdminClearance = {
+      active: true,
+      grantedAt: new Date(now).toISOString(),
+      expiresAt: new Date(expiresMs).toISOString(),
+      grantedBy: adminActor,
+      reason: (reason && String(reason).trim()) || "Trainee Admin Temporary Clearance",
+    };
+
+    emp.temporaryAdminClearance = clearance;
+    emp.adminDbAccess = true;
+
+    const { filename: provFileName } = saveUserProvisioningJson(emp, `${adminActor} (Temp Trainee Clearance)`);
+
+    auditLogs.unshift({
+      id: `log-${Date.now()}`,
+      itemId: emp.id,
+      itemTitle: `Temporary Admin Clearance Granted: ${emp.name}`,
+      previousStock: 0,
+      newStock: 0,
+      updatedBy: adminActor,
+      timestamp: new Date().toISOString(),
+      reason: `Granted temporary trainee admin clearance to ${emp.email} until ${new Date(expiresMs).toLocaleString()}. Reason: ${clearance.reason} [File: ${provFileName}]`,
+    });
+
+    saveData();
+
+    res.json({
+      success: true,
+      message: `Temporary Trainee Admin Clearance activated for ${emp.name} until ${new Date(expiresMs).toLocaleString()}.`,
+      data: emp,
+    });
+  });
+
+  // DELETE /api/admin/employees/:id/temp-clearance - Revoke Temporary Admin Clearance
+  app.delete("/api/admin/employees/:id/temp-clearance", (req, res) => {
+    const empIndex = employeesDb.findIndex(e => e.id === req.params.id || e.email.toLowerCase() === req.params.id.toLowerCase());
+
+    if (empIndex === -1) {
+      return res.status(404).json({ success: false, error: "Employee account not found" });
+    }
+
+    const emp = employeesDb[empIndex];
+    const adminActor = (req as any).adminSubStrain?.email || "HQ Administrator";
+    const revokedAt = new Date().toISOString();
+
+    if (emp.temporaryAdminClearance) {
+      emp.temporaryAdminClearance = {
+        ...emp.temporaryAdminClearance,
+        active: false,
+        revokedAt,
+      };
+    }
+    emp.adminDbAccess = hasAdminDbAccess(emp.role);
+
+    const { filename: provFileName } = saveUserProvisioningJson(emp, `${adminActor} (Revoked Temp Clearance)`);
+
+    auditLogs.unshift({
+      id: `log-${Date.now()}`,
+      itemId: emp.id,
+      itemTitle: `Temporary Admin Clearance Revoked: ${emp.name}`,
+      previousStock: 0,
+      newStock: 0,
+      updatedBy: adminActor,
+      timestamp: revokedAt,
+      reason: `Revoked temporary trainee admin clearance for ${emp.email} [File: ${provFileName}]`,
+    });
+
+    saveData();
+
+    res.json({
+      success: true,
+      message: `Temporary Trainee Admin Clearance revoked for ${emp.name}.`,
+      data: emp,
+    });
+  });
+
   // POST /api/admin/employees/:id/recover - Reset/Recover password & generate emergency access pass
   app.post("/api/admin/employees/:id/recover", (req, res) => {
     const { actionType, newPassword, adminReason } = req.body;
@@ -1488,7 +1647,7 @@ async function startServer() {
       if (role && existing.role !== role) {
         existing.role = role;
       }
-      existing.adminDbAccess = hasAdminDbAccess(existing.role);
+      existing.adminDbAccess = hasEmployeeAdminAccess(existing);
       saveData();
       return res.json({ success: true, message: "Employee session synced", data: existing });
     }
@@ -1605,6 +1764,55 @@ async function startServer() {
       res.json({ success: true, fileName: filename, data: payload });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
+  // GET /api/admin/gas-migration/files - Serve the migrated Google Apps Script project files
+  app.get("/api/admin/gas-migration/files", (_req, res) => {
+    try {
+      const gasDir = path.join(process.cwd(), "google-apps-script");
+      const fileSpecs = [
+        {
+          fileName: "Code.gs",
+          language: "javascript",
+          description: "Server-side Google Apps Script backend (Google Sheets DB, Drive JSON provisioning, MailApp HQ/branch dispatch, RBAC & Temp Trainee Clearance)",
+        },
+        {
+          fileName: "Index.html",
+          language: "html",
+          description: "Complete Google Apps Script HTML Service UI (Catalog, Branch Request Portal, Profile/Settings, Admin Sub-Strain Console)",
+        },
+        {
+          fileName: "appsscript.json",
+          language: "json",
+          description: "Google Apps Script V8 manifest with Asia/Manila timezone and Sheets, Drive, Mail, Userinfo scopes",
+        },
+        {
+          fileName: "README.md",
+          language: "markdown",
+          description: "Deployment guide for script.google.com and clasp CLI",
+        },
+      ];
+
+      const data = fileSpecs
+        .filter((spec) => fs.existsSync(path.join(gasDir, spec.fileName)))
+        .map((spec) => {
+          const fullPath = path.join(gasDir, spec.fileName);
+          const content = fs.readFileSync(fullPath, "utf-8");
+          const stats = fs.statSync(fullPath);
+          return {
+            fileName: spec.fileName,
+            language: spec.language,
+            description: spec.description,
+            sizeBytes: stats.size,
+            lineCount: content.split("\n").length,
+            content,
+          };
+        });
+
+      res.json({ success: true, count: data.length, data });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message || "Failed to read Google Apps Script files" });
     }
   });
 

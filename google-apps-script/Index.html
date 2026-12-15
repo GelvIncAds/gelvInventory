@@ -1,0 +1,1554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>GELV INC Advertising | Supply Chain &amp; Branch Portal (Google Apps Script)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { background-color: #020617; color: #f1f5f9; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-blue-600 selection:text-white">
+
+  <!-- TOAST BANNER -->
+  <div id="toast" class="hidden fixed top-20 right-4 z-50 max-w-md bg-emerald-600 text-white px-4 py-3 rounded-2xl shadow-xl border border-emerald-400/40 flex items-center justify-between space-x-3 text-xs sm:text-sm font-semibold">
+    <span id="toast-msg"></span>
+    <button onclick="hideToast()" class="text-white/80 hover:text-white font-bold px-1">&times;</button>
+  </div>
+
+  <!-- HEADER / NAVBAR -->
+  <header class="sticky top-0 z-40 bg-slate-900 text-white border-b border-slate-800 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <!-- Branding & Stock Pill -->
+        <div class="flex items-center space-x-3">
+          <button onclick="navigateTab('catalog')" class="flex items-center space-x-2 text-left focus:outline-none">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white shadow-md">
+              <i data-lucide="radio" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <span class="text-base sm:text-lg font-bold tracking-tight text-white">
+                GELV INC <span class="text-blue-400 font-extrabold">Advertising</span>
+              </span>
+              <span class="block text-[10px] text-slate-400 uppercase tracking-widest font-semibold">
+                Google Apps Script Edition
+              </span>
+            </div>
+          </button>
+
+          <div class="hidden md:flex items-center space-x-2 bg-slate-800/80 border border-slate-700/60 rounded-full px-3 py-1 text-xs text-slate-300">
+            <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span>DB Stock: <strong id="nav-total-stock" class="text-emerald-400">0</strong> units active</span>
+          </div>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav class="hidden lg:flex items-center space-x-2">
+          <button id="nav-btn-catalog" onclick="navigateTab('catalog')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center space-x-2">
+            <i data-lucide="search" class="w-4 h-4"></i>
+            <span>Inventory Catalog</span>
+          </button>
+          <button id="nav-btn-requests" onclick="navigateTab('requests')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center space-x-2">
+            <i data-lucide="building-2" class="w-4 h-4 text-amber-400"></i>
+            <span>Branch Request Portal</span>
+          </button>
+          <button id="nav-btn-admin" onclick="navigateTab('admin')" class="hidden px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center space-x-2">
+            <i data-lucide="database" class="w-4 h-4"></i>
+            <span>Admin DB Portal</span>
+          </button>
+        </nav>
+
+        <!-- Account & Admin Passcode Controls -->
+        <div class="flex items-center space-x-2.5">
+          <div id="admin-control-slot"></div>
+          <div id="account-control-slot" class="relative"></div>
+        </div>
+      </div>
+
+      <!-- Mobile Nav Row -->
+      <div class="lg:hidden flex items-center space-x-2 pb-3 overflow-x-auto text-xs">
+        <button onclick="navigateTab('catalog')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 font-semibold whitespace-nowrap">Catalog</button>
+        <button onclick="navigateTab('requests')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 font-semibold whitespace-nowrap">Branch Requests</button>
+        <button id="mobile-nav-admin" onclick="navigateTab('admin')" class="hidden px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold whitespace-nowrap">Admin DB</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <main id="main-content" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="p-12 text-center bg-slate-900 border border-slate-800 rounded-3xl text-slate-400 text-sm font-semibold">
+      Connecting to Google Sheets &amp; Drive database...
+    </div>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="bg-slate-900 text-slate-400 border-t border-slate-800 py-6 text-xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div>
+        <span class="font-bold text-white">GELV INC Advertising Supply Chain Portal</span> &bull; Google Apps Script (Sheets + Drive + MailApp)
+      </div>
+      <div>HQ Target Dispatch: <span class="text-slate-200 font-mono">jade.gelv8@gmail.com</span></div>
+    </div>
+  </footer>
+
+  <!-- MODAL CONTAINER -->
+  <div id="modal-root"></div>
+
+  <script>
+    // Server-injected initial routing parameters
+    const INITIAL_VIEW = <?!= JSON.stringify(initialView || 'catalog') ?>;
+    const INITIAL_ADMIN_TAB = <?!= JSON.stringify(initialAdminTab || 'employees') ?>;
+
+    const VALID_CATEGORIES = [
+      'All', 'Tarpaulin', 'Panaflex', 'Stickers', 'Photopapers',
+      'Paperstocks', 'Inks', 'Films', 'Tape', 'Miscellaneous'
+    ];
+
+    const ROLE_HIERARCHY = [
+      'CEO', 'Operations Manager', 'Branch Manager', 'Admin Executive', 'Admin Assistant',
+      'Field Supervisor', 'Sales Executive', 'Sales Assistant', 'Graphic Artist', 'Logistics'
+    ];
+
+    const state = {
+      activeTab: INITIAL_VIEW === 'admin' ? 'admin' : 'catalog',
+      adminSubTab: INITIAL_ADMIN_TAB || 'employees',
+      user: loadStoredJson('gelv_gas_user', null),
+      isAdmin: localStorage.getItem('gelv_gas_is_admin') === 'true',
+      branches: [],
+      roles: ROLE_HIERARCHY,
+      inventory: [],
+      branchRequests: [],
+      requestsScope: 'branch',
+      employees: [],
+      auditLogs: [],
+      provisionedFiles: [],
+      subStrainStatus: null,
+      searchQuery: '',
+      selectedCategory: 'All',
+      inStockOnly: false,
+      requestTab: 'form',
+      requestCart: [],
+      empSearch: '',
+      empBranchFilter: 'All',
+      empStatusFilter: 'All',
+      empAccessFilter: 'All',
+      dropdownOpen: false,
+      activeGoogleEmail: ''
+    };
+
+    function loadStoredJson(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getSessionCtx() {
+      return {
+        email: state.user ? state.user.email : '',
+        role: state.user ? state.user.role : '',
+        branchCode: state.user ? state.user.branchCode : '',
+        branchName: state.user ? state.user.branchName : '',
+        isAdmin: state.isAdmin
+      };
+    }
+
+    function hasActiveTempClearance(clearance) {
+      if (!clearance || !clearance.active || clearance.revokedAt) return false;
+      const ms = new Date(clearance.expiresAt).getTime();
+      return Number.isFinite(ms) && ms > Date.now();
+    }
+
+    function getRoleRank(role) {
+      if (!role) return 0;
+      const lower = String(role).trim().toLowerCase();
+      if (lower.includes('ceo') || lower.includes('chief executive')) return 5;
+      if (lower.includes('operations manager')) return 4;
+      if (lower.includes('manager')) return 3;
+      if (lower.includes('admin')) return 2;
+      if (lower.includes('supervisor') || lower.includes('sales executive')) return 1;
+      return 0;
+    }
+
+    function hasAdminDbAccess(role, tempClearance) {
+      if (hasActiveTempClearance(tempClearance)) return true;
+      return getRoleRank(role) >= 2;
+    }
+
+    function canUseAdminDb() {
+      if (!state.isAdmin) return false;
+      if (!state.user) return true;
+      return hasAdminDbAccess(state.user.role, state.user.temporaryAdminClearance);
+    }
+
+    function showToast(msg, isError) {
+      const el = document.getElementById('toast');
+      const msgEl = document.getElementById('toast-msg');
+      el.className = 'fixed top-20 right-4 z-50 max-w-md px-4 py-3 rounded-2xl shadow-xl border flex items-center justify-between space-x-3 text-xs sm:text-sm font-semibold ' +
+        (isError ? 'bg-rose-600 text-white border-rose-400/40' : 'bg-emerald-600 text-white border-emerald-400/40');
+      msgEl.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(hideToast, 4500);
+    }
+
+    function hideToast() {
+      document.getElementById('toast').classList.add('hidden');
+    }
+
+    function gasCall(fnName, ...args) {
+      return new Promise((resolve, reject) => {
+        if (typeof google === 'undefined' || !google.script || !google.script.run) {
+          reject(new Error('google.script.run unavailable outside Google Apps Script Web App.'));
+          return;
+        }
+        google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler((err) => reject(new Error(err && err.message ? err.message : String(err))))
+          [fnName](...args);
+      });
+    }
+
+    async function bootstrap() {
+      try {
+        const res = await gasCall('apiBootstrapApp', getSessionCtx());
+        if (res && res.success) {
+          state.branches = res.branches || [];
+          state.roles = res.roles || ROLE_HIERARCHY;
+          state.inventory = res.inventory || [];
+          state.activeGoogleEmail = res.activeGoogleEmail || '';
+          if (res.resolvedSession) {
+            state.user = Object.assign({}, state.user || {}, res.resolvedSession);
+            localStorage.setItem('gelv_gas_user', JSON.stringify(state.user));
+          }
+        }
+      } catch (err) {
+        showToast(err.message, true);
+      }
+
+      if (state.activeTab === 'admin' && !canUseAdminDb()) {
+        state.activeTab = 'catalog';
+      }
+      renderNavbar();
+      await renderCurrentTab();
+    }
+
+    function navigateTab(tab) {
+      if (tab === 'admin' && !canUseAdminDb()) {
+        showToast('Admin DB Sub-Strain access requires Admin, Manager, CEO role, or active Temporary Trainee Clearance.', true);
+        return;
+      }
+      if ((tab === 'profile' || tab === 'settings') && !state.user) {
+        openAuthModal('signin');
+        return;
+      }
+      state.activeTab = tab;
+      state.dropdownOpen = false;
+      renderNavbar();
+      renderCurrentTab();
+    }
+
+    function renderNavbar() {
+      const totalStock = state.inventory.reduce((sum, i) => sum + Number(i.stock || 0), 0);
+      document.getElementById('nav-total-stock').textContent = totalStock;
+
+      const setBtnStyle = (id, active, isAdminBtn) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        if (isAdminBtn) {
+          btn.className = (canUseAdminDb() ? '' : 'hidden ') +
+            'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center space-x-2 ' +
+            (active ? 'bg-amber-500 text-slate-950 font-bold shadow-md' : 'text-amber-400 hover:bg-amber-500/10 border border-amber-500/30');
+        } else {
+          btn.className = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center space-x-2 ' +
+            (active ? 'bg-blue-600 text-white shadow-md' : 'text-slate-300 hover:text-white hover:bg-slate-800');
+        }
+      };
+
+      setBtnStyle('nav-btn-catalog', state.activeTab === 'catalog', false);
+      setBtnStyle('nav-btn-requests', state.activeTab === 'requests', false);
+      setBtnStyle('nav-btn-admin', state.activeTab === 'admin', true);
+
+      const mobAdmin = document.getElementById('mobile-nav-admin');
+      if (mobAdmin) mobAdmin.classList.toggle('hidden', !canUseAdminDb());
+
+      const isEligible = !state.user || hasAdminDbAccess(state.user.role, state.user.temporaryAdminClearance);
+      const adminSlot = document.getElementById('admin-control-slot');
+      if (!isEligible) {
+        adminSlot.innerHTML = '';
+      } else if (state.isAdmin) {
+        adminSlot.innerHTML = `
+          <div class="hidden sm:flex items-center space-x-2 bg-amber-500/10 border border-amber-500/40 rounded-xl p-1 text-xs">
+            <span class="text-amber-400 pl-2 font-bold flex items-center space-x-1">
+              <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
+              <span>HQ Admin Active</span>
+            </span>
+            <button onclick="exitAdminMode()" class="px-2 py-1 bg-slate-800 text-slate-300 hover:text-white rounded-lg text-[11px] font-semibold">Exit Admin</button>
+          </div>
+        `;
+      } else {
+        adminSlot.innerHTML = `
+          <button onclick="openAdminPasscodeModal()" class="hidden sm:flex items-center space-x-1.5 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-xl text-xs font-semibold">
+            <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
+            <span>Admin Passcode</span>
+          </button>
+        `;
+      }
+
+      const acctSlot = document.getElementById('account-control-slot');
+      if (!state.user) {
+        acctSlot.innerHTML = `
+          <button onclick="openAuthModal('signin')" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-md flex items-center space-x-1.5">
+            <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
+            <span>Sign In / Sign Up</span>
+          </button>
+        `;
+      } else {
+        const tempBadge = !hasAdminDbAccess(state.user.role) && hasActiveTempClearance(state.user.temporaryAdminClearance)
+          ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-violet-500/30 text-violet-200 text-[9px] font-bold">TEMP</span>'
+          : '';
+        acctSlot.innerHTML = `
+          <button onclick="toggleAccountDropdown()" class="flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold">
+            <span class="w-6 h-6 rounded-lg bg-blue-600 flex items-center justify-center font-black text-white">${escapeHtml((state.user.name || 'U').charAt(0).toUpperCase())}</span>
+            <span class="hidden sm:inline max-w-[120px] truncate">${escapeHtml(state.user.name)}</span>
+            ${tempBadge}
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400"></i>
+          </button>
+          ${state.dropdownOpen ? `
+            <div class="absolute right-0 mt-2 w-52 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl py-2 z-50 text-xs">
+              <div class="px-3.5 py-2 border-b border-slate-800">
+                <div class="font-bold text-white truncate">${escapeHtml(state.user.name)}</div>
+                <div class="text-[11px] text-slate-400 truncate">${escapeHtml(state.user.role)} &bull; ${escapeHtml(state.user.branchCode || '')}</div>
+              </div>
+              <button onclick="navigateTab('profile')" class="w-full text-left px-3.5 py-2 hover:bg-slate-800 text-slate-200 font-semibold flex items-center space-x-2">
+                <i data-lucide="user" class="w-3.5 h-3.5 text-blue-400"></i><span>Profile</span>
+              </button>
+              <button onclick="navigateTab('settings')" class="w-full text-left px-3.5 py-2 hover:bg-slate-800 text-slate-200 font-semibold flex items-center space-x-2">
+                <i data-lucide="settings" class="w-3.5 h-3.5 text-indigo-400"></i><span>Settings</span>
+              </button>
+              <div class="border-t border-slate-800 my-1"></div>
+              <button onclick="logoutUser()" class="w-full text-left px-3.5 py-2 hover:bg-rose-950/50 text-rose-400 font-bold flex items-center space-x-2">
+                <i data-lucide="log-out" class="w-3.5 h-3.5"></i><span>Logout</span>
+              </button>
+            </div>
+          ` : ''}
+        `;
+      }
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function toggleAccountDropdown() {
+      state.dropdownOpen = !state.dropdownOpen;
+      renderNavbar();
+    }
+
+    function exitAdminMode() {
+      state.isAdmin = false;
+      localStorage.setItem('gelv_gas_is_admin', 'false');
+      if (state.activeTab === 'admin') state.activeTab = 'catalog';
+      renderNavbar();
+      renderCurrentTab();
+    }
+
+    function logoutUser() {
+      state.user = null;
+      state.isAdmin = false;
+      state.dropdownOpen = false;
+      localStorage.removeItem('gelv_gas_user');
+      localStorage.setItem('gelv_gas_is_admin', 'false');
+      state.activeTab = 'catalog';
+      showToast('Signed out from device.');
+      renderNavbar();
+      renderCurrentTab();
+    }
+
+    async function renderCurrentTab() {
+      const container = document.getElementById('main-content');
+      if (state.activeTab === 'catalog') {
+        renderCatalogView(container);
+      } else if (state.activeTab === 'requests') {
+        await renderBranchRequestPortal(container);
+      } else if (state.activeTab === 'profile') {
+        await renderProfileView(container);
+      } else if (state.activeTab === 'settings') {
+        renderSettingsView(container);
+      } else if (state.activeTab === 'admin') {
+        await renderAdminSubStrain(container);
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 1. CATALOG VIEW
+    // =========================================================================
+
+    function renderCatalogView(container) {
+      const filtered = state.inventory.filter((item) => {
+        if (state.selectedCategory !== 'All' && item.category !== state.selectedCategory) return false;
+        if (state.inStockOnly && Number(item.stock || 0) <= 0) return false;
+        if (state.searchQuery.trim()) {
+          const q = state.searchQuery.toLowerCase();
+          return (item.title || '').toLowerCase().includes(q) ||
+            (item.sku || '').toLowerCase().includes(q) ||
+            (item.category || '').toLowerCase().includes(q) ||
+            (item.description || '').toLowerCase().includes(q);
+        }
+        return true;
+      });
+
+      const categoryBtns = VALID_CATEGORIES.map((cat) => {
+        const active = state.selectedCategory === cat;
+        return `<button onclick="setCatalogCategory('${escapeHtml(cat)}')" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition-all ${
+          active ? 'bg-blue-600 text-white border-blue-600 shadow' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+        }">${escapeHtml(cat)}</button>`;
+      }).join('');
+
+      const cardsHtml = filtered.length === 0
+        ? `<div class="col-span-full bg-slate-900 border border-slate-800 rounded-3xl p-12 text-center text-slate-400">
+            <p class="font-bold text-white text-base mb-1">No matching inventory materials found</p>
+            <p class="text-xs">Try clearing filters or ask HQ Admin to add substrates under Admin DB Portal.</p>
+          </div>`
+        : filtered.map((item) => `
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden flex flex-col justify-between shadow-lg hover:border-blue-500/40 transition-all">
+            <div>
+              <div class="h-40 bg-slate-800 relative overflow-hidden">
+                <img src="${escapeHtml(item.imageUrl || 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=800&q=80')}" alt="${escapeHtml(item.title)}" class="w-full h-full object-cover opacity-85" />
+                <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-slate-950/85 text-blue-300 text-[10px] font-bold border border-slate-700">${escapeHtml(item.category)}</span>
+                <span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg text-[10px] font-bold ${
+                  item.stock > 2 ? 'bg-emerald-500/90 text-slate-950' : item.stock > 0 ? 'bg-amber-400 text-slate-950' : 'bg-rose-600 text-white'
+                }">${item.stock} ${escapeHtml(item.unit || 'rolls')}</span>
+              </div>
+              <div class="p-4 space-y-2">
+                <div class="text-[11px] font-mono text-slate-400">${escapeHtml(item.sku || 'GLV')} &bull; ${escapeHtml(item.dimensions)}</div>
+                <h3 class="font-extrabold text-white text-sm leading-snug">${escapeHtml(item.title)}</h3>
+                <p class="text-xs text-slate-400 line-clamp-2">${escapeHtml(item.description || 'Commercial signage substrate')}</p>
+              </div>
+            </div>
+            <div class="p-4 pt-0 flex items-center justify-between border-t border-slate-800/60 mt-2 pt-3">
+              <span class="text-xs font-bold text-slate-300">${item.dailyPrice ? ('₱' + Number(item.dailyPrice).toLocaleString() + '/unit') : 'Standard Allocation'}</span>
+              <button onclick="openReserveModal('${escapeHtml(item.id)}')" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">Reserve / Details</button>
+            </div>
+          </div>
+        `).join('');
+
+      container.innerHTML = `
+        <div class="space-y-6">
+          <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+            <div class="relative flex items-center">
+              <input type="text" value="${escapeHtml(state.searchQuery)}" oninput="onCatalogSearch(this.value)"
+                placeholder="Search inventory by material, SKU, dimensions, or category..."
+                class="w-full pl-4 pr-20 py-3 bg-slate-50 text-slate-900 placeholder-slate-400 text-sm rounded-2xl border border-slate-200 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none" />
+              <button onclick="refreshCatalog()" class="absolute right-2 px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold">Sync</button>
+            </div>
+            <div>
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Media Category Filter</div>
+              <div class="flex flex-wrap gap-2">${categoryBtns}</div>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-200 text-xs text-slate-600">
+              <label class="flex items-center space-x-2 cursor-pointer font-semibold">
+                <input type="checkbox" ${state.inStockOnly ? 'checked' : ''} onchange="toggleInStockOnly(this.checked)" class="w-4 h-4 accent-blue-600 rounded" />
+                <span>Show In-Stock Materials Only</span>
+              </label>
+              <span class="font-bold text-slate-700">${filtered.length} material(s)</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">${cardsHtml}</div>
+        </div>
+      `;
+    }
+
+    function setCatalogCategory(cat) {
+      state.selectedCategory = cat;
+      renderCatalogView(document.getElementById('main-content'));
+    }
+
+    function onCatalogSearch(val) {
+      state.searchQuery = val;
+      renderCatalogView(document.getElementById('main-content'));
+    }
+
+    function toggleInStockOnly(val) {
+      state.inStockOnly = val;
+      renderCatalogView(document.getElementById('main-content'));
+    }
+
+    async function refreshCatalog() {
+      const res = await gasCall('apiGetInventory', {});
+      if (res && res.success) {
+        state.inventory = res.data || [];
+        renderNavbar();
+        renderCatalogView(document.getElementById('main-content'));
+        showToast('Synced live inventory from Google Sheets.');
+      }
+    }
+
+    function openReserveModal(itemId) {
+      const item = state.inventory.find((i) => i.id === itemId);
+      if (!item) return;
+      document.getElementById('modal-root').innerHTML = `
+        <div class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <span class="text-[10px] font-bold uppercase text-blue-400">${escapeHtml(item.category)}</span>
+                <h3 class="text-base font-black text-white">${escapeHtml(item.title)}</h3>
+              </div>
+              <button onclick="closeModal()" class="text-slate-400 hover:text-white font-bold text-lg">&times;</button>
+            </div>
+            <p class="text-xs text-slate-400">${escapeHtml(item.description || '')}</p>
+            <form onsubmit="submitReserveInquiry(event, '${escapeHtml(item.id)}')" class="space-y-3 text-xs">
+              <div>
+                <label class="block text-slate-300 font-bold mb-1">Requester Email *</label>
+                <input id="res-email" type="email" required value="${escapeHtml(state.user ? state.user.email : '')}" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-slate-300 font-bold mb-1">Units (Max ${item.stock})</label>
+                  <input id="res-qty" type="number" min="1" max="${Math.max(1, item.stock)}" value="1" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white" />
+                </div>
+                <div>
+                  <label class="block text-slate-300 font-bold mb-1">Duration (Days)</label>
+                  <input id="res-days" type="number" min="1" value="7" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white" />
+                </div>
+              </div>
+              <div class="flex justify-end space-x-2 pt-3 border-t border-slate-800">
+                <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-700 text-slate-300 font-bold">Cancel</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold">Confirm Reservation</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    async function submitReserveInquiry(e, itemId) {
+      e.preventDefault();
+      try {
+        const res = await gasCall('apiSubmitInquiry', {
+          itemId: itemId,
+          userEmail: document.getElementById('res-email').value.trim(),
+          userName: state.user ? state.user.name : 'Portal User',
+          requestedUnits: Number(document.getElementById('res-qty').value),
+          durationDays: Number(document.getElementById('res-days').value)
+        });
+        if (!res.success) throw new Error(res.error);
+        closeModal();
+        showToast('Reservation confirmed and recorded in Google Sheets!');
+        await refreshCatalog();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    // =========================================================================
+    // 2. BRANCH REQUEST PORTAL (WITH STRICT BRANCH ISOLATION)
+    // =========================================================================
+
+    async function renderBranchRequestPortal(container) {
+      try {
+        const res = await gasCall('apiGetBranchRequests', getSessionCtx(), {});
+        if (res && res.success) {
+          state.branchRequests = res.data || [];
+          state.requestsScope = res.scope || 'branch';
+        }
+      } catch (e) {}
+
+      const canViewAll = state.user ? hasAdminDbAccess(state.user.role, state.user.temporaryAdminClearance) : state.isAdmin;
+      const defaultBranch = state.user && state.user.branchName
+        ? state.user.branchName
+        : (state.branches[1] ? state.branches[1].name : 'Great Print & Sign');
+
+      const branchOptions = (state.branches.length ? state.branches : [
+        { name: 'GELV INC Advertising', code: 'GELV-01' },
+        { name: 'Great Print & Sign', code: 'GPS-02' },
+        { name: 'VG Formera', code: 'VGF-03' },
+        { name: 'Kulay Advertising', code: 'KUL-04' },
+        { name: 'Taytay Print & Sign', code: 'TPS-05' }
+      ]).map((b) => `<option value="${escapeHtml(b.name)}" data-code="${escapeHtml(b.code)}" ${b.name === defaultBranch ? 'selected' : ''}>${escapeHtml(b.name)} (${escapeHtml(b.code)})</option>`).join('');
+
+      const itemOptions = state.inventory.map((i) =>
+        `<option value="${escapeHtml(i.id)}">${escapeHtml(i.title)} [${escapeHtml(i.category)}] — Stock: ${i.stock}</option>`
+      ).join('');
+
+      const cartHtml = state.requestCart.length === 0
+        ? `<div class="text-xs text-slate-500 p-4 border border-dashed border-slate-700 rounded-xl text-center">No line items added yet.</div>`
+        : state.requestCart.map((c, idx) => `
+          <div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs">
+            <div>
+              <div class="font-bold text-white">${escapeHtml(c.itemTitle)}</div>
+              <div class="text-slate-400">${escapeHtml(c.category)} &bull; Qty: <strong class="text-blue-300">${c.requestedQuantity} ${escapeHtml(c.unit || 'rolls')}</strong></div>
+            </div>
+            <button type="button" onclick="removeCartItem(${idx})" class="text-rose-400 hover:text-rose-300 font-bold">Remove</button>
+          </div>
+        `).join('');
+
+      const trackerRows = state.branchRequests.length === 0
+        ? `<div class="p-8 text-center text-slate-400 text-xs">${
+            canViewAll ? 'No branch requisitions found.' : 'Sign in with your branch account or submit a requisition to view your branch tracker.'
+          }</div>`
+        : state.branchRequests.map((r) => `
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 space-y-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center space-x-2">
+                <span class="font-mono font-black text-blue-400">${escapeHtml(r.id)}</span>
+                <span class="font-bold text-white">${escapeHtml(r.branchName)} (${escapeHtml(r.branchCode)})</span>
+                <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-semibold">${escapeHtml(r.priority)}</span>
+              </div>
+              <span class="px-2.5 py-1 rounded-lg font-bold ${
+                r.status === 'Approved & Dispatched' || r.status === 'Completed'
+                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                  : r.status === 'Declined'
+                  ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                  : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+              }">${escapeHtml(r.status)}</span>
+            </div>
+            <div class="text-slate-400">Requester: <strong class="text-slate-200">${escapeHtml(r.requesterName)}</strong> (${escapeHtml(r.requesterEmail)}) &bull; Required By: ${escapeHtml(r.requiredByDate)}</div>
+            <div class="text-slate-300">${escapeHtml(r.purpose)}</div>
+            ${r.trackingNumber ? `<div class="text-emerald-300 font-mono">Waybill: ${escapeHtml(r.trackingNumber)} (${escapeHtml(r.courierName || '')})</div>` : ''}
+          </div>
+        `).join('');
+
+      container.innerHTML = `
+        <div class="space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-4 bg-slate-900 border border-slate-800 rounded-3xl p-6">
+            <div>
+              <h1 class="text-xl sm:text-2xl font-black text-white">Branch Supply Requisition Portal</h1>
+              <p class="text-xs text-slate-400 mt-1">Dispatches automated requisitions directly to HQ (<span class="text-blue-400 font-mono">jade.gelv8@gmail.com</span>)</p>
+            </div>
+            <div class="flex space-x-2 text-xs">
+              <button onclick="setRequestSubTab('form')" class="px-4 py-2 rounded-xl font-bold ${state.requestTab === 'form' ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300'}">New Requisition</button>
+              <button onclick="setRequestSubTab('history')" class="px-4 py-2 rounded-xl font-bold ${state.requestTab === 'history' ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300'}">Requisition Tracker (${state.branchRequests.length})</button>
+            </div>
+          </div>
+
+          ${state.requestTab === 'form' ? `
+            <form onsubmit="submitBranchRequest(event)" class="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-5 text-xs">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-slate-300 font-bold mb-1.5">Requesting Branch *</label>
+                  <select id="req-branch" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white">${branchOptions}</select>
+                </div>
+                <div>
+                  <label class="block text-slate-300 font-bold mb-1.5">Required By Date *</label>
+                  <input id="req-date" type="date" required value="${new Date(Date.now() + 5 * 86400000).toISOString().split('T')[0]}" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white" />
+                </div>
+                <div>
+                  <label class="block text-slate-300 font-bold mb-1.5">Requester Name *</label>
+                  <input id="req-name" type="text" required value="${escapeHtml(state.user ? state.user.name : '')}" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white" />
+                </div>
+                <div>
+                  <label class="block text-slate-300 font-bold mb-1.5">Requester Email *</label>
+                  <input id="req-email" type="email" required value="${escapeHtml(state.user ? state.user.email : '')}" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-slate-300 font-bold mb-1.5">Purpose / Campaign Notes</label>
+                <input id="req-purpose" type="text" placeholder="e.g. Tarpaulin & panaflex restock" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white" />
+              </div>
+
+              <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-4 space-y-3">
+                <div class="font-bold text-slate-200">Add Requisition Line Item</div>
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                  <select id="req-custom-cat" class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-white">
+                    ${VALID_CATEGORIES.filter((c) => c !== 'All').map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
+                  </select>
+                  <input id="req-custom-title" type="text" placeholder="Material title (or pick from DB)" class="sm:col-span-2 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-white" />
+                  <div class="flex space-x-2">
+                    <input id="req-custom-qty" type="number" min="1" value="2" class="w-20 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-white" />
+                    <button type="button" onclick="addCartItem()" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl px-3 py-2">Add</button>
+                  </div>
+                </div>
+                ${state.inventory.length ? `
+                  <div class="flex items-center space-x-2 pt-1">
+                    <select id="req-db-item" class="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-white">${itemOptions}</select>
+                    <button type="button" onclick="addDbCartItem()" class="bg-slate-800 hover:bg-slate-700 text-blue-300 font-bold rounded-xl px-3 py-2 border border-slate-700">Add Catalog Item</button>
+                  </div>
+                ` : ''}
+                <div class="space-y-2 pt-2">${cartHtml}</div>
+              </div>
+
+              <div class="flex justify-end">
+                <button type="submit" class="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold shadow-lg">Submit Requisition to HQ</button>
+              </div>
+            </form>
+          ` : `
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-slate-300">
+                  Visibility Scope: <strong class="${canViewAll ? 'text-amber-300' : 'text-blue-300'}">${canViewAll ? 'All Branches (Admin / Manager / CEO / Temp Trainee)' : 'Own Branch Only'}</strong>
+                </span>
+                <button onclick="renderBranchRequestPortal(document.getElementById('main-content'))" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 font-semibold">Refresh Tracker</button>
+              </div>
+              <div class="space-y-3">${trackerRows}</div>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function setRequestSubTab(tab) {
+      state.requestTab = tab;
+      renderBranchRequestPortal(document.getElementById('main-content'));
+    }
+
+    function addCartItem() {
+      const cat = document.getElementById('req-custom-cat').value;
+      const title = document.getElementById('req-custom-title').value.trim();
+      const qty = Number(document.getElementById('req-custom-qty').value || 1);
+      if (!title) {
+        showToast('Enter a material name before adding.', true);
+        return;
+      }
+      state.requestCart.push({
+        itemId: 'custom-' + Date.now(),
+        itemTitle: title,
+        category: cat,
+        requestedQuantity: qty,
+        unit: 'rolls',
+        isCustom: true
+      });
+      renderBranchRequestPortal(document.getElementById('main-content'));
+    }
+
+    function addDbCartItem() {
+      const sel = document.getElementById('req-db-item');
+      const item = state.inventory.find((i) => i.id === sel.value);
+      if (!item) return;
+      state.requestCart.push({
+        itemId: item.id,
+        itemTitle: item.title,
+        category: item.category,
+        requestedQuantity: Number(document.getElementById('req-custom-qty').value || 1),
+        unit: item.unit || 'rolls'
+      });
+      renderBranchRequestPortal(document.getElementById('main-content'));
+    }
+
+    function removeCartItem(idx) {
+      state.requestCart.splice(idx, 1);
+      renderBranchRequestPortal(document.getElementById('main-content'));
+    }
+
+    async function submitBranchRequest(e) {
+      e.preventDefault();
+      if (state.requestCart.length === 0) {
+        showToast('Add at least one line item to submit.', true);
+        return;
+      }
+      const branchSel = document.getElementById('req-branch');
+      const branchCode = branchSel.options[branchSel.selectedIndex].getAttribute('data-code') || 'GELV-01';
+      try {
+        const res = await gasCall('apiCreateBranchRequest', {
+          branchName: branchSel.value,
+          branchCode: branchCode,
+          requesterName: document.getElementById('req-name').value.trim(),
+          requesterEmail: document.getElementById('req-email').value.trim(),
+          requesterRole: state.user ? state.user.role : 'Branch Staff',
+          requiredByDate: document.getElementById('req-date').value,
+          purpose: document.getElementById('req-purpose').value.trim(),
+          items: state.requestCart
+        });
+        if (!res.success) throw new Error(res.error);
+        state.requestCart = [];
+        state.requestTab = 'history';
+        showToast(res.message);
+        await renderBranchRequestPortal(document.getElementById('main-content'));
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    // =========================================================================
+    // 3. PROFILE & SETTINGS VIEWS
+    // =========================================================================
+
+    async function renderProfileView(container) {
+      if (!state.user) return;
+      let provJson = null;
+      try {
+        const res = await gasCall('apiGetUserProvisionedJson', state.user.id || state.user.email);
+        if (res && res.success) provJson = res;
+      } catch (e) {}
+
+      const tempActive = hasActiveTempClearance(state.user.temporaryAdminClearance);
+      const isPermAdmin = hasAdminDbAccess(state.user.role);
+
+      container.innerHTML = `
+        <div class="max-w-4xl mx-auto space-y-6">
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center space-x-4">
+              <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-2xl font-black text-white">
+                ${escapeHtml((state.user.name || 'U').charAt(0).toUpperCase())}
+              </div>
+              <div>
+                <h1 class="text-xl font-black text-white">${escapeHtml(state.user.name)}</h1>
+                <div class="text-xs text-slate-400">${escapeHtml(state.user.email)} &bull; ${escapeHtml(state.user.branchName)} (${escapeHtml(state.user.branchCode)})</div>
+                <div class="mt-2 flex flex-wrap gap-2">
+                  <span class="px-2.5 py-0.5 rounded-lg bg-blue-500/15 border border-blue-500/30 text-blue-300 text-[11px] font-bold">${escapeHtml(state.user.role)}</span>
+                  ${isPermAdmin
+                    ? `<span class="px-2.5 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-bold">Admin DB Clearance</span>`
+                    : tempActive
+                    ? `<span class="px-2.5 py-0.5 rounded-lg bg-violet-500/20 border border-violet-400/40 text-violet-200 text-[11px] font-bold">Temp Admin (Trainee) until ${escapeHtml(new Date(state.user.temporaryAdminClearance.expiresAt).toLocaleString())}</span>`
+                    : `<span class="px-2.5 py-0.5 rounded-lg bg-slate-800 text-slate-400 text-[11px] font-semibold">Branch Staff Clearance</span>`
+                  }
+                </div>
+              </div>
+            </div>
+            <div class="flex space-x-2 text-xs">
+              <button onclick="navigateTab('settings')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">Settings</button>
+              <button onclick="logoutUser()" class="px-4 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/30 font-bold">Logout</button>
+            </div>
+          </div>
+
+          ${provJson ? `
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="text-sm font-bold text-white">Google Drive Provisioning JSON (${escapeHtml(provJson.fileName)})</h2>
+                <button onclick='downloadJsonFile(${JSON.stringify(provJson.fileName)}, ${JSON.stringify(provJson.data)})' class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">Download JSON</button>
+              </div>
+              <pre class="bg-slate-950 border border-slate-800 rounded-2xl p-4 text-[11px] text-emerald-300 font-mono overflow-x-auto max-h-72">${escapeHtml(JSON.stringify(provJson.data, null, 2))}</pre>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderSettingsView(container) {
+      const prefBranch = localStorage.getItem('gelv_pref_branch') || (state.user ? state.user.branchName : '');
+      container.innerHTML = `
+        <div class="max-w-3xl mx-auto bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-5">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+            <h1 class="text-xl font-black text-white">Site &amp; Portal Settings</h1>
+            <button onclick="navigateTab('profile')" class="px-3 py-1.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-200">Back to Profile</button>
+          </div>
+          <form onsubmit="saveSiteSettings(event)" class="space-y-4 text-xs">
+            <div>
+              <label class="block text-slate-300 font-bold mb-1.5">Default Branch View</label>
+              <select id="set-branch" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white">
+                ${state.branches.map((b) => `<option value="${escapeHtml(b.name)}" ${b.name === prefBranch ? 'selected' : ''}>${escapeHtml(b.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="flex justify-end">
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold">Save Preferences</button>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+
+    function saveSiteSettings(e) {
+      e.preventDefault();
+      localStorage.setItem('gelv_pref_branch', document.getElementById('set-branch').value);
+      showToast('Site settings saved.');
+    }
+
+    // =========================================================================
+    // 4. ISOLATED ADMIN DB SUB-STRAIN CONSOLE
+    // =========================================================================
+
+    async function renderAdminSubStrain(container) {
+      if (!canUseAdminDb()) return;
+
+      try {
+        const [statusRes, empRes, reqRes, logRes] = await Promise.all([
+          gasCall('apiGetAdminSubStrainStatus', getSessionCtx()),
+          gasCall('apiAdminGetEmployees', getSessionCtx()),
+          gasCall('apiGetBranchRequests', getSessionCtx(), {}),
+          gasCall('apiAdminGetAuditLogs', getSessionCtx())
+        ]);
+        state.subStrainStatus = statusRes;
+        state.employees = empRes.data || [];
+        state.branchRequests = reqRes.data || [];
+        state.auditLogs = logRes.data || [];
+      } catch (err) {
+        showToast(err.message, true);
+        navigateTab('catalog');
+        return;
+      }
+
+      const st = state.subStrainStatus;
+      const isTemp = Boolean(st && st.isTemporary);
+
+      let subBodyHtml = '';
+      if (state.adminSubTab === 'employees') subBodyHtml = renderAdminEmployeesTab();
+      else if (state.adminSubTab === 'inventory') subBodyHtml = renderAdminInventoryTab();
+      else if (state.adminSubTab === 'requests') subBodyHtml = renderAdminRequestsTab();
+      else if (state.adminSubTab === 'logs') subBodyHtml = renderAdminLogsTab();
+      else if (state.adminSubTab === 'recovery') subBodyHtml = renderAdminRecoveryTab();
+
+      container.innerHTML = `
+        <div class="space-y-5">
+          <!-- Admin Sub-Strain Isolation Strip -->
+          <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-slate-900 border border-amber-500/30 text-xs">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 font-bold border border-amber-500/30">Admin Sub-Strain</span>
+              <span class="font-mono text-[11px] bg-slate-800 px-2.5 py-1 rounded-lg text-slate-300">?view=admin&amp;tab=${escapeHtml(state.adminSubTab)}</span>
+              <span class="font-semibold ${isTemp ? 'text-violet-300' : 'text-emerald-300'}">${escapeHtml(st.tierLabel)}</span>
+            </div>
+            <div class="flex items-center space-x-2">
+              ${!isTemp ? `<button onclick="adminResetDatabase()" class="px-3 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 font-bold">Reset Factory Seed</button>` : ''}
+              <button onclick="navigateTab('catalog')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold border border-slate-700">Return to Main Catalog</button>
+            </div>
+          </div>
+
+          <!-- Admin Sub-Tab Navigation -->
+          <div class="flex flex-wrap gap-2">
+            ${[
+              ['employees', 'Employee Accounts Portal'],
+              ['inventory', 'Inventory Catalog Manager'],
+              ['requests', 'Branch Requisition Fulfillment'],
+              ['logs', 'Stock Audit Logs'],
+              ['recovery', 'Account Recovery Hub']
+            ].map(([id, label]) => `
+              <button onclick="setAdminSubTab('${id}')" class="px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                state.adminSubTab === id ? 'bg-blue-600 text-white shadow' : 'bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800'
+              }">${label}</button>
+            `).join('')}
+          </div>
+
+          <div>${subBodyHtml}</div>
+        </div>
+      `;
+    }
+
+    function setAdminSubTab(tab) {
+      state.adminSubTab = tab;
+      renderAdminSubStrain(document.getElementById('main-content'));
+    }
+
+    function renderAdminEmployeesTab() {
+      const filtered = state.employees.filter((emp) => {
+        const perm = hasAdminDbAccess(emp.role);
+        const temp = !perm && hasActiveTempClearance(emp.temporaryAdminClearance);
+        if (state.empAccessFilter === 'AdminDB' && !perm) return false;
+        if (state.empAccessFilter === 'TempClearance' && !temp) return false;
+        if (state.empAccessFilter === 'Standard' && (perm || temp)) return false;
+        if (state.empSearch.trim()) {
+          const q = state.empSearch.toLowerCase();
+          return (emp.name || '').toLowerCase().includes(q) || (emp.email || '').toLowerCase().includes(q) || (emp.role || '').toLowerCase().includes(q);
+        }
+        return true;
+      });
+
+      const rows = filtered.map((emp) => {
+        const perm = hasAdminDbAccess(emp.role);
+        const temp = !perm && hasActiveTempClearance(emp.temporaryAdminClearance);
+        const clearanceBadge = perm
+          ? `<span class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold">Admin DB Access</span>`
+          : temp
+          ? `<span class="px-2 py-0.5 rounded bg-violet-500/20 border border-violet-500/40 text-violet-200 text-[10px] font-bold">Temp Admin (Trainee) &bull; Until ${escapeHtml(new Date(emp.temporaryAdminClearance.expiresAt).toLocaleString())}</span>`
+          : `<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 text-[10px] font-semibold">Standard Only</span>`;
+
+        return `
+          <tr class="border-t border-slate-800/70 hover:bg-slate-800/30">
+            <td class="py-3 px-4">
+              <div class="font-bold text-white">${escapeHtml(emp.name)} <span class="text-[10px] font-mono text-slate-500">${escapeHtml(emp.id)}</span></div>
+              <div class="text-[11px] text-slate-400">${escapeHtml(emp.email)}</div>
+            </td>
+            <td class="py-3 px-4">${escapeHtml(emp.branchName)} <span class="font-mono text-slate-400">(${escapeHtml(emp.branchCode)})</span></td>
+            <td class="py-3 px-4">
+              <div class="font-bold text-blue-300 mb-1">${escapeHtml(emp.role)}</div>
+              ${clearanceBadge}
+            </td>
+            <td class="py-3 px-4 font-bold ${emp.status === 'Active' ? 'text-emerald-400' : 'text-amber-400'}">${escapeHtml(emp.status)}</td>
+            <td class="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
+              ${!perm ? `<button onclick="openTempClearanceModal('${escapeHtml(emp.id)}')" class="px-2.5 py-1 rounded-lg bg-violet-500/20 border border-violet-500/40 text-violet-200 font-bold text-[11px]">${temp ? 'Manage Temp' : 'Temp Clearance'}</button>` : ''}
+              <button onclick="viewProvisionedJson('${escapeHtml(emp.id)}')" class="px-2.5 py-1 rounded-lg bg-blue-500/15 border border-blue-500/30 text-blue-300 font-bold text-[11px]">JSON</button>
+              <button onclick="openSetPasswordModal('${escapeHtml(emp.id)}')" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-bold text-[11px]">Password</button>
+              <button onclick="deleteEmployee('${escapeHtml(emp.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 font-bold text-[11px]">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      return `
+        <div class="space-y-4">
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="text" value="${escapeHtml(state.empSearch)}" oninput="state.empSearch=this.value;renderAdminSubStrain(document.getElementById('main-content'))" placeholder="Search employee..." class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white" />
+              <select onchange="state.empAccessFilter=this.value;renderAdminSubStrain(document.getElementById('main-content'))" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white">
+                <option value="All" ${state.empAccessFilter==='All'?'selected':''}>All Access Levels</option>
+                <option value="AdminDB" ${state.empAccessFilter==='AdminDB'?'selected':''}>Admin DB Eligible</option>
+                <option value="TempClearance" ${state.empAccessFilter==='TempClearance'?'selected':''}>Temp Trainee Clearance</option>
+                <option value="Standard" ${state.empAccessFilter==='Standard'?'selected':''}>Standard Only</option>
+              </select>
+            </div>
+            <div class="flex items-center space-x-2">
+              <button onclick="openDriveJsonArchive()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold border border-slate-700">Drive JSON Archive</button>
+              <button onclick="openCreateEmployeeModal()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold">+ Provision Employee</button>
+            </div>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-950 text-slate-400 uppercase text-[11px]">
+                <tr>
+                  <th class="py-3 px-4">Employee</th>
+                  <th class="py-3 px-4">Branch</th>
+                  <th class="py-3 px-4">Role &amp; Clearance</th>
+                  <th class="py-3 px-4">Status</th>
+                  <th class="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAdminInventoryTab() {
+      const catOptions = VALID_CATEGORIES.filter((c) => c !== 'All')
+        .map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+
+      const rows = state.inventory.map((i) => `
+        <tr class="border-t border-slate-800/70">
+          <td class="py-3 px-4 font-bold text-white">${escapeHtml(i.title)} <div class="text-[11px] font-mono text-slate-400">${escapeHtml(i.sku)}</div></td>
+          <td class="py-3 px-4">${escapeHtml(i.category)}</td>
+          <td class="py-3 px-4 font-bold text-emerald-400">${i.stock} ${escapeHtml(i.unit || 'rolls')}</td>
+          <td class="py-3 px-4 text-right space-x-1">
+            <button onclick="adminChangeStock('${escapeHtml(i.id)}', ${Math.max(0, i.stock - 1)})" class="px-2 py-1 rounded bg-slate-800 text-white font-bold">-</button>
+            <button onclick="adminChangeStock('${escapeHtml(i.id)}', ${i.stock + 1})" class="px-2 py-1 rounded bg-slate-800 text-white font-bold">+</button>
+            <button onclick="adminDeleteItem('${escapeHtml(i.id)}')" class="px-2.5 py-1 rounded bg-rose-500/20 text-rose-300 font-bold">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+
+      return `
+        <div class="space-y-4 text-xs">
+          <form onsubmit="adminAddItem(event)" class="bg-slate-900 border border-slate-800 rounded-3xl p-5 grid grid-cols-1 sm:grid-cols-5 gap-3">
+            <input id="inv-title" type="text" required placeholder="Material title *" class="sm:col-span-2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white" />
+            <select id="inv-cat" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white">${catOptions}</select>
+            <input id="inv-stock" type="number" min="0" value="10" required class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white" />
+            <button type="submit" class="bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl px-4 py-2">+ Add Asset</button>
+          </form>
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl overflow-x-auto">
+            <table class="w-full text-left">
+              <thead class="bg-slate-950 text-slate-400 uppercase text-[11px]">
+                <tr><th class="py-3 px-4">Item</th><th class="py-3 px-4">Category</th><th class="py-3 px-4">Stock</th><th class="py-3 px-4 text-right">Actions</th></tr>
+              </thead>
+              <tbody>${rows || '<tr><td colspan="4" class="p-8 text-center text-slate-500">No inventory assets yet. Add one above!</td></tr>'}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAdminRequestsTab() {
+      return `<div class="space-y-3 text-xs">${state.branchRequests.map((r) => `
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="font-bold text-white">${escapeHtml(r.id)} &bull; ${escapeHtml(r.branchName)} (${escapeHtml(r.branchCode)})</div>
+            <div class="text-slate-400">${escapeHtml(r.requesterName)} &lt;${escapeHtml(r.requesterEmail)}&gt; &bull; Status: <strong class="text-amber-300">${escapeHtml(r.status)}</strong></div>
+            <div class="text-slate-300 mt-1">${escapeHtml(r.purpose)}</div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="adminUpdateRequest('${escapeHtml(r.id)}', 'Approved & Dispatched')" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 font-bold">Approve &amp; Dispatch</button>
+            <button onclick="adminUpdateRequest('${escapeHtml(r.id)}', 'Declined')" class="px-3 py-1.5 rounded-xl bg-rose-600/20 text-rose-300 border border-rose-500/30 font-bold">Decline</button>
+          </div>
+        </div>
+      `).join('')}</div>`;
+    }
+
+    function renderAdminLogsTab() {
+      return `<div class="bg-slate-900 border border-slate-800 rounded-3xl overflow-x-auto text-xs">
+        <table class="w-full text-left">
+          <thead class="bg-slate-950 text-slate-400 uppercase text-[11px]">
+            <tr><th class="py-3 px-4">Timestamp</th><th class="py-3 px-4">Target</th><th class="py-3 px-4">Actor</th><th class="py-3 px-4">Reason</th></tr>
+          </thead>
+          <tbody>
+            ${state.auditLogs.map((l) => `
+              <tr class="border-t border-slate-800/70">
+                <td class="py-2.5 px-4 font-mono text-slate-400">${escapeHtml(new Date(l.timestamp).toLocaleString())}</td>
+                <td class="py-2.5 px-4 font-bold text-white">${escapeHtml(l.itemTitle)}</td>
+                <td class="py-2.5 px-4 text-blue-300">${escapeHtml(l.updatedBy)}</td>
+                <td class="py-2.5 px-4 text-slate-300">${escapeHtml(l.reason)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>`;
+    }
+
+    function renderAdminRecoveryTab() {
+      return `<div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-3 text-xs">
+        <h2 class="text-sm font-black text-white">Account Recovery &amp; Emergency Tokens</h2>
+        ${state.employees.map((e) => `
+          <div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-2xl p-3">
+            <div>
+              <div class="font-bold text-white">${escapeHtml(e.name)} (${escapeHtml(e.email)})</div>
+              <div class="text-slate-400">Token: <span class="font-mono text-emerald-300">${escapeHtml(e.resetRecoveryToken || 'None')}</span></div>
+            </div>
+            <button onclick="adminRecoverUser('${escapeHtml(e.id)}')" class="px-3 py-1.5 rounded-xl bg-amber-600/20 text-amber-300 border border-amber-500/30 font-bold">Unlock &amp; Issue Token</button>
+          </div>
+        `).join('')}
+      </div>`;
+    }
+
+    // =========================================================================
+    // MODALS (AUTH, PASSCODE, CREATE EMPLOYEE, TEMP CLEARANCE, JSON ARCHIVE)
+    // =========================================================================
+
+    function closeModal() {
+      document.getElementById('modal-root').innerHTML = '';
+    }
+
+    function openAuthModal(mode) {
+      const branchOpts = (state.branches.length ? state.branches : [{ name: 'GELV INC Advertising', code: 'GELV-01' }])
+        .map((b) => `<option value="${escapeHtml(b.name)}">${escapeHtml(b.name)} (${escapeHtml(b.code)})</option>`).join('');
+      const roleOpts = state.roles.map((r) => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join('');
+
+      document.getElementById('modal-root').innerHTML = `
+        <div class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl text-xs">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 class="text-base font-black text-white">${mode === 'signup' ? 'Provision Portal Account' : 'Corporate Sign In'}</h3>
+              <button onclick="closeModal()" class="text-slate-400 hover:text-white text-lg font-bold">&times;</button>
+            </div>
+            ${state.activeGoogleEmail ? `
+              <button onclick="googleQuickSignIn()" class="w-full py-2.5 rounded-xl bg-white text-slate-900 font-extrabold hover:bg-slate-100">
+                Continue as Google Workspace User (${escapeHtml(state.activeGoogleEmail)})
+              </button>
+            ` : ''}
+            <form onsubmit="${mode === 'signup' ? 'submitSignUp(event)' : 'submitSignIn(event)'}" class="space-y-3">
+              ${mode === 'signup' ? `
+                <input id="auth-name" type="text" required placeholder="Full Name" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white" />
+                <select id="auth-branch" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white">${branchOpts}</select>
+                <select id="auth-role" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white">${roleOpts}</select>
+              ` : ''}
+              <input id="auth-email" type="email" required placeholder="Corporate Email (e.g. jade.gelv8@gmail.com)" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white" />
+              <input id="auth-pass" type="password" required placeholder="Corporate Password" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white" />
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold">${mode === 'signup' ? 'Create Account & Provision JSON' : 'Sign In'}</button>
+            </form>
+            <div class="text-center text-slate-400">
+              ${mode === 'signup'
+                ? `<button onclick="openAuthModal('signin')" class="text-blue-400 font-bold hover:underline">Already have an account? Sign In</button>`
+                : `<button onclick="openAuthModal('signup')" class="text-blue-400 font-bold hover:underline">Need an account? Sign Up</button>`}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function submitSignIn(e) {
+      e.preventDefault();
+      try {
+        const res = await gasCall('apiLoginWithCredentials',
+          document.getElementById('auth-email').value.trim(),
+          document.getElementById('auth-pass').value
+        );
+        if (!res.success) throw new Error(res.error);
+        completeLogin(res.data);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function submitSignUp(e) {
+      e.preventDefault();
+      try {
+        const res = await gasCall('apiSignUpOrSyncUser', {
+          name: document.getElementById('auth-name').value.trim(),
+          email: document.getElementById('auth-email').value.trim(),
+          branchName: document.getElementById('auth-branch').value,
+          role: document.getElementById('auth-role').value,
+          password: document.getElementById('auth-pass').value
+        });
+        if (!res.success) throw new Error(res.error);
+        completeLogin(res.data);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function googleQuickSignIn() {
+      try {
+        const res = await gasCall('apiSignUpOrSyncUser', {
+          email: state.activeGoogleEmail,
+          authProvider: 'google'
+        });
+        if (!res.success) throw new Error(res.error);
+        completeLogin(res.data);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function completeLogin(userObj) {
+      state.user = userObj;
+      if (hasAdminDbAccess(userObj.role, userObj.temporaryAdminClearance)) {
+        state.isAdmin = true;
+        localStorage.setItem('gelv_gas_is_admin', 'true');
+      } else {
+        state.isAdmin = false;
+        localStorage.setItem('gelv_gas_is_admin', 'false');
+      }
+      localStorage.setItem('gelv_gas_user', JSON.stringify(userObj));
+      closeModal();
+      state.activeTab = 'profile';
+      showToast('Signed in as ' + userObj.name + '.');
+      renderNavbar();
+      renderCurrentTab();
+    }
+
+    function openAdminPasscodeModal() {
+      document.getElementById('modal-root').innerHTML = `
+        <div class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <form onsubmit="submitAdminPasscode(event)" class="bg-slate-900 border border-amber-500/30 rounded-3xl w-full max-w-sm p-6 space-y-4 text-xs">
+            <h3 class="text-base font-black text-white">HQ Admin Passcode</h3>
+            <input id="adm-pass" type="password" required placeholder="Enter Admin Passcode (GELV2026)" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white" />
+            <div class="flex justify-end space-x-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-700 text-slate-300 font-bold">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold">Verify</button>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+
+    async function submitAdminPasscode(e) {
+      e.preventDefault();
+      try {
+        const res = await gasCall('apiVerifyAdminPasscode', document.getElementById('adm-pass').value, getSessionCtx());
+        if (!res.success) throw new Error(res.error);
+        state.isAdmin = true;
+        localStorage.setItem('gelv_gas_is_admin', 'true');
+        closeModal();
+        state.activeTab = 'admin';
+        renderNavbar();
+        renderCurrentTab();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function openCreateEmployeeModal() {
+      const branchOpts = state.branches.map((b) => `<option value="${escapeHtml(b.name)}">${escapeHtml(b.name)} (${escapeHtml(b.code)})</option>`).join('');
+      const roleOpts = state.roles.map((r) => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join('');
+
+      document.getElementById('modal-root').innerHTML = `
+        <div class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <form onsubmit="submitCreateEmployee(event)" class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-lg p-6 space-y-4 text-xs">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+              <h3 class="text-base font-black text-white">Provision New Employee &amp; Drive JSON</h3>
+              <button type="button" onclick="closeModal()" class="text-slate-400 text-lg font-bold">&times;</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input id="ce-name" type="text" required placeholder="Full Name *" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white" />
+              <input id="ce-email" type="email" required placeholder="Corporate Email *" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white" />
+              <select id="ce-branch" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white">${branchOpts}</select>
+              <select id="ce-role" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white">${roleOpts}</select>
+            </div>
+            <input id="ce-pass" type="text" value="Tokikaze@1" required placeholder="Initial Corporate Password" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white" />
+            <div class="bg-violet-950/30 border border-violet-500/30 rounded-2xl p-3 space-y-2">
+              <label class="flex items-center justify-between cursor-pointer font-bold text-violet-200">
+                <span>Grant Temporary Trainee Admin Clearance</span>
+                <input id="ce-temp" type="checkbox" class="w-4 h-4 accent-violet-500" />
+              </label>
+              <select id="ce-temp-hours" class="bg-slate-900 border border-violet-500/40 rounded-lg px-2.5 py-1 text-white">
+                <option value="2">2 Hours</option>
+                <option value="8">8 Hours (1 Shift)</option>
+                <option value="24" selected>24 Hours</option>
+                <option value="72">3 Days</option>
+                <option value="168">7 Days</option>
+              </select>
+            </div>
+            <div class="flex justify-end space-x-2 pt-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-700 text-slate-300 font-bold">Cancel</button>
+              <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 text-white font-extrabold">Save &amp; Provision</button>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+
+    async function submitCreateEmployee(e) {
+      e.preventDefault();
+      const role = document.getElementById('ce-role').value;
+      const grantTemp = document.getElementById('ce-temp').checked;
+      const hours = Number(document.getElementById('ce-temp-hours').value || 24);
+      const payload = {
+        name: document.getElementById('ce-name').value.trim(),
+        email: document.getElementById('ce-email').value.trim(),
+        branchName: document.getElementById('ce-branch').value,
+        role: role,
+        tempPassword: document.getElementById('ce-pass').value
+      };
+      if (!hasAdminDbAccess(role) && grantTemp) {
+        payload.temporaryAdminClearance = {
+          active: true,
+          grantedAt: new Date().toISOString(),
+          expiresAt: new Date(Date.now() + hours * 3600000).toISOString(),
+          grantedBy: state.user ? state.user.email : 'HQ Administrator',
+          reason: 'Trainee Admin Provisioned with Temporary Clearance'
+        };
+      }
+      try {
+        const res = await gasCall('apiAdminCreateEmployee', getSessionCtx(), payload);
+        if (!res.success) throw new Error(res.error);
+        closeModal();
+        showToast('Employee provisioned & Drive JSON saved: ' + res.provisionedFile);
+        await renderAdminSubStrain(document.getElementById('main-content'));
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function openTempClearanceModal(empId) {
+      const emp = state.employees.find((e) => e.id === empId);
+      if (!emp) return;
+      const active = hasActiveTempClearance(emp.temporaryAdminClearance);
+
+      document.getElementById('modal-root').innerHTML = `
+        <div class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div class="bg-slate-900 border border-violet-500/40 rounded-3xl w-full max-w-md p-6 space-y-4 text-xs">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+              <div>
+                <h3 class="text-base font-black text-white">Temporary Trainee Admin Clearance</h3>
+                <p class="text-slate-400">${escapeHtml(emp.name)} (${escapeHtml(emp.role)})</p>
+              </div>
+              <button onclick="closeModal()" class="text-slate-400 text-lg font-bold">&times;</button>
+            </div>
+            ${active ? `
+              <div class="p-3.5 rounded-2xl bg-violet-950/50 border border-violet-500/40 space-y-2">
+                <div class="font-bold text-violet-200">Active until: ${escapeHtml(new Date(emp.temporaryAdminClearance.expiresAt).toLocaleString())}</div>
+                <button onclick="revokeTempClearance('${escapeHtml(emp.id)}')" class="w-full py-2 rounded-xl bg-rose-600/25 border border-rose-500/40 text-rose-200 font-bold">Revoke Temporary Clearance Now</button>
+              </div>
+            ` : ''}
+            <form onsubmit="grantTempClearance(event, '${escapeHtml(emp.id)}')" class="space-y-3">
+              <div>
+                <label class="block text-slate-300 font-bold mb-1">Preset Duration</label>
+                <select id="tc-hours" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white">
+                  <option value="2">2 Hours</option>
+                  <option value="8" selected>8 Hours</option>
+                  <option value="24">24 Hours</option>
+                  <option value="72">3 Days</option>
+                  <option value="168">7 Days</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-300 font-bold mb-1">Or Custom Expiration (Optional)</label>
+                <input id="tc-custom" type="datetime-local" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white" />
+              </div>
+              <div>
+                <label class="block text-slate-300 font-bold mb-1">Authorization Note</label>
+                <input id="tc-reason" type="text" value="${escapeHtml((emp.temporaryAdminClearance && emp.temporaryAdminClearance.reason) || 'Trainee Admin Onboarding')}" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white" />
+              </div>
+              <div class="flex justify-end space-x-2 pt-2">
+                <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-700 text-slate-300 font-bold">Close</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-extrabold">${active ? 'Extend Clearance' : 'Activate Clearance'}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    async function grantTempClearance(e, empId) {
+      e.preventDefault();
+      const customVal = document.getElementById('tc-custom').value;
+      const payload = {
+        reason: document.getElementById('tc-reason').value.trim(),
+        grantedBy: state.user ? state.user.email : 'HQ Administrator'
+      };
+      if (customVal) payload.customExpiresAt = new Date(customVal).toISOString();
+      else payload.durationHours = Number(document.getElementById('tc-hours').value);
+
+      try {
+        const res = await gasCall('apiAdminGrantTempClearance', getSessionCtx(), empId, payload);
+        if (!res.success) throw new Error(res.error);
+        closeModal();
+        showToast(res.message);
+        await renderAdminSubStrain(document.getElementById('main-content'));
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function revokeTempClearance(empId) {
+      try {
+        const res = await gasCall('apiAdminRevokeTempClearance', getSessionCtx(), empId);
+        if (!res.success) throw new Error(res.error);
+        closeModal();
+        showToast(res.message);
+        await renderAdminSubStrain(document.getElementById('main-content'));
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function openSetPasswordModal(empId) {
+      document.getElementById('modal-root').innerHTML = `
+        <div class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <form onsubmit="submitSetPassword(event, '${escapeHtml(empId)}')" class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-sm p-6 space-y-4 text-xs">
+            <h3 class="text-base font-black text-white">Set Corporate Password</h3>
+            <input id="sp-pass" type="text" required minlength="6" placeholder="New Password (min 6 chars)" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white" />
+            <div class="flex justify-end space-x-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-700 text-slate-300 font-bold">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold">Save Password</button>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+
+    async function submitSetPassword(e, empId) {
+      e.preventDefault();
+      try {
+        const res = await gasCall('apiAdminSetEmployeePassword', getSessionCtx(), empId, document.getElementById('sp-pass').value, 'Admin manual set');
+        if (!res.success) throw new Error(res.error);
+        closeModal();
+        showToast('Password updated and saved to Drive JSON.');
+        await renderAdminSubStrain(document.getElementById('main-content'));
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function viewProvisionedJson(empId) {
+      const res = await gasCall('apiGetUserProvisionedJson', empId);
+      if (!res.success) return showToast(res.error, true);
+      document.getElementById('modal-root').innerHTML = `
+        <div class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-lg p-6 space-y-4 text-xs">
+            <div class="flex justify-between items-center">
+              <h3 class="font-black text-white">${escapeHtml(res.fileName)}</h3>
+              <button onclick="closeModal()" class="text-slate-400 font-bold text-lg">&times;</button>
+            </div>
+            <pre class="bg-slate-950 border border-slate-800 rounded-2xl p-4 text-emerald-300 font-mono overflow-auto max-h-80">${escapeHtml(JSON.stringify(res.data, null, 2))}</pre>
+            <div class="flex justify-end">
+              <button onclick='downloadJsonFile(${JSON.stringify(res.fileName)}, ${JSON.stringify(res.data)})' class="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold">Download JSON</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function openDriveJsonArchive() {
+      const res = await gasCall('apiListProvisionedJsonFiles', getSessionCtx());
+      if (!res.success) return showToast(res.error, true);
+      document.getElementById('modal-root').innerHTML = `
+        <div class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-2xl p-6 space-y-4 text-xs max-h-[85vh] flex flex-col">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+              <div>
+                <h3 class="font-black text-white text-sm">Google Drive Provisioned Users Archive</h3>
+                <a href="${escapeHtml(res.folderUrl)}" target="_blank" class="text-blue-400 underline">Open Folder in Google Drive</a>
+              </div>
+              <button onclick="closeModal()" class="text-slate-400 font-bold text-lg">&times;</button>
+            </div>
+            <div class="overflow-y-auto space-y-2">
+              ${(res.data || []).map((f) => `
+                <div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl p-3">
+                  <div>
+                    <div class="font-mono font-bold text-white">${escapeHtml(f.fileName)}</div>
+                    <div class="text-slate-400">${escapeHtml(f.content && f.content.role)} &bull; ${escapeHtml(f.content && f.content.branchCode)}</div>
+                  </div>
+                  <button onclick='downloadJsonFile(${JSON.stringify(f.fileName)}, ${JSON.stringify(f.content)})' class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 font-bold">Download</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function downloadJsonFile(fileName, data) {
+      const href = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(data, null, 2));
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = fileName || 'user.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    async function deleteEmployee(empId) {
+      try {
+        const res = await gasCall('apiAdminDeleteEmployee', getSessionCtx(), empId);
+        if (!res.success) throw new Error(res.error);
+        showToast('Employee deleted.');
+        await renderAdminSubStrain(document.getElementById('main-content'));
+      } catch (err) { showToast(err.message, true); }
+    }
+
+    async function adminAddItem(e) {
+      e.preventDefault();
+      try {
+        const res = await gasCall('apiAdminAddItem', getSessionCtx(), {
+          title: document.getElementById('inv-title').value.trim(),
+          category: document.getElementById('inv-cat').value,
+          stock: Number(document.getElementById('inv-stock').value)
+        });
+        if (!res.success) throw new Error(res.error);
+        await refreshCatalog();
+        await renderAdminSubStrain(document.getElementById('main-content'));
+      } catch (err) { showToast(err.message, true); }
+    }
+
+    async function adminChangeStock(itemId, nextStock) {
+      try {
+        const res = await gasCall('apiAdminUpdateStock', getSessionCtx(), itemId, nextStock, 'Admin quick adjustment');
+        if (!res.success) throw new Error(res.error);
+        await refreshCatalog();
+        await renderAdminSubStrain(document.getElementById('main-content'));
+      } catch (err) { showToast(err.message, true); }
+    }
+
+    async function adminDeleteItem(itemId) {
+      try {
+        const res = await gasCall('apiAdminDeleteItem', getSessionCtx(), itemId);
+        if (!res.success) throw new Error(res.error);
+        await refreshCatalog();
+        await renderAdminSubStrain(document.getElementById('main-content'));
+      } catch (err) { showToast(err.message, true); }
+    }
+
+    async function adminUpdateRequest(reqId, status) {
+      try {
+        const res = await gasCall('apiAdminUpdateBranchRequest', getSessionCtx(), reqId, { status: status, sendNotification: true });
+        if (!res.success) throw new Error(res.error);
+        showToast('Requisition ' + reqId + ' updated & requestor notified via MailApp.');
+        await renderAdminSubStrain(document.getElementById('main-content'));
+      } catch (err) { showToast(err.message, true); }
+    }
+
+    async function adminRecoverUser(empId) {
+      try {
+        const res = await gasCall('apiAdminGenerateRecoveryToken', getSessionCtx(), empId, 'unlock', 'HQ recovery unlock');
+        if (!res.success) throw new Error(res.error);
+        showToast('Issued recovery token: ' + res.recoveryToken);
+        await renderAdminSubStrain(document.getElementById('main-content'));
+      } catch (err) { showToast(err.message, true); }
+    }
+
+    async function adminResetDatabase() {
+      try {
+        const res = await gasCall('apiAdminResetDatabase', getSessionCtx());
+        if (!res.success) throw new Error(res.error);
+        showToast('Factory database reset completed.');
+        await refreshCatalog();
+        await renderAdminSubStrain(document.getElementById('main-content'));
+      } catch (err) { showToast(err.message, true); }
+    }
+
+    bootstrap();
+  </script>
+</body>
+</html>

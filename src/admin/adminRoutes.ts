@@ -6,7 +6,8 @@ export type AdminSubStrainTab =
   | "add"
   | "logs"
   | "inquiries"
-  | "branch-requests";
+  | "branch-requests"
+  | "gas-migration";
 
 export interface AdminRouteConfig {
   tab: AdminSubStrainTab;
@@ -26,6 +27,7 @@ export const ADMIN_SUBSTRAIN_ROUTES: AdminRouteConfig[] = [
   { tab: "logs", path: "/admin/logs", title: "Audit Logs", minRank: 2 },
   { tab: "inquiries", path: "/admin/inquiries", title: "Inquiries", minRank: 2 },
   { tab: "branch-requests", path: "/admin/requests", title: "Branch Requisitions", minRank: 2 },
+  { tab: "gas-migration", path: "/admin/gas-migration", title: "Apps Script Migration", minRank: 2 },
 ];
 
 export function isAdminSubStrainPath(pathname: string): boolean {

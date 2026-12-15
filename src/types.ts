@@ -42,6 +42,15 @@ export interface AdItem {
   lastUpdated: string;
 }
 
+export interface TemporaryAdminClearance {
+  active: boolean;
+  grantedAt: string;
+  expiresAt: string;
+  grantedBy: string;
+  reason?: string;
+  revokedAt?: string;
+}
+
 export interface GoogleUser {
   id: string;
   name: string;
@@ -58,6 +67,7 @@ export interface GoogleUser {
   tempPassword?: string;
   phone?: string;
   department?: string;
+  temporaryAdminClearance?: TemporaryAdminClearance | null;
 }
 
 export interface EmployeeAccount {
@@ -80,6 +90,7 @@ export interface EmployeeAccount {
   tempPassword?: string;
   picture?: string;
   adminDbAccess?: boolean;
+  temporaryAdminClearance?: TemporaryAdminClearance | null;
 }
 
 export interface Inquiry {

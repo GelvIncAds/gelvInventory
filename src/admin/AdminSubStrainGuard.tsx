@@ -14,7 +14,7 @@ export const AdminSubStrainGuard: React.FC<AdminSubStrainGuardProps> = ({
 }) => {
   const { user, isAdmin, openSignInModal } = useAuth();
 
-  const isRoleBlocked = Boolean(user && !hasAdminDbAccess(user.role));
+  const isRoleBlocked = Boolean(user && !hasAdminDbAccess(user.role, user.temporaryAdminClearance));
   const isAuthorized = Boolean(isAdmin && !isRoleBlocked);
 
   if (!isAuthorized) {

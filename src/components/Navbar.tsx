@@ -40,7 +40,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const isRoleEligibleForAdmin = !user || hasAdminDbAccess(user.role);
+  const isRoleEligibleForAdmin = !user || hasAdminDbAccess(user.role, user.temporaryAdminClearance);
   const canUseAdminDb = Boolean(isAdmin && isRoleEligibleForAdmin);
 
   useEffect(() => {

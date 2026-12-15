@@ -5,8 +5,9 @@ import { OFFICIAL_BRANCHES } from "../data/branches";
 import { AdminEmployeeManager } from "./AdminEmployeeManager";
 import { AdminInventoryCatalogManager } from "./AdminInventoryCatalogManager";
 import { AdminAccountRecovery } from "./AdminAccountRecovery";
+import { AdminGasMigration } from "./AdminGasMigration";
 import { useAuth } from "../context/AuthContext";
-import { hasAdminDbAccess } from "../utils/roleAccess";
+import { hasAdminDbAccess, hasActiveTemporaryClearance } from "../utils/roleAccess";
 import { buildAdminSubStrainHeaders } from "../admin/adminApiClient";
 import { AdminSubStrainTab } from "../admin/adminRoutes";
 import {
@@ -60,6 +61,7 @@ import {
   KeyRound,
   ShieldCheck,
   UserCheck,
+  FileCode2,
 } from "lucide-react";
 
 interface AdminPortalProps {
@@ -633,7 +635,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     downloadAnchor.remove();
   };
 
-  if (user && !hasAdminDbAccess(user.role)) {
+  if (user && !hasAdminDbAccess(user.role, user.temporaryAdminClearance)) {
     return (
       <div className="max-w-xl mx-auto py-16 text-center space-y-4 bg-slate-900 border border-rose-500/30 rounded-3xl p-8 shadow-xl">
         <div className="w-14 h-14 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 flex items-center justify-center mx-auto">
@@ -660,6 +662,21 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               <ShieldAlert className="w-3.5 h-3.5" />
               <span>Database Administrator Console</span>
             </div>
+            {user && !hasAdminDbAccess(user.role) && hasActiveTemporaryClearance(user.temporaryAdminClearance) && (
+              <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-violet-500/20 border border-violet-400/40 text-violet-200 text-xs font-bold ml-2">
+                <Clock className="w-3.5 h-3.5 text-violet-300" />
+                <span>
+                  Trainee Temp Clearance (Expires{" "}
+                  {new Date(user.temporaryAdminClearance!.expiresAt).toLocaleString([], {
+                    month: "short",
+                    day: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                  )
+                </span>
+              </div>
+            )}
 
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
               Inventory & Stock Management Database
@@ -679,18 +696,20 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               <span>Export DB (JSON)</span>
             </button>
 
-            <button
-              onClick={async () => {
-                if (confirm("Are you sure you want to reset the database back to sample seed data? All custom edits will be restored.")) {
-                  await onResetDatabase();
-                  await fetchAuditLogs();
-                }
-              }}
-              className="px-3.5 py-2 bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 text-xs font-bold rounded-xl border border-rose-500/40 transition-colors flex items-center space-x-1.5"
-            >
-              <RefreshCcw className="w-4 h-4" />
-              <span>Reset Factory Seed</span>
-            </button>
+            {(!user || hasAdminDbAccess(user.role)) && (
+              <button
+                onClick={async () => {
+                  if (confirm("Are you sure you want to reset the database back to sample seed data? All custom edits will be restored.")) {
+                    await onResetDatabase();
+                    await fetchAuditLogs();
+                  }
+                }}
+                className="px-3.5 py-2 bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 text-xs font-bold rounded-xl border border-rose-500/40 transition-colors flex items-center space-x-1.5"
+              >
+                <RefreshCcw className="w-4 h-4" />
+                <span>Reset Factory Seed</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -815,6 +834,19 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               </span>
             )}
           </button>
+
+          {/* Google Apps Script Migration Bundle */}
+          <button
+            onClick={() => setActiveAdminTab("gas-migration")}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 ${
+              activeAdminTab === "gas-migration"
+                ? "bg-emerald-600 text-white shadow-lg shadow-emerald-600/30"
+                : "bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/20"
+            }`}
+          >
+            <FileCode2 className="w-3.5 h-3.5" />
+            <span>Apps Script Migration</span>
+          </button>
         </div>
       </div>
 
@@ -852,6 +884,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           onClearInitialEmail={() => setTargetRecoveryEmail("")}
         />
       )}
+
+      {/* 4. SUBSECTION VIEW: GOOGLE APPS SCRIPT MIGRATION BUNDLE */}
+      {activeAdminTab === "gas-migration" && <AdminGasMigration />}
 
       {/* Main Tab Content: ENHANCED DIRECT DATABASE STOCK & RECALIBRATION EDITOR */}
       {activeAdminTab === "stock" && (

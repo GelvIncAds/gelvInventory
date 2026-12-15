@@ -127,7 +127,7 @@ function MainApp() {
     return () => clearInterval(timer);
   }, [autoRefresh, fetchInventory]);
 
-  const canUseAdminDb = Boolean(isAdmin && (!user || hasAdminDbAccess(user.role)));
+  const canUseAdminDb = Boolean(isAdmin && (!user || hasAdminDbAccess(user.role, user.temporaryAdminClearance)));
 
   // Redirect non-admin or ineligible-role users if trying to access admin sub-strain directly
   useEffect(() => {

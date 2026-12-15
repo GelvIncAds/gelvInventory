@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
 import { useAuth } from "../context/AuthContext";
-import { getRoleAccessMeta, hasAdminDbAccess } from "../utils/roleAccess";
+import { getRoleAccessMeta, hasAdminDbAccess, hasActiveTemporaryClearance } from "../utils/roleAccess";
 import { fetchAdminSubStrainStatus } from "./adminApiClient";
 import {
   AdminSubStrainTab,
@@ -48,29 +48,36 @@ export const AdminSubStrainProvider: React.FC<{
 
   const [serverVerified, setServerVerified] = useState<boolean>(false);
 
-  const isRoleEligible = !user || hasAdminDbAccess(user.role);
+  const isRoleEligible = !user || hasAdminDbAccess(user.role, user.temporaryAdminClearance);
   const isAuthorized = Boolean(isAdmin && isRoleEligible);
 
   const roleMeta = useMemo(() => {
-    if (user?.role) return getRoleAccessMeta(user.role);
+    if (user?.role || user?.temporaryAdminClearance) {
+      return getRoleAccessMeta(user?.role, user?.temporaryAdminClearance);
+    }
     return {
       hasAccess: isAdmin,
+      isTemporary: false,
       rank: isAdmin ? 3 : 0,
       tierLabel: isAdmin ? "HQ Admin Passcode Session" : "Standard Access",
       badgeText: isAdmin ? "HQ Admin Clearance" : "No Admin Clearance",
       description: "Authenticated HQ administrative sub-strain session.",
     };
-  }, [user?.role, isAdmin]);
+  }, [user?.role, user?.temporaryAdminClearance, isAdmin]);
+
+  const isTempTrainee = Boolean(
+    user && !hasAdminDbAccess(user.role) && hasActiveTemporaryClearance(user.temporaryAdminClearance)
+  );
 
   const permissions = useMemo<AdminSubStrainPermissions>(() => {
     return {
       viewAllRequisitions: isAuthorized,
       manageEmployees: isAuthorized,
       manageInventory: isAuthorized,
-      resetDatabase: isAuthorized && roleMeta.rank >= 2,
+      resetDatabase: isAuthorized && !isTempTrainee && roleMeta.rank >= 2,
       recoverAccounts: isAuthorized,
     };
-  }, [isAuthorized, roleMeta.rank]);
+  }, [isAuthorized, isTempTrainee, roleMeta.rank]);
 
   // Verify sub-strain clearance against backend API
   useEffect(() => {

@@ -1,4 +1,5 @@
 import { COMPANY_ROLES } from "../data/branches";
+import { TemporaryAdminClearance } from "../types";
 
 /**
  * Corporate Role Hierarchy Tiers
@@ -40,10 +41,30 @@ export const ROLES_BY_HIERARCHY: string[] = [...COMPANY_ROLES].sort(
 );
 
 /**
- * Returns true if the given role is "Admin" (Admin Assistant / Admin Executive)
- * or higher ("Branch Manager", "Operations Manager", "CEO").
+ * Returns true if a TemporaryAdminClearance object is currently active and unexpired.
  */
-export function hasAdminDbAccess(role?: string | null): boolean {
+export function hasActiveTemporaryClearance(
+  clearance?: TemporaryAdminClearance | null
+): boolean {
+  if (!clearance || !clearance.active || clearance.revokedAt) return false;
+  const expiresMs = new Date(clearance.expiresAt).getTime();
+  if (!Number.isFinite(expiresMs)) return false;
+  return expiresMs > Date.now();
+}
+
+/**
+ * Returns true if the given role is "Admin" (Admin Assistant / Admin Executive)
+ * or higher ("Branch Manager", "Operations Manager", "CEO"),
+ * OR if the user holds an active Temporary Trainee Admin Clearance.
+ */
+export function hasAdminDbAccess(
+  role?: string | null,
+  temporaryClearance?: TemporaryAdminClearance | null
+): boolean {
+  if (hasActiveTemporaryClearance(temporaryClearance)) {
+    return true;
+  }
+
   if (!role || typeof role !== "string") return false;
   const trimmed = role.trim();
   if (!trimmed) return false;
@@ -78,19 +99,26 @@ export function getRoleTierRank(role?: string | null): number {
   return 0;
 }
 
-export function getRoleAccessMeta(role?: string | null): {
+export function getRoleAccessMeta(
+  role?: string | null,
+  temporaryClearance?: TemporaryAdminClearance | null
+): {
   hasAccess: boolean;
+  isTemporary: boolean;
   rank: number;
   tierLabel: string;
   badgeText: string;
   description: string;
 } {
   const rank = getRoleTierRank(role);
-  const hasAccess = hasAdminDbAccess(role);
+  const roleHasAccess = hasAdminDbAccess(role);
+  const tempActive = hasActiveTemporaryClearance(temporaryClearance);
+  const hasAccess = roleHasAccess || tempActive;
 
   if (rank >= 5) {
     return {
       hasAccess: true,
+      isTemporary: false,
       rank,
       tierLabel: "Executive Tier",
       badgeText: "Admin DB Access (CEO)",
@@ -100,6 +128,7 @@ export function getRoleAccessMeta(role?: string | null): {
   if (rank >= 3) {
     return {
       hasAccess: true,
+      isTemporary: false,
       rank,
       tierLabel: "Management Tier",
       badgeText: "Admin DB Access (Manager+)",
@@ -109,17 +138,29 @@ export function getRoleAccessMeta(role?: string | null): {
   if (rank >= 2) {
     return {
       hasAccess: true,
+      isTemporary: false,
       rank,
       tierLabel: "Admin Tier",
       badgeText: "Admin DB Access (Admin)",
       description: "Administrative clearance granting access to Admin DB Portal and employee records.",
     };
   }
+  if (tempActive && temporaryClearance) {
+    return {
+      hasAccess: true,
+      isTemporary: true,
+      rank: 2,
+      tierLabel: "Trainee Admin (Temporary)",
+      badgeText: "Temp Admin Clearance",
+      description: `Temporary trainee admin clearance active until ${new Date(temporaryClearance.expiresAt).toLocaleString()}.`,
+    };
+  }
   return {
     hasAccess: false,
+    isTemporary: false,
     rank,
     tierLabel: rank === 1 ? "Supervisory / Sales Tier" : "Branch Staff Tier",
     badgeText: "No Admin DB Access",
-    description: "Standard branch portal access only. Admin DB requires Admin, Manager, or CEO role.",
+    description: "Standard branch portal access only. Admin DB requires Admin, Manager, CEO role, or Temporary Trainee Clearance.",
   };
 }

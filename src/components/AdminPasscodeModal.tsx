@@ -11,7 +11,7 @@ export const AdminPasscodeModal: React.FC = () => {
 
   if (!showAdminPasscodeModal) return null;
 
-  const isRoleBlocked = Boolean(user && !hasAdminDbAccess(user.role));
+  const isRoleBlocked = Boolean(user && !hasAdminDbAccess(user.role, user.temporaryAdminClearance));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

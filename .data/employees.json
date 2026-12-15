@@ -16,7 +16,8 @@
     "recoveryNote": "HQ Admin Assistant for GELV INC Advertising location.",
     "lastPasswordReset": "2026-08-21T17:23:00.000Z",
     "resetRecoveryToken": "RCV-5AOEYD-0842",
-    "tempPassword": "Tokikaze@1"
+    "tempPassword": "Tokikaze@1",
+    "adminDbAccess": true
   },
   {
     "id": "EMP-002",
@@ -34,6 +35,7 @@
     "lastLogin": "2026-08-21T17:23:00.000Z",
     "recoveryNote": "Corporate executive master account.",
     "lastPasswordReset": "2026-08-21T17:23:00.000Z",
-    "tempPassword": "Tokikaze@1"
+    "tempPassword": "Tokikaze@1",
+    "adminDbAccess": true
   }
 ]
