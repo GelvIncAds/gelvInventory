@@ -67,7 +67,7 @@ const ADMIN_EMAILS = [
 function getDefaultAdminRoleForEmail(email: string): string {
   const normalized = email.trim().toLowerCase();
   if (normalized === "jys@gelvinc.com") return "CEO";
-  if (normalized === "jade.gelv8@gmail.com") return "Admin";
+  if (normalized === "jade.gelv8@gmail.com") return "Admin Assistant";
   return "Admin";
 }
 
