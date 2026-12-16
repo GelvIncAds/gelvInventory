@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { AdItem, AdCategory } from "../types";
 import { useAuth } from "../context/AuthContext";
+import { getItemStockCondition } from "../utils/stockThresholds";
 import {
   Search,
   Filter,
@@ -78,7 +79,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
   });
 
   const totalStock = items.reduce((sum, item) => sum + item.stock, 0);
-  const lowStockCount = items.filter((i) => i.stock > 0 && i.stock <= 2).length;
+  const lowStockCount = items.filter((i) => getItemStockCondition(i).needsOrdering && i.stock > 0).length;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
@@ -228,16 +229,18 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {sortedItems.map((item) => {
+            const cond = getItemStockCondition(item);
             const isSoldOut = item.stock === 0;
-            const isLowStock = item.stock > 0 && item.stock <= 2;
+            const isCritical = cond.isCritical && !isSoldOut;
+            const isNeedsOrdering = cond.needsOrdering && !cond.isCritical;
 
             return (
               <div
                 key={item.id}
                 className={`group relative bg-white rounded-2xl border transition-all duration-200 flex flex-col overflow-hidden hover:shadow-xl ${
-                  isSoldOut
-                    ? "border-slate-200 opacity-90"
-                    : isLowStock
+                  isSoldOut || isCritical
+                    ? "border-rose-300 hover:border-rose-400"
+                    : isNeedsOrdering
                     ? "border-amber-200 hover:border-amber-400"
                     : "border-slate-200 hover:border-blue-400"
                 }`}
@@ -276,10 +279,15 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                         <XCircle className="w-3.5 h-3.5" />
                         <span>Sold Out</span>
                       </span>
-                    ) : isLowStock ? (
+                    ) : isCritical ? (
+                      <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-rose-600/95 backdrop-blur-md text-white text-[11px] font-extrabold shadow">
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        <span>Critical ({item.stock} Left)</span>
+                      </span>
+                    ) : isNeedsOrdering ? (
                       <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-amber-500/90 backdrop-blur-md text-slate-950 text-[11px] font-extrabold shadow">
                         <AlertTriangle className="w-3.5 h-3.5" />
-                        <span>Low Stock ({item.stock} Left)</span>
+                        <span>Needs Ordering ({item.stock} Left)</span>
                       </span>
                     ) : (
                       <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-emerald-600/90 backdrop-blur-md text-white text-[11px] font-bold shadow">
@@ -331,8 +339,8 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
 
                   {/* Available Stock Indicator */}
                   <div className="flex items-center justify-between bg-slate-50 px-3 py-2.5 rounded-xl border border-slate-100 text-xs">
-                    <span className="text-slate-600 font-medium">Available Stock:</span>
-                    <span className={`font-bold ${isSoldOut ? "text-rose-600" : isLowStock ? "text-amber-600" : "text-emerald-700"}`}>
+                    <span className="text-slate-600 font-medium">Available Stock (Min &gt; {cond.lowThreshold}):</span>
+                    <span className={`font-bold ${isSoldOut || isCritical ? "text-rose-600" : isNeedsOrdering ? "text-amber-600" : "text-emerald-700"}`}>
                       {item.stock} {item.stock === 1 ? "Unit Available" : "Units Available"}
                     </span>
                   </div>

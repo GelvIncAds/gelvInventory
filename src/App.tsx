@@ -15,6 +15,12 @@ import { buildAdminSubStrainHeaders } from "./admin/adminApiClient";
 import { isAdminSubStrainPath, getAdminTabFromPath, AdminSubStrainTab } from "./admin/adminRoutes";
 import { AdItem } from "./types";
 import { INITIAL_INVENTORY } from "./data/initialInventory";
+import {
+  fetchInventoryCatalog,
+  updateItemStockWithFallback,
+  addItemWithFallback,
+  deleteItemWithFallback,
+} from "./utils/inventoryStore";
 import { CheckCircle2, X } from "lucide-react";
 
 const AdminSubStrainRoot = React.lazy(() => import("./admin/AdminSubStrainRoot"));
@@ -60,54 +66,26 @@ function MainApp() {
     }
   }, [authSuccessMessage, setAuthSuccessMessage]);
 
-  // Fetch Inventory from Express API (with static demo fallback)
+  // Fetch Inventory from Express API (with Firestore & localStorage static fallback)
   const fetchInventory = useCallback(async (showLoadingSpinner = false) => {
     if (showLoadingSpinner) setIsLoading(true);
     setIsSyncing(true);
 
     try {
-      const params = new URLSearchParams();
-      if (searchQuery) params.append("search", searchQuery);
-      if (selectedCategory && selectedCategory !== "All") params.append("category", selectedCategory);
-      if (selectedCity && selectedCity !== "All") params.append("location", selectedCity);
-      if (inStockOnly) params.append("inStockOnly", "true");
+      const nextItems = await fetchInventoryCatalog({
+        search: searchQuery,
+        category: selectedCategory,
+        location: selectedCity,
+        inStockOnly,
+      });
+      setItems(nextItems);
 
-      const res = await fetch(`/api/inventory?${params.toString()}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
-      if (json.success && Array.isArray(json.data)) {
-        setItems(json.data);
-
-        // Keep modal up to date if open
-        setSelectedItemModal((prev) => {
-          if (!prev) return null;
-          const updatedSelected = json.data.find((i: AdItem) => i.id === prev.id);
-          return updatedSelected || prev;
-        });
-      }
-    } catch (err) {
-      // Fallback for static environments (GitHub Pages, etc.)
-      console.info("Live backend API unreachable (static mode active), filtering local catalog dataset.");
-      let filtered = [...INITIAL_INVENTORY];
-      if (searchQuery) {
-        const q = searchQuery.toLowerCase();
-        filtered = filtered.filter(i => 
-          i.title?.toLowerCase().includes(q) || 
-          i.sku?.toLowerCase().includes(q) || 
-          i.category?.toLowerCase().includes(q) ||
-          i.description?.toLowerCase().includes(q)
-        );
-      }
-      if (selectedCategory && selectedCategory !== "All") {
-        filtered = filtered.filter(i => i.category === selectedCategory);
-      }
-      if (selectedCity && selectedCity !== "All") {
-        filtered = filtered.filter(i => i.location === selectedCity);
-      }
-      if (inStockOnly) {
-        filtered = filtered.filter(i => i.stock > 0);
-      }
-      setItems(filtered);
+      // Keep modal up to date if open
+      setSelectedItemModal((prev) => {
+        if (!prev) return null;
+        const updatedSelected = nextItems.find((i: AdItem) => i.id === prev.id);
+        return updatedSelected || prev;
+      });
     } finally {
       setIsLoading(false);
       setIsSyncing(false);
@@ -183,23 +161,25 @@ function MainApp() {
     }
   }, [redirectToProfileTrigger, user]);
 
-  // Admin Manual Stock Change
-  const handleUpdateStock = async (itemId: string, newStock: number, reason?: string) => {
+  // Admin Manual Stock & Threshold Change
+  const handleUpdateStock = async (
+    itemId: string,
+    newStock: number,
+    reason?: string,
+    thresholds?: { lowStockThreshold?: number; criticalStockThreshold?: number }
+  ) => {
     try {
-      const res = await fetch(`/api/admin/inventory/${itemId}/stock`, {
-        method: "PUT",
-        headers: buildAdminSubStrainHeaders(user, isAdmin, { "Content-Type": "application/json" }),
-        body: JSON.stringify({
+      await updateItemStockWithFallback(
+        itemId,
+        {
           newStock,
+          lowStockThreshold: thresholds?.lowStockThreshold,
+          criticalStockThreshold: thresholds?.criticalStockThreshold,
           updatedBy: isAdmin ? "Admin Portal" : user ? user.name : "System User",
           reason: reason || "Manual Stock Adjustment via Database Console",
-        }),
-      });
-      const json = await res.json();
-      if (!json.success) {
-        throw new Error(json.error || "Failed to update stock");
-      }
-      // Re-fetch database
+        },
+        buildAdminSubStrainHeaders(user, isAdmin)
+      );
       await fetchInventory(false);
     } catch (err: any) {
       alert("Error updating stock: " + err.message);
@@ -208,28 +188,13 @@ function MainApp() {
 
   // Admin Add New Asset
   const handleAddItem = async (newItemData: Partial<AdItem>) => {
-    const res = await fetch("/api/admin/inventory", {
-      method: "POST",
-      headers: buildAdminSubStrainHeaders(user, isAdmin, { "Content-Type": "application/json" }),
-      body: JSON.stringify(newItemData),
-    });
-    const json = await res.json();
-    if (!json.success) {
-      throw new Error(json.error || "Failed to add asset");
-    }
+    await addItemWithFallback(newItemData, buildAdminSubStrainHeaders(user, isAdmin));
     await fetchInventory(false);
   };
 
   // Admin Delete Asset
   const handleDeleteItem = async (itemId: string) => {
-    const res = await fetch(`/api/admin/inventory/${itemId}`, {
-      method: "DELETE",
-      headers: buildAdminSubStrainHeaders(user, isAdmin),
-    });
-    const json = await res.json();
-    if (!json.success) {
-      throw new Error(json.error || "Failed to delete item");
-    }
+    await deleteItemWithFallback(itemId, buildAdminSubStrainHeaders(user, isAdmin));
     await fetchInventory(false);
   };
 

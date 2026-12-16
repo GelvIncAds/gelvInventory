@@ -35,6 +35,9 @@ export interface AdItem {
   unit?: string;
   stock: number;
   totalCapacity?: number;
+  lowStockThreshold?: number;
+  criticalStockThreshold?: number;
+  stockCondition?: 'Available' | 'Needs Ordering' | 'Critical Condition' | 'Sold Out';
   status: 'Available' | 'Low Stock' | 'Sold Out' | 'Under Maintenance';
   imageUrl: string;
   description: string;

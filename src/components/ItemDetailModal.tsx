@@ -1,5 +1,6 @@
 import React from "react";
 import { AdItem } from "../types";
+import { getItemStockCondition } from "../utils/stockThresholds";
 import {
   X,
   Layers,
@@ -27,6 +28,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
   if (!item) return null;
 
   const isSoldOut = item.stock === 0;
+  const cond = getItemStockCondition(item);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-md p-4 overflow-y-auto animate-in fade-in duration-200">
@@ -74,10 +76,15 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                   <XCircle className="w-3.5 h-3.5" />
                   <span>Sold Out</span>
                 </span>
-              ) : item.stock <= 2 ? (
+              ) : cond.isCritical ? (
+                <span className="bg-rose-600 text-white text-xs font-extrabold px-3 py-1 rounded-lg flex items-center space-x-1">
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  <span>Critical Condition ({item.stock} left &bull; Crit &le; {cond.criticalThreshold})</span>
+                </span>
+              ) : cond.needsOrdering ? (
                 <span className="bg-amber-500 text-slate-950 text-xs font-extrabold px-3 py-1 rounded-lg flex items-center space-x-1">
                   <AlertTriangle className="w-3.5 h-3.5" />
-                  <span>Low Stock ({item.stock} left)</span>
+                  <span>Needs Ordering ({item.stock} left &bull; Low &le; {cond.lowThreshold})</span>
                 </span>
               ) : (
                 <span className="bg-emerald-600 text-white text-xs font-bold px-3 py-1 rounded-lg flex items-center space-x-1">

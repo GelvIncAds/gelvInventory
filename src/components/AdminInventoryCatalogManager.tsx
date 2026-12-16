@@ -3,6 +3,8 @@ import { AdItem, AdCategory } from "../types";
 import { OFFICIAL_BRANCHES } from "../data/branches";
 import { useAuth } from "../context/AuthContext";
 import { buildAdminSubStrainHeaders } from "../admin/adminApiClient";
+import { updateCatalogItemWithFallback } from "../utils/inventoryStore";
+import { computeItemStatusFromStock, getCriticalStockThreshold, getItemStockCondition, getLowStockThreshold } from "../utils/stockThresholds";
 import {
   Layers,
   Search,
@@ -28,7 +30,12 @@ import {
 interface AdminInventoryCatalogManagerProps {
   items: AdItem[];
   onAddItem: (newItemData: Partial<AdItem>) => Promise<void>;
-  onUpdateStock: (itemId: string, newStock: number, reason?: string) => Promise<void>;
+  onUpdateStock: (
+    itemId: string,
+    newStock: number,
+    reason?: string,
+    thresholds?: { lowStockThreshold?: number; criticalStockThreshold?: number }
+  ) => Promise<void>;
   onDeleteItem: (itemId: string) => Promise<void>;
   onOpenCalibration: (item: AdItem) => void;
   onRefresh: () => void;
@@ -59,7 +66,7 @@ export const AdminInventoryCatalogManager: React.FC<AdminInventoryCatalogManager
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [selectedBranch, setSelectedBranch] = useState<string>("All");
-  const [stockStatus, setStockStatus] = useState<"All" | "Available" | "Low Stock" | "Sold Out">("All");
+  const [stockStatus, setStockStatus] = useState<"All" | "Available" | "Low Stock" | "Critical" | "Sold Out">("All");
 
   // Edit / Quick Update Modal
   const [editingItem, setEditingItem] = useState<AdItem | null>(null);
@@ -75,6 +82,8 @@ export const AdminInventoryCatalogManager: React.FC<AdminInventoryCatalogManager
     dailyPrice: 0,
     monthlyPrice: 0,
     stock: 0,
+    lowStockThreshold: 2,
+    criticalStockThreshold: 1,
     dailyReach: 0,
     description: "",
     sku: "",
@@ -94,6 +103,8 @@ export const AdminInventoryCatalogManager: React.FC<AdminInventoryCatalogManager
       dailyPrice: item.dailyPrice,
       monthlyPrice: item.monthlyPrice || item.dailyPrice * 30,
       stock: item.stock,
+      lowStockThreshold: getLowStockThreshold(item),
+      criticalStockThreshold: getCriticalStockThreshold(item),
       dailyReach: item.dailyReach,
       description: item.description,
       sku: item.sku || "",
@@ -107,23 +118,22 @@ export const AdminInventoryCatalogManager: React.FC<AdminInventoryCatalogManager
     setIsUpdating(true);
 
     try {
-      // Calculate updated status
-      let calculatedStatus: AdItem["status"] = "Available";
-      if (editFormData.stock === 0) calculatedStatus = "Sold Out";
-      else if (editFormData.stock <= 2) calculatedStatus = "Low Stock";
+      const lowThresh = Math.max(0, Math.floor(Number(editFormData.lowStockThreshold) || 0));
+      const critThresh = Math.min(lowThresh, Math.max(0, Math.floor(Number(editFormData.criticalStockThreshold) || 0)));
+      const calculatedStatus = computeItemStatusFromStock(editFormData.stock, lowThresh);
 
-      const updatedPayload = {
+      const updatedPayload: Partial<AdItem> = {
         ...editFormData,
+        lowStockThreshold: lowThresh,
+        criticalStockThreshold: critThresh,
         status: calculatedStatus,
       };
 
-      const res = await fetch(`/api/admin/inventory/${editingItem.id}`, {
-        method: "PUT",
-        headers: buildAdminSubStrainHeaders(user, isAdmin, { "Content-Type": "application/json" }),
-        body: JSON.stringify(updatedPayload),
-      });
-      const json = await res.json();
-      if (!json.success) throw new Error(json.error || "Failed to update catalog asset");
+      await updateCatalogItemWithFallback(
+        editingItem.id,
+        updatedPayload,
+        buildAdminSubStrainHeaders(user, isAdmin)
+      );
 
       setEditingItem(null);
       onRefresh();
@@ -144,8 +154,14 @@ export const AdminInventoryCatalogManager: React.FC<AdminInventoryCatalogManager
         item.description.toLowerCase().includes(searchQuery.toLowerCase());
 
       const matchesCat = selectedCategory === "All" || item.category === selectedCategory;
-      const matchesBranch = selectedBranch === "All" || item.location.toLowerCase().includes(selectedBranch.toLowerCase());
-      const matchesStatus = stockStatus === "All" || item.status === stockStatus;
+      const matchesBranch = selectedBranch === "All" || (item.location || "").toLowerCase().includes(selectedBranch.toLowerCase());
+      const cond = getItemStockCondition(item);
+      const matchesStatus =
+        stockStatus === "All" ||
+        (stockStatus === "Available" && cond.level === "available") ||
+        (stockStatus === "Low Stock" && cond.needsOrdering && !cond.isCritical) ||
+        (stockStatus === "Critical" && cond.isCritical) ||
+        (stockStatus === "Sold Out" && item.stock === 0);
 
       return matchesSearch && matchesCat && matchesBranch && matchesStatus;
     });
@@ -199,9 +215,9 @@ export const AdminInventoryCatalogManager: React.FC<AdminInventoryCatalogManager
             <span className="text-xl font-black text-emerald-400 mt-1 block">9 Substrate Types</span>
           </div>
           <div className="bg-slate-950/60 p-3.5 rounded-2xl border border-slate-800/60">
-            <span className="text-[11px] font-bold text-rose-400 block uppercase tracking-wider">Low / Depleted Stock</span>
+            <span className="text-[11px] font-bold text-rose-400 block uppercase tracking-wider">Needs Ordering / Critical</span>
             <span className="text-xl font-black text-rose-400 mt-1 block">
-              {items.filter(i => i.stock <= 2).length} SKUs
+              {items.filter(i => getItemStockCondition(i).needsOrdering).length} SKUs
             </span>
           </div>
         </div>
@@ -261,8 +277,9 @@ export const AdminInventoryCatalogManager: React.FC<AdminInventoryCatalogManager
               className="bg-transparent text-slate-200 focus:outline-none text-xs font-semibold cursor-pointer"
             >
               <option value="All" className="bg-slate-900">All Stock Statuses</option>
-              <option value="Available" className="bg-slate-900">Available (&gt; 2)</option>
-              <option value="Low Stock" className="bg-slate-900">Low Stock (1-2)</option>
+              <option value="Available" className="bg-slate-900">In Stock (&gt; Threshold)</option>
+              <option value="Low Stock" className="bg-slate-900">Needs Ordering (&le; Low Threshold)</option>
+              <option value="Critical" className="bg-slate-900">Critical Condition / Sold Out</option>
               <option value="Sold Out" className="bg-slate-900">Sold Out (0)</option>
             </select>
           </div>
@@ -295,17 +312,22 @@ export const AdminInventoryCatalogManager: React.FC<AdminInventoryCatalogManager
                     </span>
                   </div>
 
-                  <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      item.stock === 0
-                        ? "bg-rose-500/10 text-rose-400 border border-rose-500/20"
-                        : item.stock <= 2
-                        ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
-                        : "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                    }`}
-                  >
-                    {item.stock === 0 ? "Depleted" : `${item.stock} in Stock`}
-                  </span>
+                  {(() => {
+                    const cond = getItemStockCondition(item);
+                    return (
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          cond.isCritical
+                            ? "bg-rose-500/15 text-rose-300 border border-rose-500/30"
+                            : cond.needsOrdering
+                            ? "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                            : "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                        }`}
+                      >
+                        {item.stock === 0 ? "Critical — Sold Out" : `${item.stock} (${cond.label})`}
+                      </span>
+                    );
+                  })()}
                 </div>
 
                 <h3 className="font-extrabold text-white text-sm leading-snug group-hover:text-amber-400 transition-colors">
@@ -336,6 +358,12 @@ export const AdminInventoryCatalogManager: React.FC<AdminInventoryCatalogManager
                   <div className="flex items-center justify-between text-slate-400">
                     <span>Assigned Location:</span>
                     <span className="text-amber-300 font-semibold">{item.location}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-400">
+                    <span>Alert Thresholds:</span>
+                    <span className="font-mono text-amber-300 font-semibold">
+                      Low &le; {getLowStockThreshold(item)} &bull; Crit &le; {getCriticalStockThreshold(item)}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between text-slate-400">
                     <span>Unit Rate:</span>
@@ -498,9 +526,46 @@ export const AdminInventoryCatalogManager: React.FC<AdminInventoryCatalogManager
                   <label className="block text-slate-300 font-bold mb-1.5">Current Stock Available</label>
                   <input
                     type="number"
+                    min="0"
                     value={editFormData.stock}
-                    onChange={(e) => setEditFormData({ ...editFormData, stock: Number(e.target.value) })}
+                    onChange={(e) => setEditFormData({ ...editFormData, stock: Math.max(0, Number(e.target.value) || 0) })}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-amber-300 font-bold mb-1.5">Low Stock Threshold (&le;)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editFormData.lowStockThreshold}
+                    onChange={(e) =>
+                      setEditFormData({
+                        ...editFormData,
+                        lowStockThreshold: Math.max(0, parseInt(e.target.value) || 0),
+                      })
+                    }
+                    className="w-full bg-slate-950 border border-amber-500/40 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-rose-300 font-bold mb-1.5">Critical Threshold (&le;)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max={editFormData.lowStockThreshold}
+                    value={editFormData.criticalStockThreshold}
+                    onChange={(e) =>
+                      setEditFormData({
+                        ...editFormData,
+                        criticalStockThreshold: Math.min(
+                          editFormData.lowStockThreshold,
+                          Math.max(0, parseInt(e.target.value) || 0)
+                        ),
+                      })
+                    }
+                    className="w-full bg-slate-950 border border-rose-500/40 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-rose-500"
                   />
                 </div>
 

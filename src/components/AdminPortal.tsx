@@ -10,6 +10,9 @@ import { useAuth } from "../context/AuthContext";
 import { hasAdminDbAccess, hasActiveTemporaryClearance } from "../utils/roleAccess";
 import { buildAdminSubStrainHeaders } from "../admin/adminApiClient";
 import { AdminSubStrainTab } from "../admin/adminRoutes";
+import { CsvStockImportModal } from "./CsvStockImportModal";
+import { generateInventoryCsv } from "../utils/csvStockParser";
+import { getCriticalStockThreshold, getItemStockCondition, getLowStockThreshold } from "../utils/stockThresholds";
 import {
   Database,
   Plus,
@@ -62,11 +65,17 @@ import {
   ShieldCheck,
   UserCheck,
   FileCode2,
+  FileSpreadsheet,
 } from "lucide-react";
 
 interface AdminPortalProps {
   items: AdItem[];
-  onUpdateStock: (itemId: string, newStock: number, reason?: string) => Promise<void>;
+  onUpdateStock: (
+    itemId: string,
+    newStock: number,
+    reason?: string,
+    thresholds?: { lowStockThreshold?: number; criticalStockThreshold?: number }
+  ) => Promise<void>;
   onAddItem: (newItemData: Partial<AdItem>) => Promise<void>;
   onDeleteItem: (itemId: string) => Promise<void>;
   onResetDatabase: () => Promise<void>;
@@ -106,8 +115,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   // Stock Filter & Search State
   const [stockSearchQuery, setStockSearchQuery] = useState("");
   const [stockCategoryFilter, setStockCategoryFilter] = useState<string>("All");
-  const [stockStatusFilter, setStockStatusFilter] = useState<"All" | "Low" | "SoldOut" | "Available">("All");
+  const [stockStatusFilter, setStockStatusFilter] = useState<"All" | "Critical" | "Low" | "SoldOut" | "Available">("All");
   const [stockSortBy, setStockSortBy] = useState<"stock-asc" | "stock-desc" | "title" | "price-desc">("stock-asc");
+  const [showCsvImportModal, setShowCsvImportModal] = useState<boolean>(false);
 
   // Calibration & Stock Action Modal State
   const [calibratingItem, setCalibratingItem] = useState<AdItem | null>(null);
@@ -115,6 +125,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const [addQty, setAddQty] = useState<number>(5);
   const [removeQty, setRemoveQty] = useState<number>(1);
   const [recalibrateValue, setRecalibrateValue] = useState<number>(10);
+  const [calibratingLowThreshold, setCalibratingLowThreshold] = useState<number>(2);
+  const [calibratingCriticalThreshold, setCalibratingCriticalThreshold] = useState<number>(1);
   const [reasonPreset, setReasonPreset] = useState<string>("");
   const [customReason, setCustomReason] = useState<string>("");
   const [isSubmittingCalibration, setIsSubmittingCalibration] = useState<boolean>(false);
@@ -160,6 +172,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const [newThickness, setNewThickness] = useState("13oz Heavy-Duty");
   const [newImpressions, setNewImpressions] = useState("250000");
   const [newStock, setNewStock] = useState("10");
+  const [newLowThreshold, setNewLowThreshold] = useState("5");
+  const [newCriticalThreshold, setNewCriticalThreshold] = useState("2");
   const [newImageUrl, setNewImageUrl] = useState("");
   const [newDescription, setNewDescription] = useState("");
   const [isAdding, setIsAdding] = useState(false);
@@ -472,6 +486,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     setAddQty(5);
     setRemoveQty(1);
     setRecalibrateValue(item.stock);
+    setCalibratingLowThreshold(getLowStockThreshold(item));
+    setCalibratingCriticalThreshold(getCriticalStockThreshold(item));
     setReasonPreset("");
     setCustomReason("");
     setShowDeleteConfirmInCalibration(false);
@@ -515,13 +531,19 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       actionLabel = `Recalibrated to ${targetStock} units (${diff >= 0 ? "+" : ""}${diff})`;
     }
 
+    const lowThreshold = Math.max(0, Math.floor(Number(calibratingLowThreshold) || 0));
+    const criticalThreshold = Math.min(lowThreshold, Math.max(0, Math.floor(Number(calibratingCriticalThreshold) || 0)));
+
     const finalReason = customReason.trim() || reasonPreset || `${actionLabel} via Admin Stock Hub`;
 
     setIsSubmittingCalibration(true);
     try {
-      await onUpdateStock(calibratingItem.id, targetStock, finalReason);
+      await onUpdateStock(calibratingItem.id, targetStock, finalReason, {
+        lowStockThreshold: lowThreshold,
+        criticalStockThreshold: criticalThreshold,
+      });
       await fetchAuditLogs();
-      showToast(`Successfully updated '${calibratingItem.title}': ${actionLabel} (New Stock: ${targetStock})`);
+      showToast(`Successfully updated '${calibratingItem.title}': ${actionLabel} (New Stock: ${targetStock}, Low ≤ ${lowThreshold})`);
       setCalibratingItem(null);
     } catch (err: any) {
       alert("Error updating stock: " + err.message);
@@ -594,6 +616,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     }
 
     setIsAdding(true);
+    const parsedLowThresh = Math.max(0, Math.floor(Number(newLowThreshold) || 0));
+    const parsedCriticalThresh = Math.min(parsedLowThresh, Math.max(0, Math.floor(Number(newCriticalThreshold) || 0)));
     try {
       await onAddItem({
         sku: newSku.trim() ? newSku.trim().toUpperCase() : undefined,
@@ -605,6 +629,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         dailyPrice: 0,
         dailyImpressions: Number(newImpressions) || 100000,
         stock: Number(newStock),
+        lowStockThreshold: parsedLowThresh,
+        criticalStockThreshold: parsedCriticalThresh,
         imageUrl: newImageUrl || undefined,
         description: newDescription || undefined,
       });
@@ -614,6 +640,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       setNewBrand("");
       setNewTitle("");
       setNewThickness("13oz Heavy-Duty");
+      setNewLowThreshold("5");
+      setNewCriticalThreshold("2");
       setNewDescription("");
       setActiveAdminTab("stock");
       await fetchAuditLogs();
@@ -623,6 +651,19 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     } finally {
       setIsAdding(false);
     }
+  };
+
+  const handleExportCsv = () => {
+    const csvContent = generateInventoryCsv(items);
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const downloadAnchor = document.createElement("a");
+    downloadAnchor.href = url;
+    downloadAnchor.setAttribute("download", `gelv_stock_thresholds_${Date.now()}.csv`);
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+    URL.revokeObjectURL(url);
   };
 
   const handleExportJSON = () => {
@@ -867,12 +908,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           onAddItem={onAddItem}
           onUpdateStock={onUpdateStock}
           onDeleteItem={onDeleteItem}
-          onOpenCalibration={(item) => {
-            setCalibratingItem(item);
-            setCalibrationMode("add");
-            setAddQty(5);
-            setReasonPreset("Inbound Delivery Shipment");
-          }}
+          onOpenCalibration={(item) => handleOpenCalibration(item, "add")}
           onRefresh={onRefresh}
         />
       )}
@@ -906,7 +942,27 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               </p>
             </div>
 
-            <div className="flex items-center space-x-2 self-start md:self-auto">
+            <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+              <button
+                type="button"
+                onClick={() => setShowCsvImportModal(true)}
+                className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs rounded-xl flex items-center space-x-1.5 shadow-sm transition-colors"
+                title="Import Stock CSV with per-item thresholds & stock conditions"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Import Stock CSV</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-amber-300 font-bold text-xs rounded-xl flex items-center space-x-1.5 transition-colors"
+                title="Download Current Stock or CSV Import Template"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>{items.length > 0 ? "Export CSV" : "CSV Template"}</span>
+              </button>
+
               <button
                 onClick={onRefresh}
                 className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl flex items-center space-x-1.5 transition-colors"
@@ -920,7 +976,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
           {/* Quick Metrics Bar */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl">
+            <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl cursor-pointer hover:bg-slate-100 transition-colors"
+                 onClick={() => setStockStatusFilter("All")}>
               <div className="text-[11px] font-semibold text-slate-500 flex items-center justify-between">
                 <span>Total Materials</span>
                 <Layers className="w-3.5 h-3.5 text-slate-400" />
@@ -941,22 +998,25 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-2xl cursor-pointer hover:bg-amber-100/70 transition-colors"
                  onClick={() => setStockStatusFilter("Low")}>
               <div className="text-[11px] font-semibold text-amber-800 flex items-center justify-between">
-                <span>Low Stock Alert</span>
+                <span>Needs Ordering</span>
                 <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
               </div>
               <div className="text-xl font-extrabold text-amber-900 mt-1">
-                {items.filter((i) => i.stock > 0 && i.stock <= 2).length} <span className="text-xs font-normal text-amber-700">Need Restock</span>
+                {items.filter((i) => {
+                  const cond = getItemStockCondition(i);
+                  return cond.needsOrdering && !cond.isCritical;
+                }).length} <span className="text-xs font-normal text-amber-700">Below Threshold</span>
               </div>
             </div>
 
             <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl cursor-pointer hover:bg-rose-100/70 transition-colors"
-                 onClick={() => setStockStatusFilter("SoldOut")}>
+                 onClick={() => setStockStatusFilter("Critical")}>
               <div className="text-[11px] font-semibold text-rose-800 flex items-center justify-between">
-                <span>Depleted / Sold Out</span>
+                <span>Critical Condition</span>
                 <XCircle className="w-3.5 h-3.5 text-rose-600" />
               </div>
               <div className="text-xl font-extrabold text-rose-900 mt-1">
-                {items.filter((i) => i.stock === 0).length} <span className="text-xs font-normal text-rose-700">0 Units Left</span>
+                {items.filter((i) => getItemStockCondition(i).isCritical).length} <span className="text-xs font-normal text-rose-700">Urgent / Sold Out</span>
               </div>
             </div>
           </div>
@@ -1010,9 +1070,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 className="py-2 px-3 bg-white border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500"
               >
                 <option value="All">All Stock Levels</option>
-                <option value="Low">⚠️ Low Stock (≤ 2)</option>
-                <option value="SoldOut">❌ Sold Out (0)</option>
-                <option value="Available">✅ In Stock (&gt; 2)</option>
+                <option value="Critical">Critical Condition / Sold Out</option>
+                <option value="Low">Needs Ordering (≤ Threshold)</option>
+                <option value="SoldOut">Sold Out (0)</option>
+                <option value="Available">In Stock (&gt; Threshold)</option>
               </select>
 
               {/* Sort By */}
@@ -1036,7 +1097,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   <th className="p-3.5">Material</th>
                   <th className="p-3.5">Category / Specs</th>
                   <th className="p-3.5">Thickness</th>
-                  <th className="p-3.5 min-w-[160px]">Live Available Stock</th>
+                  <th className="p-3.5 min-w-[180px]">Live Stock &amp; Threshold</th>
                   <th className="p-3.5">Quick Adjust</th>
                   <th className="p-3.5">Recalibration Hub</th>
                 </tr>
@@ -1051,13 +1112,21 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         </div>
                         <h3 className="text-base font-bold text-slate-900">Database is in Clean Slate</h3>
                         <p className="text-xs text-slate-500 leading-relaxed">
-                          All current stocks have been removed. You can now add your materials and substrates manually.
+                          Import a Stock CSV file to populate product names, stock counts, per-item low stock thresholds, and ordering alerts, or add materials manually.
                         </p>
-                        <div className="pt-2">
+                        <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => setShowCsvImportModal(true)}
+                            className="inline-flex items-center space-x-2 px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs rounded-xl shadow-sm transition-colors"
+                          >
+                            <Upload className="w-4 h-4" />
+                            <span>Import Stock CSV</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => setActiveAdminTab("add")}
-                            className="inline-flex items-center space-x-2 px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-sm transition-colors"
+                            className="inline-flex items-center space-x-2 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-sm transition-colors"
                           >
                             <Plus className="w-4 h-4" />
                             <span>Add Material Manually</span>
@@ -1080,11 +1149,13 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     const matchesCategory =
                       stockCategoryFilter === "All" || item.category === stockCategoryFilter;
 
+                    const cond = getItemStockCondition(item);
                     const matchesStatus =
                       stockStatusFilter === "All" ||
-                      (stockStatusFilter === "Low" && item.stock > 0 && item.stock <= 2) ||
+                      (stockStatusFilter === "Critical" && cond.isCritical) ||
+                      (stockStatusFilter === "Low" && cond.needsOrdering && !cond.isCritical) ||
                       (stockStatusFilter === "SoldOut" && item.stock === 0) ||
-                      (stockStatusFilter === "Available" && item.stock > 2);
+                      (stockStatusFilter === "Available" && cond.level === "available");
 
                     return matchesSearch && matchesCategory && matchesStatus;
                   })
@@ -1098,6 +1169,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     const currentVal = stockInputs[item.id] !== undefined ? stockInputs[item.id] : item.stock;
                     const isDirty = currentVal !== item.stock;
                     const isSaving = savingItemIds[item.id];
+                    const cond = getItemStockCondition(item);
 
                     return (
                       <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
@@ -1145,31 +1217,35 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           </div>
                         </td>
 
-                        {/* 4. Live Available Stock */}
+                        {/* 4. Live Available Stock & Per-Item Threshold */}
                         <td className="p-3.5">
                           <div className="space-y-1">
                             <div className="flex items-center space-x-2">
                               <span className="font-black text-base text-slate-900 font-mono">{item.stock}</span>
-                              <span className="text-[11px] text-slate-500 font-semibold">units</span>
+                              <span className="text-[11px] text-slate-500 font-semibold">{item.unit || "units"}</span>
                             </div>
 
-                            <div>
-                              {item.stock === 0 ? (
-                                <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 font-bold text-[10px]">
-                                  <XCircle className="w-3 h-3" />
-                                  <span>Sold Out</span>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {cond.level === "sold-out" || cond.level === "critical" ? (
+                                <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-rose-100 text-rose-900 font-extrabold text-[10px] border border-rose-200">
+                                  <XCircle className="w-3 h-3 text-rose-600" />
+                                  <span>{cond.label}</span>
                                 </span>
-                              ) : item.stock <= 2 ? (
-                                <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-bold text-[10px]">
-                                  <AlertTriangle className="w-3 h-3" />
-                                  <span>Low Stock</span>
+                              ) : cond.level === "needs-ordering" ? (
+                                <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-extrabold text-[10px] border border-amber-200">
+                                  <AlertTriangle className="w-3 h-3 text-amber-600" />
+                                  <span>Needs Ordering</span>
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-bold text-[10px]">
                                   <CheckCircle2 className="w-3 h-3" />
-                                  <span>Available</span>
+                                  <span>In Stock</span>
                                 </span>
                               )}
+                            </div>
+
+                            <div className="text-[10px] text-slate-500 font-mono">
+                              Low &le; {cond.lowThreshold} &bull; Crit &le; {cond.criticalThreshold}
                             </div>
                           </div>
                         </td>
@@ -1392,7 +1468,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 />
               </div>
 
-              <div className="sm:col-span-2">
+              <div>
                 <label className="block font-semibold text-slate-700 mb-1">Initial Stock Units *</label>
                 <input
                   type="number"
@@ -1405,7 +1481,33 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 />
               </div>
 
-              <div className="sm:col-span-2">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Low Stock Threshold (Needs Ordering &le;)</label>
+                <input
+                  type="number"
+                  required
+                  min="0"
+                  value={newLowThreshold}
+                  onChange={(e) => setNewLowThreshold(e.target.value)}
+                  placeholder="5"
+                  className="w-full p-2.5 border rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Critical Threshold (&le;)</label>
+                <input
+                  type="number"
+                  required
+                  min="0"
+                  value={newCriticalThreshold}
+                  onChange={(e) => setNewCriticalThreshold(e.target.value)}
+                  placeholder="2"
+                  className="w-full p-2.5 border rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+
+              <div className="sm:col-span-3">
                 <label className="block font-semibold text-slate-700 mb-1">Image URL (Optional)</label>
                 <input
                   type="url"
@@ -2765,6 +2867,41 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 </div>
               )}
 
+              {/* Per-Item Stock Alert Thresholds */}
+              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-800">Per-Item Alert Thresholds</span>
+                  <span className="text-[11px] text-slate-500">Customizes Needs Ordering &amp; Critical levels</span>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-amber-800 mb-1">Low Stock Threshold (&le;)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={calibratingLowThreshold}
+                      onChange={(e) => setCalibratingLowThreshold(Math.max(0, parseInt(e.target.value) || 0))}
+                      className="w-full p-2 border border-amber-300 rounded-xl font-mono font-bold text-slate-900 bg-white outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-rose-800 mb-1">Critical Threshold (&le;)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max={calibratingLowThreshold}
+                      value={calibratingCriticalThreshold}
+                      onChange={(e) =>
+                        setCalibratingCriticalThreshold(
+                          Math.min(calibratingLowThreshold, Math.max(0, parseInt(e.target.value) || 0))
+                        )
+                      }
+                      className="w-full p-2 border border-rose-300 rounded-xl font-mono font-bold text-slate-900 bg-white outline-none focus:ring-2 focus:ring-rose-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
               {/* Custom Audit Note */}
               <div>
                 <label className="block font-bold text-slate-700 mb-1 text-xs">Custom Note / PO Reference (Optional):</label>
@@ -2854,6 +2991,20 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           </div>
         </div>
       )}
+
+      {/* CSV STOCKS & THRESHOLDS IMPORTER MODAL */}
+      <CsvStockImportModal
+        isOpen={showCsvImportModal}
+        onClose={() => setShowCsvImportModal(false)}
+        items={items}
+        onImportSuccess={async (result, fileName) => {
+          onRefresh();
+          await fetchAuditLogs();
+          showToast(
+            `CSV '${fileName}' imported: ${result.updated} updated, ${result.created} added (${result.needsOrdering} needs ordering, ${result.critical} critical).`
+          );
+        }}
+      />
 
       {/* FLOATING ACTION TOAST FEEDBACK */}
       {toastMessage && (

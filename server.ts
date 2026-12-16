@@ -5,6 +5,7 @@ import { createServer as createViteServer } from "vite";
 import { INITIAL_INVENTORY } from "./src/data/initialInventory";
 import { INITIAL_EMPLOYEES } from "./src/data/initialEmployees";
 import { AdItem, StockAuditLog, Inquiry, InventoryStats, BranchRequest, EmployeeAccount, TemporaryAdminClearance } from "./src/types";
+import { computeItemStatusFromStock, getCriticalStockThreshold, getItemStockCondition, getLowStockThreshold, getStockConditionEnum } from "./src/utils/stockThresholds";
 
 const DATA_DIR = path.join(process.cwd(), ".data");
 const INVENTORY_FILE = path.join(DATA_DIR, "inventory.json");
@@ -652,7 +653,10 @@ async function startServer() {
     const totalItems = inventoryDb.length;
     const totalStockAvailable = inventoryDb.reduce((acc, curr) => acc + curr.stock, 0);
     const totalDailyReach = inventoryDb.reduce((acc, curr) => acc + curr.dailyImpressions, 0);
-    const lowStockCount = inventoryDb.filter((i) => i.stock > 0 && i.stock <= 2).length;
+    const lowStockCount = inventoryDb.filter((i) => {
+      const cond = getItemStockCondition(i);
+      return i.stock > 0 && cond.needsOrdering;
+    }).length;
     const soldOutCount = inventoryDb.filter((i) => i.stock === 0).length;
 
     const categoriesCount: Record<string, number> = {};
@@ -674,7 +678,13 @@ async function startServer() {
 
   // PUT /api/admin/inventory/:id/stock - ADMIN MANUAL STOCK CHANGE VIA DATABASE
   app.put("/api/admin/inventory/:id/stock", (req, res) => {
-    const { newStock, updatedBy = "Admin", reason = "Manual Database Stock Adjustment" } = req.body;
+    const {
+      newStock,
+      lowStockThreshold,
+      criticalStockThreshold,
+      updatedBy = "Admin",
+      reason = "Manual Database Stock Adjustment",
+    } = req.body;
 
     if (typeof newStock !== "number" || newStock < 0) {
       return res.status(400).json({ success: false, error: "Valid non-negative stock number required" });
@@ -688,15 +698,23 @@ async function startServer() {
     const item = inventoryDb[itemIndex];
     const previousStock = item.stock;
 
-    // Update stock and status dynamically
-    item.stock = newStock;
-    if (newStock === 0) {
-      item.status = "Sold Out";
-    } else if (newStock <= 2) {
-      item.status = "Low Stock";
-    } else {
-      item.status = "Available";
+    if (typeof lowStockThreshold === "number" && Number.isFinite(lowStockThreshold) && lowStockThreshold >= 0) {
+      item.lowStockThreshold = Math.floor(lowStockThreshold);
     }
+    if (typeof criticalStockThreshold === "number" && Number.isFinite(criticalStockThreshold) && criticalStockThreshold >= 0) {
+      const low = getLowStockThreshold(item);
+      item.criticalStockThreshold = Math.min(low, Math.floor(criticalStockThreshold));
+    }
+
+    // Update stock and status dynamically using per-item threshold
+    item.stock = newStock;
+    const lowThresh = getLowStockThreshold(item);
+    item.status = computeItemStatusFromStock(newStock, lowThresh);
+    item.stockCondition = getStockConditionEnum({
+      stock: newStock,
+      lowStockThreshold: lowThresh,
+      criticalStockThreshold: item.criticalStockThreshold,
+    });
     item.lastUpdated = new Date().toISOString();
 
     // Record audit log
@@ -722,6 +740,182 @@ async function startServer() {
     });
   });
 
+  // POST /api/admin/inventory/bulk-csv - BULK CSV STOCK & PER-ITEM THRESHOLD IMPORTER
+  app.post("/api/admin/inventory/bulk-csv", (req, res) => {
+    const {
+      rows,
+      createMissing = true,
+      updatedBy = "Admin CSV Importer",
+      sourceFileName = "stock_import.csv",
+    } = req.body;
+
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return res.status(400).json({ success: false, error: "No valid CSV rows provided for import." });
+    }
+
+    const touchedItems: AdItem[] = [];
+    const now = new Date().toISOString();
+    let updatedCount = 0;
+    let createdCount = 0;
+    let needsOrderingCount = 0;
+    let criticalCount = 0;
+
+    rows.forEach((rawRow: any, idx: number) => {
+      const productName = typeof rawRow?.productName === "string" ? rawRow.productName.trim() : "";
+      if (!productName) return;
+
+      const stockNum = Number(rawRow.stock);
+      if (!Number.isFinite(stockNum) || stockNum < 0) return;
+      const newStock = Math.floor(stockNum);
+
+      const rawSku = typeof rawRow.sku === "string" && rawRow.sku.trim() ? rawRow.sku.trim().toUpperCase() : undefined;
+
+      const matchedIndex = inventoryDb.findIndex((item) => {
+        if (rawRow.matchedItemId && item.id === rawRow.matchedItemId) return true;
+        if (rawSku && item.sku && item.sku.trim().toLowerCase() === rawSku.toLowerCase()) return true;
+        return item.title.trim().toLowerCase() === productName.toLowerCase();
+      });
+
+      const existing = matchedIndex !== -1 ? inventoryDb[matchedIndex] : undefined;
+
+      const lowThresh =
+        typeof rawRow.lowStockThreshold === "number" && Number.isFinite(rawRow.lowStockThreshold) && rawRow.lowStockThreshold >= 0
+          ? Math.floor(rawRow.lowStockThreshold)
+          : getLowStockThreshold({ lowStockThreshold: existing?.lowStockThreshold });
+
+      const critThresh =
+        typeof rawRow.criticalStockThreshold === "number" &&
+        Number.isFinite(rawRow.criticalStockThreshold) &&
+        rawRow.criticalStockThreshold >= 0
+          ? Math.min(lowThresh, Math.floor(rawRow.criticalStockThreshold))
+          : getCriticalStockThreshold({
+              lowStockThreshold: lowThresh,
+              criticalStockThreshold: existing?.criticalStockThreshold,
+            });
+
+      const explicitCond =
+        rawRow.stockCondition === "Available" ||
+        rawRow.stockCondition === "Needs Ordering" ||
+        rawRow.stockCondition === "Critical Condition" ||
+        rawRow.stockCondition === "Sold Out"
+          ? rawRow.stockCondition
+          : undefined;
+
+      const condInfo = getItemStockCondition({
+        stock: newStock,
+        lowStockThreshold: lowThresh,
+        criticalStockThreshold: critThresh,
+        stockCondition: explicitCond,
+      });
+
+      const resolvedCondition = getStockConditionEnum({
+        stock: newStock,
+        lowStockThreshold: lowThresh,
+        criticalStockThreshold: critThresh,
+        stockCondition: explicitCond,
+      });
+
+      const computedStatus = computeItemStatusFromStock(newStock, lowThresh);
+
+      if (condInfo.isCritical) criticalCount++;
+      else if (condInfo.needsOrdering) needsOrderingCount++;
+
+      if (existing) {
+        const previousStock = existing.stock;
+        const updatedItem: AdItem = {
+          ...existing,
+          stock: newStock,
+          lowStockThreshold: lowThresh,
+          criticalStockThreshold: critThresh,
+          stockCondition: resolvedCondition,
+          status: computedStatus,
+          sku: rawSku || existing.sku,
+          category:
+            rawRow.category && VALID_CATEGORIES.includes(rawRow.category)
+              ? rawRow.category
+              : existing.category,
+          dimensions: rawRow.dimensions ? String(rawRow.dimensions).trim() : existing.dimensions,
+          thickness: rawRow.thickness ? String(rawRow.thickness).trim() : existing.thickness,
+          brand: rawRow.brand ? String(rawRow.brand).trim() : existing.brand,
+          location: rawRow.location ? String(rawRow.location).trim() : existing.location,
+          unit: rawRow.unit ? String(rawRow.unit).trim() : existing.unit,
+          dailyPrice:
+            typeof rawRow.dailyPrice === "number" && Number.isFinite(rawRow.dailyPrice)
+              ? rawRow.dailyPrice
+              : existing.dailyPrice,
+          lastUpdated: now,
+        };
+        inventoryDb[matchedIndex] = updatedItem;
+        touchedItems.push(updatedItem);
+        updatedCount++;
+
+        auditLogs.unshift({
+          id: `log-csv-${Date.now()}-${idx}`,
+          itemId: updatedItem.id,
+          itemTitle: updatedItem.title,
+          previousStock,
+          newStock,
+          updatedBy,
+          timestamp: now,
+          reason: `CSV Stock Import (${sourceFileName}) • Low Threshold: ≤${lowThresh} • Condition: ${condInfo.label}`,
+        });
+      } else if (createMissing) {
+        const safeCategory = VALID_CATEGORIES.includes(rawRow.category) ? rawRow.category : "Miscellaneous";
+        const newItem: AdItem = {
+          id: `ad-csv-${Date.now()}-${idx}-${Math.floor(Math.random() * 1000)}`,
+          sku: rawSku,
+          brand: rawRow.brand ? String(rawRow.brand).trim() : undefined,
+          title: productName,
+          category: safeCategory as AdItem["category"],
+          location: rawRow.location ? String(rawRow.location).trim() : "Sucat Door 11 (Main HQ)",
+          dimensions: rawRow.dimensions ? String(rawRow.dimensions).trim() : "Standard Specs",
+          thickness: rawRow.thickness ? String(rawRow.thickness).trim() : "Standard Thickness",
+          unit: rawRow.unit ? String(rawRow.unit).trim() : "rolls",
+          dailyImpressions: 100000,
+          dailyPrice: typeof rawRow.dailyPrice === "number" && Number.isFinite(rawRow.dailyPrice) ? rawRow.dailyPrice : 0,
+          stock: newStock,
+          lowStockThreshold: lowThresh,
+          criticalStockThreshold: critThresh,
+          stockCondition: resolvedCondition,
+          status: computedStatus,
+          imageUrl: "https://images.unsplash.com/photo-1506146332389-18140dc7b2fb?auto=format&fit=crop&w=1200&q=80",
+          description: `Imported via CSV Stocks Updater (${sourceFileName}).`,
+          specs: { resolution: "Full HD", operatingHours: "24/7" },
+          lastUpdated: now,
+        };
+        inventoryDb.unshift(newItem);
+        touchedItems.push(newItem);
+        createdCount++;
+
+        auditLogs.unshift({
+          id: `log-csv-new-${Date.now()}-${idx}`,
+          itemId: newItem.id,
+          itemTitle: newItem.title,
+          previousStock: 0,
+          newStock,
+          updatedBy,
+          timestamp: now,
+          reason: `Created via CSV Stock Import (${sourceFileName}) • Low Threshold: ≤${lowThresh} • Condition: ${condInfo.label}`,
+        });
+      }
+    });
+
+    saveData();
+
+    res.json({
+      success: true,
+      message: `CSV import applied: ${updatedCount} updated, ${createdCount} added (${needsOrderingCount} needs ordering, ${criticalCount} critical).`,
+      summary: {
+        updated: updatedCount,
+        created: createdCount,
+        needsOrdering: needsOrderingCount,
+        critical: criticalCount,
+      },
+      data: touchedItems,
+      allItems: inventoryDb,
+    });
+  });
+
   // POST /api/admin/inventory - ADMIN ADD NEW ITEM
   app.post("/api/admin/inventory", (req, res) => {
     const {
@@ -740,6 +934,8 @@ async function startServer() {
       dailyReach,
       totalCapacity,
       stock,
+      lowStockThreshold,
+      criticalStockThreshold,
       imageUrl,
       description,
       specs,
@@ -750,6 +946,15 @@ async function startServer() {
     }
 
     const newItemStock = typeof stock === "number" ? stock : 1;
+    const lowThresh =
+      typeof lowStockThreshold === "number" && Number.isFinite(lowStockThreshold) && lowStockThreshold >= 0
+        ? Math.floor(lowStockThreshold)
+        : 2;
+    const critThresh =
+      typeof criticalStockThreshold === "number" && Number.isFinite(criticalStockThreshold) && criticalStockThreshold >= 0
+        ? Math.min(lowThresh, Math.floor(criticalStockThreshold))
+        : getCriticalStockThreshold({ lowStockThreshold: lowThresh });
+
     const newItem: AdItem = {
       id: `ad-${Date.now()}`,
       sku: sku ? String(sku).trim().toUpperCase() : undefined,
@@ -767,7 +972,14 @@ async function startServer() {
       dailyReach: dailyReach !== undefined ? Number(dailyReach) : undefined,
       totalCapacity: totalCapacity !== undefined ? Number(totalCapacity) : undefined,
       stock: newItemStock,
-      status: newItemStock === 0 ? "Sold Out" : newItemStock <= 2 ? "Low Stock" : "Available",
+      lowStockThreshold: lowThresh,
+      criticalStockThreshold: critThresh,
+      status: computeItemStatusFromStock(newItemStock, lowThresh),
+      stockCondition: getStockConditionEnum({
+        stock: newItemStock,
+        lowStockThreshold: lowThresh,
+        criticalStockThreshold: critThresh,
+      }),
       imageUrl: imageUrl || "https://images.unsplash.com/photo-1506146332389-18140dc7b2fb?auto=format&fit=crop&w=1200&q=80",
       description: description || "Premium outdoor printing and advertising substrate with high-durability finish.",
       specs: specs || { resolution: "Full HD", operatingHours: "24/7" },
@@ -784,7 +996,7 @@ async function startServer() {
       newStock: newItemStock,
       updatedBy: "Admin",
       timestamp: new Date().toISOString(),
-      reason: "Added new material to database",
+      reason: `Added new material to database (Low Threshold: ≤${lowThresh})`,
     });
 
     saveData();
@@ -800,18 +1012,34 @@ async function startServer() {
     }
 
     const existing = inventoryDb[itemIndex];
-    const updatedStock = req.body.stock !== undefined ? req.body.stock : existing.stock;
+    const updatedStock = req.body.stock !== undefined ? Number(req.body.stock) : existing.stock;
+    const lowThresh =
+      typeof req.body.lowStockThreshold === "number" && Number.isFinite(req.body.lowStockThreshold) && req.body.lowStockThreshold >= 0
+        ? Math.floor(req.body.lowStockThreshold)
+        : getLowStockThreshold(existing);
+    const critThresh =
+      typeof req.body.criticalStockThreshold === "number" && Number.isFinite(req.body.criticalStockThreshold) && req.body.criticalStockThreshold >= 0
+        ? Math.min(lowThresh, Math.floor(req.body.criticalStockThreshold))
+        : getCriticalStockThreshold({
+            lowStockThreshold: lowThresh,
+            criticalStockThreshold: existing.criticalStockThreshold,
+          });
 
-    let status = existing.status;
-    if (updatedStock === 0) status = "Sold Out";
-    else if (updatedStock <= 2) status = "Low Stock";
-    else status = req.body.status || "Available";
+    const status = computeItemStatusFromStock(updatedStock, lowThresh);
+    const stockCondition = getStockConditionEnum({
+      stock: updatedStock,
+      lowStockThreshold: lowThresh,
+      criticalStockThreshold: critThresh,
+    });
 
     const updatedItem: AdItem = {
       ...existing,
       ...req.body,
       stock: updatedStock,
+      lowStockThreshold: lowThresh,
+      criticalStockThreshold: critThresh,
       status,
+      stockCondition,
       lastUpdated: new Date().toISOString(),
     };
 
@@ -905,8 +1133,13 @@ async function startServer() {
     // Automatically decrement stock on reservation
     const previousStock = item.stock;
     item.stock -= requestedUnits;
-    if (item.stock === 0) item.status = "Sold Out";
-    else if (item.stock <= 2) item.status = "Low Stock";
+    const lowThresh = getLowStockThreshold(item);
+    item.status = computeItemStatusFromStock(item.stock, lowThresh);
+    item.stockCondition = getStockConditionEnum({
+      stock: item.stock,
+      lowStockThreshold: lowThresh,
+      criticalStockThreshold: item.criticalStockThreshold,
+    });
     item.lastUpdated = new Date().toISOString();
 
     const totalAmount = item.dailyPrice * durationDays * requestedUnits;
@@ -1145,8 +1378,13 @@ async function startServer() {
           const prevStock = invItem.stock;
           const qtyToSubtract = Math.min(invItem.stock, reqItem.requestedQuantity);
           invItem.stock -= qtyToSubtract;
-          if (invItem.stock === 0) invItem.status = "Sold Out";
-          else if (invItem.stock <= 2) invItem.status = "Low Stock";
+          const lowThresh = getLowStockThreshold(invItem);
+          invItem.status = computeItemStatusFromStock(invItem.stock, lowThresh);
+          invItem.stockCondition = getStockConditionEnum({
+            stock: invItem.stock,
+            lowStockThreshold: lowThresh,
+            criticalStockThreshold: invItem.criticalStockThreshold,
+          });
           invItem.lastUpdated = new Date().toISOString();
 
           auditLogs.unshift({

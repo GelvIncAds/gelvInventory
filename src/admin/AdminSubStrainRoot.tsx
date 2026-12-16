@@ -8,7 +8,12 @@ import { AdminSubStrainTab } from "./adminRoutes";
 
 interface AdminSubStrainRootProps {
   items: AdItem[];
-  onUpdateStock: (itemId: string, newStock: number, reason?: string) => Promise<void>;
+  onUpdateStock: (
+    itemId: string,
+    newStock: number,
+    reason?: string,
+    thresholds?: { lowStockThreshold?: number; criticalStockThreshold?: number }
+  ) => Promise<void>;
   onAddItem: (newItemData: Partial<AdItem>) => Promise<void>;
   onDeleteItem: (itemId: string) => Promise<void>;
   onResetDatabase: () => Promise<void>;
