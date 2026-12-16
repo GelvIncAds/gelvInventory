@@ -5,6 +5,17 @@ import { useAuth } from "../context/AuthContext";
 import { hasAdminDbAccess, hasActiveTemporaryClearance, getRoleAccessMeta, ROLES_BY_HIERARCHY } from "../utils/roleAccess";
 import { buildAdminSubStrainHeaders } from "../admin/adminApiClient";
 import {
+  fetchEmployeeDirectory,
+  provisionNewEmployee,
+  updateEmployeeProvision,
+  deleteEmployeeProvision,
+  setEmployeePasswordProvision,
+  grantTempClearanceProvision,
+  revokeTempClearanceProvision,
+  buildProvisioningJsonPayload,
+  safeParseJsonResponse,
+} from "../utils/employeeStore";
+import {
   Users,
   UserPlus,
   Edit3,
@@ -105,17 +116,11 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
   const fetchEmployees = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch("/api/admin/employees", {
-        headers: getAdminHeaders(),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
-      if (json.success && Array.isArray(json.data)) {
-        setEmployees(json.data);
-      }
+      const list = await fetchEmployeeDirectory(getAdminHeaders());
+      setEmployees(list);
     } catch (err: any) {
       console.error("Failed to load employees:", err);
-      // Fallback
+      showToast(err?.message || "Failed to load employee directory.", "error");
     } finally {
       setIsLoading(false);
     }
@@ -247,18 +252,14 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
         payload.durationHours = tempDurationHours;
       }
 
-      const res = await fetch(`/api/admin/employees/${tempClearanceEmployee.id}/temp-clearance`, {
-        method: "POST",
-        headers: getAdminHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify(payload),
-      });
-      const json = await res.json();
-      if (!json.success) {
-        throw new Error(json.error || "Failed to activate temporary admin clearance.");
-      }
+      const result = await grantTempClearanceProvision(
+        tempClearanceEmployee.id,
+        payload,
+        getAdminHeaders({ "Content-Type": "application/json" })
+      );
 
-      showToast(json.message || `Temporary Trainee Admin Clearance activated for ${tempClearanceEmployee.name}.`);
-      setTempClearanceEmployee(json.data || null);
+      showToast(result.message || `Temporary Trainee Admin Clearance activated for ${tempClearanceEmployee.name}.`);
+      setTempClearanceEmployee(result.employee || null);
       await fetchEmployees();
     } catch (err: any) {
       setTempClearanceError(err.message || "Failed to update temporary clearance.");
@@ -273,16 +274,9 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
     setIsSubmitting(true);
 
     try {
-      const res = await fetch(`/api/admin/employees/${emp.id}/temp-clearance`, {
-        method: "DELETE",
-        headers: getAdminHeaders(),
-      });
-      const json = await res.json();
-      if (!json.success) {
-        throw new Error(json.error || "Failed to revoke temporary admin clearance.");
-      }
+      const result = await revokeTempClearanceProvision(emp.id, getAdminHeaders());
 
-      showToast(json.message || `Temporary Trainee Admin Clearance revoked for ${emp.name}.`);
+      showToast(result.message || `Temporary Trainee Admin Clearance revoked for ${emp.name}.`);
       setTempClearanceEmployee(null);
       await fetchEmployees();
     } catch (err: any) {
@@ -317,17 +311,15 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
     setFormError(null);
 
     try {
-      const res = await fetch(`/api/admin/employees/${passwordModalEmployee.id}/set-password`, {
-        method: "POST",
-        headers: getAdminHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({
+      await setEmployeePasswordProvision(
+        passwordModalEmployee.id,
+        {
           newPassword: quickPassword.trim(),
           adminReason: quickPasswordReason,
           clearRestrictions: true,
-        }),
-      });
-      const json = await res.json();
-      if (!json.success) throw new Error(json.error || "Failed to set password");
+        },
+        getAdminHeaders({ "Content-Type": "application/json" })
+      );
 
       setAssignedCredsData({
         email: passwordModalEmployee.email,
@@ -354,25 +346,27 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
       return;
     }
 
+    if (!editingEmployee && formData.tempPassword.trim().length > 0 && formData.tempPassword.trim().length < 6) {
+      setFormError("Corporate Login Password must be at least 6 characters long.");
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
       if (editingEmployee) {
-        // Edit API
-        const res = await fetch(`/api/admin/employees/${editingEmployee.id}`, {
-          method: "PUT",
-          headers: getAdminHeaders({ "Content-Type": "application/json" }),
-          body: JSON.stringify(formData),
-        });
-        const json = await res.json();
-        if (!json.success) throw new Error(json.error || "Failed to update employee");
+        await updateEmployeeProvision(
+          editingEmployee.id,
+          formData,
+          getAdminHeaders({ "Content-Type": "application/json" })
+        );
 
         showToast(`Employee ${formData.name} updated successfully!`);
         setEditingEmployee(null);
       } else {
-        // Create API
         const createPayload: any = {
           ...formData,
+          tempPassword: formData.tempPassword.trim() || generatePassword(),
         };
         if (!hasAdminDbAccess(formData.role) && formData.grantTempClearance) {
           createPayload.temporaryAdminClearance = {
@@ -383,15 +377,16 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
             reason: "Trainee Admin Provisioned with Temporary Clearance",
           };
         }
-        const res = await fetch("/api/admin/employees", {
-          method: "POST",
-          headers: getAdminHeaders({ "Content-Type": "application/json" }),
-          body: JSON.stringify(createPayload),
-        });
-        const json = await res.json();
-        if (!json.success) throw new Error(json.error || "Failed to create employee");
 
-        showToast(`Employee ${formData.name} successfully provisioned! JSON file created: ${json.provisionedFile || "user record saved"}`);
+        const result = await provisionNewEmployee(
+          createPayload,
+          getAdminHeaders({ "Content-Type": "application/json" })
+        );
+
+        showToast(
+          result.message ||
+            `Employee ${formData.name} successfully provisioned! Record: ${result.provisionedFile}`
+        );
         setShowCreateModal(false);
       }
 
@@ -409,21 +404,19 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
       const res = await fetch(`/api/admin/provisioned-users/by-id/${emp.id}`, {
         headers: getAdminHeaders(),
       });
-      const json = await res.json();
-      if (json.success) {
+      const { isJson, data: json } = await safeParseJsonResponse(res);
+      if (isJson && json?.success) {
         setSelectedUserJson({ fileName: json.fileName, data: json.data });
-      } else {
-        setSelectedUserJson({
-          fileName: `${emp.id}_${emp.email.replace(/[^a-zA-Z0-9_-]/g, "_")}.json`,
-          data: emp
-        });
+        return;
       }
     } catch {
-      setSelectedUserJson({
-        fileName: `${emp.id}_${emp.email.replace(/[^a-zA-Z0-9_-]/g, "_")}.json`,
-        data: emp
-      });
+      // Fallback below
     }
+    const localJson = buildProvisioningJsonPayload(emp, "HQ Administrator Provisioning");
+    setSelectedUserJson({
+      fileName: localJson.filename,
+      data: localJson.payload,
+    });
   };
 
   // Download JSON directly from browser
@@ -447,28 +440,46 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
       const res = await fetch("/api/admin/provisioned-users", {
         headers: getAdminHeaders(),
       });
-      const json = await res.json();
-      if (json.success) {
+      const { isJson, data: json } = await safeParseJsonResponse(res);
+      if (isJson && json?.success) {
         setProvisionedFilesList(json.data || []);
+        return;
       }
     } catch (err) {
       console.error("Failed to load provisioned JSON files:", err);
     } finally {
       setIsLoadingFiles(false);
     }
+
+    // Static fallback from current employee directory
+    setProvisionedFilesList(
+      employees.map((emp) => {
+        const { filename, payload } = buildProvisioningJsonPayload(emp, "Directory Sync");
+        const serialized = JSON.stringify(payload, null, 2);
+        return {
+          fileName: filename,
+          sizeBytes: serialized.length,
+          name: emp.name,
+          email: emp.email,
+          role: emp.role,
+          branchName: emp.branchName,
+          provisionedAt: payload.provisionedAt,
+          provisionedBy: payload.provisionedBy,
+          content: payload,
+        };
+      })
+    );
   };
 
   // Toggle quick Lock / Unlock
   const handleToggleStatus = async (emp: EmployeeAccount) => {
     const nextStatus = emp.status === "Active" ? "Locked" : "Active";
     try {
-      const res = await fetch(`/api/admin/employees/${emp.id}`, {
-        method: "PUT",
-        headers: getAdminHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ status: nextStatus }),
-      });
-      const json = await res.json();
-      if (!json.success) throw new Error(json.error || "Failed to change status");
+      await updateEmployeeProvision(
+        emp.id,
+        { status: nextStatus },
+        getAdminHeaders({ "Content-Type": "application/json" })
+      );
 
       showToast(`Employee status updated to ${nextStatus}.`);
       await fetchEmployees();
@@ -482,12 +493,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
     if (!deletingEmployee) return;
     setIsSubmitting(true);
     try {
-      const res = await fetch(`/api/admin/employees/${deletingEmployee.id}`, {
-        method: "DELETE",
-        headers: getAdminHeaders(),
-      });
-      const json = await res.json();
-      if (!json.success) throw new Error(json.error || "Failed to delete employee");
+      await deleteEmployeeProvision(deletingEmployee.id, getAdminHeaders());
 
       showToast(`Employee record for ${deletingEmployee.name} deleted.`);
       setDeletingEmployee(null);
@@ -911,9 +917,9 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
 
       {/* CREATE / EDIT MODAL */}
       {(showCreateModal || editingEmployee) && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-xl p-6 shadow-2xl relative my-8 animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-xl max-h-[92vh] flex flex-col shadow-2xl relative overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between p-6 pb-4 border-b border-slate-800 shrink-0">
               <div className="flex items-center space-x-2.5">
                 <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">
                   {editingEmployee ? <Edit3 className="w-5 h-5" /> : <UserPlus className="w-5 h-5" />}
@@ -928,6 +934,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => { setShowCreateModal(false); setEditingEmployee(null); }}
                 className="text-slate-400 hover:text-white p-1 rounded-lg text-lg font-bold"
               >
@@ -935,14 +942,15 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
               </button>
             </div>
 
+            <div className="p-6 pt-4 overflow-y-auto flex-1">
             {formError && (
-              <div className="mt-4 p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-rose-300 text-xs font-semibold flex items-center space-x-2">
+              <div className="mb-4 p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-rose-300 text-xs font-semibold flex items-center space-x-2">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>{formError}</span>
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="mt-5 space-y-4 text-xs">
+            <form onSubmit={handleSubmit} className="space-y-4 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-slate-300 font-bold mb-1.5">Full Name *</label>
@@ -1172,7 +1180,8 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                   <span>{isSubmitting ? "Saving to Database..." : editingEmployee ? "Update Employee Profile" : "Save & Provision Account"}</span>
                 </button>
               </div>
-            </form>
+              </form>
+            </div>
           </div>
         </div>
       )}

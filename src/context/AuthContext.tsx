@@ -16,6 +16,11 @@ import { doc, getDoc, setDoc } from "firebase/firestore";
 import { OFFICIAL_BRANCHES } from "../data/branches";
 import { INITIAL_EMPLOYEES } from "../data/initialEmployees";
 import { hasAdminDbAccess, hasActiveTemporaryClearance } from "../utils/roleAccess";
+import {
+  findEmployeeInCloudOrLocal,
+  safeParseJsonResponse,
+  testFirestoreConnection,
+} from "../utils/employeeStore";
 
 interface AuthContextType {
   user: GoogleUser | null;
@@ -226,17 +231,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const normalized = email.trim().toLowerCase();
     try {
       const res = await fetch(`/api/auth/employee-role?email=${encodeURIComponent(normalized)}`);
-      if (res.ok) {
-        const json = await res.json();
-        if (json.success && json.found && json.data) {
-          return {
-            ...json.data,
-            role: getAuthoritativeRole(normalized, json.data.role),
-          };
-        }
+      const { isJson, data: json } = await safeParseJsonResponse(res);
+      if (res.ok && isJson && json?.success && json.found && json.data) {
+        return {
+          ...json.data,
+          role: getAuthoritativeRole(normalized, json.data.role),
+        };
       }
     } catch {
       // Static fallback / offline
+    }
+
+    const cloudOrLocal = await findEmployeeInCloudOrLocal(normalized).catch(() => null);
+    if (cloudOrLocal) {
+      return {
+        role: getAuthoritativeRole(normalized, cloudOrLocal.role),
+        branchName: cloudOrLocal.branchName,
+        branchCode: cloudOrLocal.branchCode,
+        name: cloudOrLocal.name,
+        status: cloudOrLocal.status,
+        temporaryAdminClearance: cloudOrLocal.temporaryAdminClearance ?? null,
+      };
     }
 
     const seeded = INITIAL_EMPLOYEES.find((e) => e.email.toLowerCase() === normalized);
@@ -351,8 +366,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  // Listen to Firebase Auth state changes
+  // Listen to Firebase Auth state changes & verify Firestore connectivity
   useEffect(() => {
+    testFirestoreConnection();
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       setFirebaseUser(fbUser);
       if (fbUser && fbUser.email) {
@@ -624,60 +640,80 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           temporaryAdminClearance: empRecord?.temporaryAdminClearance ?? null,
         };
       } catch (firebaseErr: any) {
-        // Fallback: Check backend database for admin-set corporate password
-        const verifyRes = await fetch("/api/admin/employees/verify-login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: normalizedEmail, password }),
-        });
-
-        if (verifyRes.ok) {
-          const json = await verifyRes.json();
-          if (json.success && json.data) {
-            const emp = json.data;
-            const fallbackUid = emp.uid || `emp-${emp.id}`;
-            const photoURL = emp.picture || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(emp.name || normalizedEmail)}`;
-
-            const authoritativeRole = getAuthoritativeRole(normalizedEmail, emp.role);
-            signedInUser = {
-              id: fallbackUid,
-              name: emp.name,
-              email: emp.email,
-              picture: photoURL,
-              givenName: emp.name.split(" ")[0] || normalizedEmail.split("@")[0],
-              branchName: emp.branchName,
-              branchCode: emp.branchCode,
-              role: authoritativeRole,
-              temporaryAdminClearance: hasActiveTemporaryClearance(emp.temporaryAdminClearance)
-                ? emp.temporaryAdminClearance
-                : null,
-            };
-
-            // Also try creating Firebase Auth account in background so future logins succeed on Firebase too
-            createUserWithEmailAndPassword(auth, normalizedEmail, password)
-              .then(async (cred) => {
-                try {
-                  await updateProfile(cred.user, { displayName: emp.name, photoURL });
-                  const userDocRef = doc(db, "users", cred.user.uid);
-                  await setDoc(userDocRef, {
-                    id: cred.user.uid,
-                    name: emp.name,
-                    email: normalizedEmail,
-                    picture: photoURL,
-                    branchName: emp.branchName,
-                    branchCode: emp.branchCode,
-                    role: authoritativeRole,
-                    createdAt: new Date().toISOString(),
-                    lastLogin: new Date().toISOString()
-                  }, { merge: true });
-                } catch (e) {
-                  console.warn("Background Firebase sync error:", e);
-                }
-              })
-              .catch(() => {
-                // Ignore background sync errors
-              });
+        // Fallback: Check backend database or cloud/local store for admin-provisioned corporate password
+        let verifiedEmp: any = null;
+        try {
+          const verifyRes = await fetch("/api/admin/employees/verify-login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: normalizedEmail, password }),
+          });
+          const { isJson, data: json } = await safeParseJsonResponse(verifyRes);
+          if (verifyRes.ok && isJson && json?.success && json.data) {
+            verifiedEmp = json.data;
           }
+        } catch {
+          // Static / offline fallback handled below
+        }
+
+        if (!verifiedEmp) {
+          const localOrCloudEmp = await findEmployeeInCloudOrLocal(normalizedEmail).catch(() => null);
+          if (
+            localOrCloudEmp &&
+            localOrCloudEmp.tempPassword &&
+            localOrCloudEmp.tempPassword === password
+          ) {
+            if (localOrCloudEmp.status === "Locked" || localOrCloudEmp.status === "Suspended") {
+              throw new Error(`Account is currently ${localOrCloudEmp.status}. Please contact HQ Administrator.`);
+            }
+            verifiedEmp = localOrCloudEmp;
+          }
+        }
+
+        if (verifiedEmp) {
+          const emp = verifiedEmp;
+          const fallbackUid = emp.uid || `emp-${emp.id}`;
+          const photoURL = emp.picture || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(emp.name || normalizedEmail)}`;
+
+          const authoritativeRole = getAuthoritativeRole(normalizedEmail, emp.role);
+          signedInUser = {
+            id: fallbackUid,
+            name: emp.name,
+            email: emp.email,
+            picture: photoURL,
+            givenName: emp.name.split(" ")[0] || normalizedEmail.split("@")[0],
+            branchName: emp.branchName,
+            branchCode: emp.branchCode,
+            role: authoritativeRole,
+            temporaryAdminClearance: hasActiveTemporaryClearance(emp.temporaryAdminClearance)
+              ? emp.temporaryAdminClearance
+              : null,
+          };
+
+          // Also try creating Firebase Auth account in background so future logins succeed on Firebase too
+          createUserWithEmailAndPassword(auth, normalizedEmail, password)
+            .then(async (cred) => {
+              try {
+                await updateProfile(cred.user, { displayName: emp.name, photoURL });
+                const userDocRef = doc(db, "users", cred.user.uid);
+                await setDoc(userDocRef, {
+                  id: cred.user.uid,
+                  name: emp.name,
+                  email: normalizedEmail,
+                  picture: photoURL,
+                  branchName: emp.branchName,
+                  branchCode: emp.branchCode,
+                  role: authoritativeRole,
+                  createdAt: new Date().toISOString(),
+                  lastLogin: new Date().toISOString()
+                }, { merge: true });
+              } catch (e) {
+                console.warn("Background Firebase sync error:", e);
+              }
+            })
+            .catch(() => {
+              // Ignore background sync errors
+            });
         }
 
         if (!signedInUser) {

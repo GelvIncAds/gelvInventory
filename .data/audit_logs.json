@@ -1,5 +1,45 @@
 [
   {
+    "id": "log-1797397842547",
+    "itemId": "EMP-842515",
+    "itemTitle": "Employee Account Removed: Trainee Staff Verify",
+    "previousStock": 0,
+    "newStock": 0,
+    "updatedBy": "HQ Administrator",
+    "timestamp": "2026-12-16T05:10:42.547Z",
+    "reason": "Permanently removed employee record (trainee.verify@gelvinc.com) from database"
+  },
+  {
+    "id": "log-1797397842536",
+    "itemId": "EMP-842515",
+    "itemTitle": "Employee Account Created: Trainee Staff Verify",
+    "previousStock": 0,
+    "newStock": 0,
+    "updatedBy": "HQ Administrator",
+    "timestamp": "2026-12-16T05:10:42.536Z",
+    "reason": "Provisioned new employee profile (trainee.verify@gelvinc.com) for branch Great Print & Sign with Temporary Trainee Admin Clearance [File: EMP-842515_trainee_verify_gelvinc_com.json]"
+  },
+  {
+    "id": "log-1797397658655",
+    "itemId": "EMP-5323",
+    "itemTitle": "Employee Account Removed: Test Provision",
+    "previousStock": 0,
+    "newStock": 0,
+    "updatedBy": "HQ Administrator",
+    "timestamp": "2026-12-16T05:07:38.655Z",
+    "reason": "Permanently removed employee record (test.provision.check@gelvinc.com) from database"
+  },
+  {
+    "id": "log-1797397645323",
+    "itemId": "EMP-5323",
+    "itemTitle": "Employee Account Created: Test Provision",
+    "previousStock": 0,
+    "newStock": 0,
+    "updatedBy": "HQ Administrator",
+    "timestamp": "2026-12-16T05:07:25.323Z",
+    "reason": "Provisioned new employee profile (test.provision.check@gelvinc.com) for branch GELV INC Advertising [File: EMP-5323_test_provision_check_gelvinc_com.json]"
+  },
+  {
     "id": "log-1797223050161",
     "itemId": "EMP-0121",
     "itemTitle": "Employee Account Removed: Trainee Verification User",
