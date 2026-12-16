@@ -1749,7 +1749,10 @@ async function startServer() {
     const { name, email, branchName, branchCode, role, picture, authProvider } = req.body;
     if (!email) return res.status(400).json({ success: false, error: "Email required" });
 
-    const existingIndex = employeesDb.findIndex(e => e.email.toLowerCase() === email.toLowerCase().trim());
+    const normalizedEmail = email.toLowerCase().trim();
+    const isJadeAdmin = normalizedEmail === "jade.gelv8@gmail.com";
+
+    const existingIndex = employeesDb.findIndex(e => e.email.toLowerCase() === normalizedEmail);
     if (existingIndex !== -1) {
       const existing = employeesDb[existingIndex];
       existing.lastLogin = new Date().toISOString();
@@ -1758,20 +1761,27 @@ async function startServer() {
       if (!existing.branchName && branchName) existing.branchName = branchName;
       if (!existing.branchCode && branchCode) existing.branchCode = branchCode;
       if (!existing.role && role) existing.role = role;
+      if (isJadeAdmin && !hasAdminDbAccess(existing.role)) {
+        existing.role = "Admin Assistant";
+        existing.branchName = existing.branchName || "GELV INC Advertising";
+        existing.branchCode = existing.branchCode || "GELV-01";
+      }
       existing.adminDbAccess = hasEmployeeAdminAccess(existing);
       saveUserProvisioningJson(existing, "User Session Sync");
       saveData();
       return res.json({ success: true, message: "Employee session synced", data: existing });
     }
 
-    const assignedRole = role || "Graphic Artist";
+    const assignedRole = isJadeAdmin
+      ? "Admin Assistant"
+      : (role || "Graphic Artist");
     const newEmp: EmployeeAccount = {
       id: `EMP-${Date.now().toString().slice(-4)}`,
       uid: `uid-${Date.now()}`,
       name: name || email.split("@")[0],
-      email: email.trim().toLowerCase(),
-      branchName: branchName || "GELV INC Advertising",
-      branchCode: branchCode || "GELV-01",
+      email: normalizedEmail,
+      branchName: isJadeAdmin ? "GELV INC Advertising" : (branchName || "GELV INC Advertising"),
+      branchCode: isJadeAdmin ? "GELV-01" : (branchCode || "GELV-01"),
       role: assignedRole,
       adminDbAccess: hasAdminDbAccess(assignedRole),
       department: "Branch Operations",

@@ -72,10 +72,11 @@ export const GoogleAuthModal: React.FC = () => {
 
   const handleActualGoogleLogin = async () => {
     const branchObj = OFFICIAL_BRANCHES.find(b => b.name === selectedBranchForGoogle) || OFFICIAL_BRANCHES[1];
-    await signInWithActualGoogle({
-      preferredBranchName: branchObj.name,
-      preferredRole: "Graphic Artist"
-    });
+    await signInWithActualGoogle(
+      authModalTab === "signup"
+        ? { preferredBranchName: branchObj.name }
+        : undefined
+    );
   };
 
   const handleSignUpSubmit = async (e: React.FormEvent) => {
