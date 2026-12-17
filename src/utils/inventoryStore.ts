@@ -13,6 +13,56 @@ import {
 } from "./stockThresholds";
 
 const INVENTORY_STORAGE_KEY = "gelv_inventory_db";
+const INVENTORY_PENDING_UPSERTS_KEY = "gelv_inventory_pending_upserts";
+const INVENTORY_PENDING_DELETES_KEY = "gelv_inventory_pending_deletes";
+
+function readPendingSet(key: string): Set<string> {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return new Set(parsed.map(String));
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return new Set();
+}
+
+function writePendingSet(key: string, set: Set<string>): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(key, JSON.stringify(Array.from(set)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function markPendingUpsert(itemId: string): void {
+  const upserts = readPendingSet(INVENTORY_PENDING_UPSERTS_KEY);
+  upserts.add(itemId);
+  writePendingSet(INVENTORY_PENDING_UPSERTS_KEY, upserts);
+  const deletes = readPendingSet(INVENTORY_PENDING_DELETES_KEY);
+  if (deletes.delete(itemId)) writePendingSet(INVENTORY_PENDING_DELETES_KEY, deletes);
+}
+
+function clearPendingUpsert(itemId: string): void {
+  const upserts = readPendingSet(INVENTORY_PENDING_UPSERTS_KEY);
+  if (upserts.delete(itemId)) writePendingSet(INVENTORY_PENDING_UPSERTS_KEY, upserts);
+}
+
+function markPendingDelete(itemId: string): void {
+  const deletes = readPendingSet(INVENTORY_PENDING_DELETES_KEY);
+  deletes.add(itemId);
+  writePendingSet(INVENTORY_PENDING_DELETES_KEY, deletes);
+  clearPendingUpsert(itemId);
+}
+
+function clearPendingDelete(itemId: string): void {
+  const deletes = readPendingSet(INVENTORY_PENDING_DELETES_KEY);
+  if (deletes.delete(itemId)) writePendingSet(INVENTORY_PENDING_DELETES_KEY, deletes);
+}
 
 function stripUndefined<T extends Record<string, any>>(obj: T): Record<string, any> {
   const cleaned: Record<string, any> = {};
@@ -48,19 +98,29 @@ export function saveLocalInventorySnapshot(items: AdItem[]): void {
 }
 
 async function syncItemToFirestore(item: AdItem): Promise<void> {
-  if (!auth.currentUser) return;
+  if (!auth.currentUser) {
+    markPendingUpsert(item.id);
+    return;
+  }
   try {
     await setDoc(doc(db, "inventory", item.id), stripUndefined(item), { merge: true });
+    clearPendingUpsert(item.id);
   } catch (err) {
+    markPendingUpsert(item.id);
     console.warn("Firestore inventory sync skipped:", err);
   }
 }
 
 async function deleteItemFromFirestore(itemId: string): Promise<void> {
-  if (!auth.currentUser) return;
+  if (!auth.currentUser) {
+    markPendingDelete(itemId);
+    return;
+  }
   try {
     await deleteDoc(doc(db, "inventory", itemId));
+    clearPendingDelete(itemId);
   } catch (err) {
+    markPendingDelete(itemId);
     console.warn("Firestore inventory delete skipped:", err);
   }
 }
@@ -126,10 +186,38 @@ export async function fetchInventoryCatalog(filters?: {
 
   try {
     const snap = await getDocs(collection(db, "inventory"));
+    const localItems = getLocalInventorySnapshot();
+    const pendingUpserts = readPendingSet(INVENTORY_PENDING_UPSERTS_KEY);
+    const pendingDeletes = readPendingSet(INVENTORY_PENDING_DELETES_KEY);
+
     if (!snap.empty) {
-      const firestoreItems = snap.docs.map((d) => d.data() as AdItem);
-      saveLocalInventorySnapshot(firestoreItems);
-      return filterInventoryList(firestoreItems, filters);
+      const firestoreItems = snap.docs
+        .map((d) => d.data() as AdItem)
+        .filter((item) => !pendingDeletes.has(item.id));
+
+      const byId = new Map<string, AdItem>();
+      for (const item of firestoreItems) {
+        byId.set(item.id, item);
+      }
+
+      for (const localItem of localItems) {
+        if (pendingUpserts.has(localItem.id)) {
+          byId.set(localItem.id, localItem);
+          if (auth.currentUser) {
+            void syncItemToFirestore(localItem);
+          }
+        }
+      }
+
+      if (auth.currentUser && pendingDeletes.size > 0) {
+        for (const delId of pendingDeletes) {
+          void deleteItemFromFirestore(delId);
+        }
+      }
+
+      const merged = Array.from(byId.values());
+      saveLocalInventorySnapshot(merged);
+      return filterInventoryList(merged, filters);
     }
   } catch {
     // ignore Firestore read error and use localStorage snapshot
