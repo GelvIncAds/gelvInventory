@@ -42,6 +42,7 @@ import {
 } from "../utils/pdfGenerator";
 import {
   HQ_GMAIL_RECIPIENT,
+  HQ_GMAIL_RECIPIENTS,
   GmailAuthExpiredError,
   buildBranchRequisitionEmailContent,
   sendGmailMessageWithAttachment,
@@ -363,10 +364,12 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
       const pdfRes = prebuiltPdf || generateBranchRequestPDF(req);
       const { subject, body } = buildBranchRequisitionEmailContent(req);
       setGmailSendError(null);
+      const reqEmailLower = (req.requesterEmail || "").trim().toLowerCase();
+      const isAlreadyTarget = HQ_GMAIL_RECIPIENTS.some((e) => e.toLowerCase() === reqEmailLower);
       setGmailConfirmModal({
         req,
         to: HQ_GMAIL_RECIPIENT,
-        cc: req.requesterEmail && req.requesterEmail.toLowerCase() !== HQ_GMAIL_RECIPIENT ? req.requesterEmail : "",
+        cc: req.requesterEmail && !isAlreadyTarget ? req.requesterEmail : "",
         subject,
         body,
         pdfRes,
@@ -586,7 +589,7 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
           <div className="pt-2 flex flex-wrap gap-4 text-xs font-semibold text-slate-400">
             <div className="flex items-center space-x-2 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700">
               <Mail className="w-4 h-4 text-amber-400" />
-              <span>Target HQ Inbox: <strong className="text-amber-300">jade.gelv8@gmail.com</strong></span>
+              <span>Target HQ Inboxes: <strong className="text-amber-300">jade.gelv8@gmail.com, admingelv@gmail.com</strong></span>
             </div>
             <div className="flex items-center space-x-2 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
@@ -682,7 +685,7 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                   ) : (
                     <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px]">
                       <Mail className="w-3 h-3 text-amber-700" />
-                      <span>Ready to email via Gmail to jade.gelv8@gmail.com</span>
+                      <span>Ready to email via Gmail to jade.gelv8@gmail.com &amp; admingelv@gmail.com</span>
                     </span>
                   )}
                 </div>
@@ -710,8 +713,8 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                   <Mail className="w-4 h-4" />
                   <span>
                     {gmailSentMap[submitSuccess.id]
-                      ? "Resend via Gmail (jade.gelv8@gmail.com)"
-                      : "Send via Gmail to jade.gelv8@gmail.com"}
+                      ? "Resend via Gmail (HQ Targets)"
+                      : "Send via Gmail to HQ Targets"}
                   </span>
                 </button>
 
@@ -1910,7 +1913,7 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-slate-100">
                       <div className="flex items-center space-x-1.5 text-slate-500 text-xs">
                         <Mail className="w-3.5 h-3.5 text-amber-500" />
-                        <span>HQ Reviewer: <strong className="text-slate-700">jade.gelv8@gmail.com</strong></span>
+                        <span>HQ Reviewers: <strong className="text-slate-700">jade.gelv8@gmail.com, admingelv@gmail.com</strong></span>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
@@ -1985,13 +1988,14 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
             <div className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">To (HQ Gmail)</label>
+                  <label className="block font-bold text-slate-700 mb-1">To (HQ Gmail Targets)</label>
                   <input
-                    type="email"
+                    type="text"
                     value={gmailConfirmModal.to}
                     onChange={(e) =>
                       setGmailConfirmModal((prev) => (prev ? { ...prev, to: e.target.value } : null))
                     }
+                    placeholder="jade.gelv8@gmail.com, admingelv@gmail.com"
                     className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black bg-white outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>

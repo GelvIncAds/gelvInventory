@@ -1286,7 +1286,8 @@ async function startServer() {
       return res.status(400).json({ success: false, error: "Missing required branch requisition fields or empty item list" });
     }
 
-    const primaryTargetEmail = "jade.gelv8@gmail.com";
+    const targetEmails = ["jade.gelv8@gmail.com", "admingelv@gmail.com"];
+    const primaryTargetEmail = targetEmails.join(", ");
 
     const newReq: BranchRequest = {
       id: `BR-${Date.now().toString().slice(-6)}`,
@@ -1304,7 +1305,7 @@ async function startServer() {
       updatedAt: new Date().toISOString(),
       pdfDataUrl: pdfDataUrl || undefined,
       dispatchedToEmail: primaryTargetEmail,
-      sentToEmails: [primaryTargetEmail, "admin@gelvinc.com"],
+      sentToEmails: [...targetEmails, "admin@gelvinc.com"],
     };
 
     branchRequestsDb.unshift(newReq);

@@ -1,6 +1,11 @@
 import { BranchRequest } from "../types";
 
-export const HQ_GMAIL_RECIPIENT = "jade.gelv8@gmail.com";
+export const HQ_GMAIL_RECIPIENTS = [
+  "jade.gelv8@gmail.com",
+  "admingelv@gmail.com",
+];
+
+export const HQ_GMAIL_RECIPIENT = HQ_GMAIL_RECIPIENTS.join(", ");
 
 export class GmailAuthExpiredError extends Error {
   code = "GMAIL_AUTH_EXPIRED";

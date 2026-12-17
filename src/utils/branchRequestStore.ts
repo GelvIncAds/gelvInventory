@@ -205,8 +205,8 @@ export async function createBranchRequestWithFallback(payload: {
     status: "Pending HQ Review",
     createdAt: now,
     updatedAt: now,
-    dispatchedToEmail: "jade.gelv8@gmail.com",
-    sentToEmails: ["jade.gelv8@gmail.com", "admin@gelvinc.com"],
+    dispatchedToEmail: "jade.gelv8@gmail.com, admingelv@gmail.com",
+    sentToEmails: ["jade.gelv8@gmail.com", "admingelv@gmail.com", "admin@gelvinc.com"],
   };
 
   const list = [created, ...getLocalBranchRequests().filter((r) => r.id !== created.id)];

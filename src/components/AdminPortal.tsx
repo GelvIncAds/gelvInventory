@@ -1659,11 +1659,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 <h2 className="text-lg font-bold text-slate-900">Branch Requisition Orders to HQ</h2>
                 <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px] flex items-center space-x-1">
                   <Mail className="w-3 h-3 text-amber-700" />
-                  <span>HQ Inbox: jade.gelv8@gmail.com</span>
+                  <span>HQ Inboxes: jade.gelv8@gmail.com, admingelv@gmail.com</span>
                 </span>
               </div>
               <p className="text-xs text-slate-500">
-                Review incoming material requests from regional branches. All requests are routed to <strong>jade.gelv8@gmail.com</strong>. Approving a request auto-dispatches stock and decrements HQ inventory.
+                Review incoming material requests from regional branches. All requests are routed to <strong>jade.gelv8@gmail.com</strong> and <strong>admingelv@gmail.com</strong>. Approving a request auto-dispatches stock and decrements HQ inventory.
               </p>
             </div>
 
@@ -2452,7 +2452,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
                     {/* External Mailto Link */}
                     <a
-                      href={`mailto:${encodeURIComponent(dispatchModalReq.requesterEmail)}?cc=jade.gelv8@gmail.com,admin@gelvinc.com&subject=${encodeURIComponent(
+                      href={`mailto:${encodeURIComponent(dispatchModalReq.requesterEmail)}?cc=jade.gelv8@gmail.com,admingelv@gmail.com,admin@gelvinc.com&subject=${encodeURIComponent(
                         notifySubject
                       )}&body=${encodeURIComponent(notifyMessage)}`}
                       target="_blank"

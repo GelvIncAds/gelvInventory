@@ -90,7 +90,7 @@
       <div>
         <span class="font-bold text-white">GELV INC Advertising Supply Chain Portal</span> &bull; Google Apps Script (Sheets + Drive + MailApp)
       </div>
-      <div>HQ Target Dispatch: <span class="text-slate-200 font-mono">jade.gelv8@gmail.com</span></div>
+      <div>HQ Target Dispatch: <span class="text-slate-200 font-mono">jade.gelv8@gmail.com, admingelv@gmail.com</span></div>
     </div>
   </footer>
 
@@ -725,11 +725,11 @@
           <div class="bg-slate-950/70 border border-emerald-500/20 rounded-2xl p-4 space-y-1 text-slate-200">
             <div>Branch: <strong>${escapeHtml(lastReq.branchName)} (${escapeHtml(lastReq.branchCode)})</strong></div>
             <div>Requester: ${escapeHtml(lastReq.requesterName)} (${escapeHtml(lastReq.requesterEmail)}) &bull; Items: <strong>${(lastReq.items || []).length}</strong></div>
-            <div>Email Status: <strong class="${state.gmailSentIds[lastReq.id] ? 'text-emerald-300' : 'text-amber-300'}">${state.gmailSentIds[lastReq.id] ? 'Sent with PDF to jade.gelv8@gmail.com' : 'Ready to confirm & send to jade.gelv8@gmail.com'}</strong></div>
+            <div>Email Status: <strong class="${state.gmailSentIds[lastReq.id] ? 'text-emerald-300' : 'text-amber-300'}">${state.gmailSentIds[lastReq.id] ? 'Sent with PDF to jade.gelv8@gmail.com &amp; admingelv@gmail.com' : 'Ready to confirm & send to jade.gelv8@gmail.com &amp; admingelv@gmail.com'}</strong></div>
           </div>
           <div class="flex flex-wrap gap-2">
             <button type="button" onclick="downloadGasReqPdf('${escapeHtml(lastReq.id)}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">Download PDF Slip</button>
-            <button type="button" onclick="openGasGmailConfirmModal('${escapeHtml(lastReq.id)}')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold">${state.gmailSentIds[lastReq.id] ? 'Resend via Gmail (jade.gelv8@gmail.com)' : 'Send via Gmail (jade.gelv8@gmail.com)'}</button>
+            <button type="button" onclick="openGasGmailConfirmModal('${escapeHtml(lastReq.id)}')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold">${state.gmailSentIds[lastReq.id] ? 'Resend via Gmail (HQ Targets)' : 'Send via Gmail (HQ Targets)'}</button>
             <button type="button" onclick="setRequestSubTab('history')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold border border-slate-700">View in Tracker</button>
           </div>
         </div>
@@ -740,7 +740,7 @@
           <div class="flex flex-wrap items-center justify-between gap-4 bg-slate-900 border border-slate-800 rounded-3xl p-6">
             <div>
               <h1 class="text-xl sm:text-2xl font-black text-white">Branch Supply Requisition Portal</h1>
-              <p class="text-xs text-slate-400 mt-1">Generates PDF slips &amp; sends requisitions directly to HQ (<span class="text-blue-400 font-mono">jade.gelv8@gmail.com</span>)</p>
+              <p class="text-xs text-slate-400 mt-1">Generates PDF slips &amp; sends requisitions directly to HQ (<span class="text-blue-400 font-mono">jade.gelv8@gmail.com, admingelv@gmail.com</span>)</p>
             </div>
             <div class="flex space-x-2 text-xs">
               <button onclick="setRequestSubTab('form')" class="px-4 py-2 rounded-xl font-bold ${state.requestTab === 'form' ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300'}">New Requisition</button>
@@ -937,8 +937,11 @@
       }
       const subject = '[GELV Requisition ' + req.id + '] ' + req.branchName + ' (' + (req.priority || 'Normal') + ')';
       const body = buildGasReqEmailBody(req);
-      const cc = req.requesterEmail && req.requesterEmail.toLowerCase() !== 'jade.gelv8@gmail.com' ? req.requesterEmail : '';
-      const mailtoHref = 'mailto:jade.gelv8@gmail.com?subject=' + encodeURIComponent(subject) +
+      const hqTargets = ['jade.gelv8@gmail.com', 'admingelv@gmail.com'];
+      const hqTargetsStr = hqTargets.join(', ');
+      const reqEmailLower = (req.requesterEmail || '').trim().toLowerCase();
+      const cc = req.requesterEmail && !hqTargets.includes(reqEmailLower) ? req.requesterEmail : '';
+      const mailtoHref = 'mailto:' + encodeURIComponent(hqTargets.join(',')) + '?subject=' + encodeURIComponent(subject) +
         (cc ? '&cc=' + encodeURIComponent(cc) : '') +
         '&body=' + encodeURIComponent(body);
 
@@ -954,8 +957,8 @@
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label class="block font-bold text-slate-700 mb-1">To (HQ Gmail)</label>
-                <input id="gm-to" type="email" required value="jade.gelv8@gmail.com" class="w-full p-2.5 border border-slate-300 rounded-xl text-black bg-white" />
+                <label class="block font-bold text-slate-700 mb-1">To (HQ Gmail Targets)</label>
+                <input id="gm-to" type="text" required value="${escapeHtml(hqTargetsStr)}" class="w-full p-2.5 border border-slate-300 rounded-xl text-black bg-white" />
               </div>
               <div>
                 <label class="block font-bold text-slate-700 mb-1">CC (Optional)</label>
