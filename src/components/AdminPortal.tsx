@@ -66,6 +66,7 @@ import {
   UserCheck,
   FileCode2,
   FileSpreadsheet,
+  X,
 } from "lucide-react";
 
 interface AdminPortalProps {
@@ -1386,9 +1387,30 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       {/* Add New Material Tab */}
       {activeAdminTab === "add" && (
         <div className="bg-white text-slate-900 rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm max-w-3xl mx-auto space-y-6">
-          <div>
-            <h2 className="text-xl font-bold text-slate-900">Add New Material to Database</h2>
-            <p className="text-xs text-slate-500">Insert a new printing media substrate and live stock units directly into the database.</p>
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-bold text-slate-900">Add New Material to Database</h2>
+              <p className="text-xs text-slate-500">Insert a new printing media substrate and live stock units directly into the database.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setNewSku("");
+                setNewBrand("");
+                setNewTitle("");
+                setNewStock("10");
+                setNewLowThreshold("5");
+                setNewCriticalThreshold("2");
+                setNewImageUrl("");
+                setNewDescription("");
+                setActiveAdminTab("stock");
+              }}
+              aria-label="Cancel adding stock"
+              title="Cancel"
+              className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors shrink-0 border border-slate-200"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
           <form onSubmit={handleAddItemSubmit} className="space-y-4 text-xs">
