@@ -61,8 +61,7 @@ export async function requestGmailSendAccess(loginHint?: string): Promise<string
 }
 
 // Initialize Firestore
-const configuredDbId = (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId;
-export const db = configuredDbId ? getFirestore(app, configuredDbId) : getFirestore(app);
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 
 export { 
   signInWithPopup, 

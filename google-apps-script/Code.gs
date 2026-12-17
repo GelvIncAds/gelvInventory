@@ -8,9 +8,22 @@
  */
 
 const HQ_TARGET_EMAIL = 'jade.gelv8@gmail.com';
-const HQ_TARGET_EMAILS = ['jade.gelv8@gmail.com', 'admingelv@gmail.com'];
+const HQ_SECONDARY_EMAIL = 'admingelv@gmail.com';
+const HQ_TARGET_EMAILS = [HQ_TARGET_EMAIL, HQ_SECONDARY_EMAIL];
 const HQ_TARGETS_DISPLAY = HQ_TARGET_EMAILS.join(', ');
 const DEFAULT_ADMIN_PASSCODE = 'GELV2026';
+
+function resolveHqTargetEmails_(senderEmail, activeUserEmail) {
+  const s = String(senderEmail || '').trim().toLowerCase();
+  const a = String(activeUserEmail || '').trim().toLowerCase();
+  const actor = (s === HQ_TARGET_EMAIL || s === HQ_SECONDARY_EMAIL)
+    ? s
+    : ((a === HQ_TARGET_EMAIL || a === HQ_SECONDARY_EMAIL) ? a : (s || a));
+
+  if (actor === HQ_TARGET_EMAIL) return [HQ_SECONDARY_EMAIL];
+  if (actor === HQ_SECONDARY_EMAIL) return [HQ_TARGET_EMAIL];
+  return HQ_TARGET_EMAILS.slice();
+}
 const SPREADSHEET_PROP_KEY = 'GELV_SPREADSHEET_ID';
 const DRIVE_FOLDER_PROP_KEY = 'GELV_PROVISIONED_FOLDER_ID';
 const DRIVE_FOLDER_NAME = 'GELV_Provisioned_Users';
@@ -1294,11 +1307,12 @@ function buildBranchRequisitionHtml_(req) {
       '</tr>';
   }).join('');
 
+  const reqTargetsDisplay = req.dispatchedToEmail || resolveHqTargetEmails_(req.requesterEmail).join(', ');
   return '<!DOCTYPE html><html><head><meta charset="utf-8" /></head>' +
     '<body style="font-family:Helvetica,Arial,sans-serif;color:#0f172a;margin:0;padding:20px;">' +
     '<div style="background:#0f172a;color:#ffffff;padding:18px 20px;border-radius:8px;">' +
       '<div style="font-size:18px;font-weight:bold;letter-spacing:0.3px;">GELV INC ADVERTISING — SUPPLY REQUISITION</div>' +
-      '<div style="font-size:11px;color:#93c5fd;margin-top:4px;">Branch Supply Chain &amp; Inventory Dispatch Slip | HQ Targets: ' + escapeHtmlGas_(HQ_TARGETS_DISPLAY) + '</div>' +
+      '<div style="font-size:11px;color:#93c5fd;margin-top:4px;">Branch Supply Chain &amp; Inventory Dispatch Slip | HQ Target(s): ' + escapeHtmlGas_(reqTargetsDisplay) + '</div>' +
       '<div style="font-size:10px;color:#cbd5e1;margin-top:4px;">ID: ' + escapeHtmlGas_(req.id) + ' | Priority: ' + escapeHtmlGas_(req.priority || 'Normal') + ' | Required By: ' + escapeHtmlGas_(req.requiredByDate || 'N/A') + '</div>' +
     '</div>' +
     '<table style="width:100%;border-collapse:collapse;margin-top:14px;background:#f8fafc;border:1px solid #cbd5e1;">' +
@@ -1354,6 +1368,10 @@ function apiCreateBranchRequest(payload) {
     return { success: false, error: 'Missing branch requisition details or items.' };
   }
 
+  const activeGoogle = (function () { try { return Session.getActiveUser().getEmail() || ''; } catch (_e) { return ''; } })();
+  const targetEmails = resolveHqTargetEmails_(payload.requesterEmail, payload.sessionEmail || activeGoogle);
+  const targetDisplay = targetEmails.join(', ');
+
   const list = readSheetObjects_('BranchRequests').map(hydrateBranchRequest_);
   const newReq = {
     id: 'BR-' + String(Date.now()).slice(-6),
@@ -1378,8 +1396,8 @@ function apiCreateBranchRequest(payload) {
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     hqNotes: '',
-    dispatchedToEmail: HQ_TARGETS_DISPLAY,
-    sentToEmails: HQ_TARGET_EMAILS.concat([payload.requesterEmail])
+    dispatchedToEmail: targetDisplay,
+    sentToEmails: targetEmails.concat([payload.requesterEmail])
   };
 
   list.unshift(newReq);
@@ -1389,7 +1407,7 @@ function apiCreateBranchRequest(payload) {
     itemId: newReq.id,
     itemTitle: 'Branch Requisition: ' + newReq.branchName,
     updatedBy: newReq.requesterName + ' (' + newReq.branchCode + ')',
-    reason: 'Submitted requisition with ' + newReq.items.length + ' line(s) to ' + HQ_TARGETS_DISPLAY
+    reason: 'Submitted requisition with ' + newReq.items.length + ' line(s) to ' + targetDisplay
   });
 
   let pdfBlob = null;
@@ -1403,7 +1421,7 @@ function apiCreateBranchRequest(payload) {
     Logger.log('PDF generation failed: ' + pdfErr);
   }
 
-  // Dispatch Email with attached PDF to HQ Target Emails (jade.gelv8@gmail.com, admingelv@gmail.com)
+  // Dispatch Email with attached PDF to resolved HQ Target Email(s)
   let emailSent = false;
   let emailError = '';
   try {
@@ -1411,7 +1429,7 @@ function apiCreateBranchRequest(payload) {
       return (idx + 1) + '. ' + it.itemTitle + ' (' + it.category + ') — Qty: ' + it.requestedQuantity;
     }).join('\n');
     const mailOptions = {
-      to: HQ_TARGETS_DISPLAY,
+      to: targetDisplay,
       replyTo: newReq.requesterEmail,
       subject: '[GELV Requisition ' + newReq.id + '] ' + newReq.branchName + ' (' + newReq.priority + ')',
       body: 'New branch supply requisition submitted:\n\n' +
@@ -1439,7 +1457,7 @@ function apiCreateBranchRequest(payload) {
     pdfBase64: pdfBase64,
     pdfFileName: pdfFileName,
     message: emailSent
-      ? 'Branch Requisition ' + newReq.id + ' submitted with PDF and emailed to ' + HQ_TARGETS_DISPLAY + '!'
+      ? 'Branch Requisition ' + newReq.id + ' submitted with PDF and emailed to ' + targetDisplay + '!'
       : 'Branch Requisition ' + newReq.id + ' saved and PDF generated, but email dispatch failed: ' + (emailError || 'Check MailApp authorization.'),
     data: newReq
   };
@@ -1489,7 +1507,8 @@ function apiSendBranchRequestEmail(sessionCtx, emailPayload) {
     }
   }
 
-  const rawTo = String((emailPayload && emailPayload.to) || HQ_TARGETS_DISPLAY).trim();
+  const defaultTargets = resolveHqTargetEmails_(req.requesterEmail, ctx.email).join(', ');
+  const rawTo = String((emailPayload && emailPayload.to) || defaultTargets).trim();
   const validToList = rawTo.split(/[,;\s]+/).map(function (s) { return s.trim(); }).filter(function (s) { return s.indexOf('@') !== -1; });
   if (!validToList.length) {
     return { success: false, error: 'At least one valid recipient email address is required.' };

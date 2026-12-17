@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf";
 import { Inquiry, AdItem, BranchRequest } from "../types";
+import { getRequisitionTargetDisplay } from "./gmailSender";
 
 export interface PDFGenerationResult {
   doc: jsPDF;
@@ -568,7 +569,11 @@ export function generateBranchRequestPDF(
   doc.setFontSize(8);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(71, 85, 105);
-  doc.text("• HQ Recipients: jade.gelv8@gmail.com, admingelv@gmail.com", margin + 5, y + 11.5);
+  const hqTargetsText = safeText(
+    request?.dispatchedToEmail,
+    getRequisitionTargetDisplay(request?.requesterEmail)
+  );
+  doc.text(`• HQ Recipient(s): ${hqTargetsText}`, margin + 5, y + 11.5);
   doc.text(`• HQ Status: ${reqStatus}`, margin + 5, y + 16.5);
 
   if (request?.shippingStatus || request?.courierName || request?.trackingNumber) {

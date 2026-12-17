@@ -43,6 +43,8 @@ import {
 import {
   HQ_GMAIL_RECIPIENT,
   HQ_GMAIL_RECIPIENTS,
+  getRequisitionTargetEmails,
+  getRequisitionTargetDisplay,
   GmailAuthExpiredError,
   buildBranchRequisitionEmailContent,
   sendGmailMessageWithAttachment,
@@ -359,16 +361,22 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
     setRequestCart(requestCart.filter((_, i) => i !== index));
   };
 
+  const activeTargetDisplay = useMemo(
+    () => getRequisitionTargetDisplay(requesterEmail, user?.email),
+    [requesterEmail, user?.email]
+  );
+
   const openGmailConfirmDialog = (req: BranchRequest, prebuiltPdf?: PDFGenerationResult) => {
     try {
       const pdfRes = prebuiltPdf || generateBranchRequestPDF(req);
-      const { subject, body } = buildBranchRequisitionEmailContent(req);
+      const targets = getRequisitionTargetEmails(req.requesterEmail, user?.email);
+      const { subject, body } = buildBranchRequisitionEmailContent(req, targets);
       setGmailSendError(null);
       const reqEmailLower = (req.requesterEmail || "").trim().toLowerCase();
       const isAlreadyTarget = HQ_GMAIL_RECIPIENTS.some((e) => e.toLowerCase() === reqEmailLower);
       setGmailConfirmModal({
         req,
-        to: HQ_GMAIL_RECIPIENT,
+        to: targets.join(", "),
         cc: req.requesterEmail && !isAlreadyTarget ? req.requesterEmail : "",
         subject,
         body,
@@ -492,6 +500,7 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
       branchCode,
       requesterName: requesterName.trim(),
       requesterEmail: requesterEmail.trim(),
+      activeAccountEmail: user?.email,
       requesterRole,
       requiredByDate,
       priority: effectivePriority as "Normal" | "High Priority" | "Emergency Restock",
@@ -589,7 +598,7 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
           <div className="pt-2 flex flex-wrap gap-4 text-xs font-semibold text-slate-400">
             <div className="flex items-center space-x-2 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700">
               <Mail className="w-4 h-4 text-amber-400" />
-              <span>Target HQ Inboxes: <strong className="text-amber-300">jade.gelv8@gmail.com, admingelv@gmail.com</strong></span>
+              <span>Target HQ Inbox(es): <strong className="text-amber-300">{activeTargetDisplay}</strong></span>
             </div>
             <div className="flex items-center space-x-2 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
@@ -685,7 +694,7 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                   ) : (
                     <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px]">
                       <Mail className="w-3 h-3 text-amber-700" />
-                      <span>Ready to email via Gmail to jade.gelv8@gmail.com &amp; admingelv@gmail.com</span>
+                      <span>Ready to email via Gmail to {submitSuccess.dispatchedToEmail || getRequisitionTargetDisplay(submitSuccess.requesterEmail, user?.email)}</span>
                     </span>
                   )}
                 </div>
@@ -713,8 +722,8 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                   <Mail className="w-4 h-4" />
                   <span>
                     {gmailSentMap[submitSuccess.id]
-                      ? "Resend via Gmail (HQ Targets)"
-                      : "Send via Gmail to HQ Targets"}
+                      ? `Resend via Gmail (${submitSuccess.dispatchedToEmail || getRequisitionTargetDisplay(submitSuccess.requesterEmail, user?.email)})`
+                      : `Send via Gmail to ${submitSuccess.dispatchedToEmail || getRequisitionTargetDisplay(submitSuccess.requesterEmail, user?.email)}`}
                   </span>
                 </button>
 
@@ -1913,7 +1922,7 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-slate-100">
                       <div className="flex items-center space-x-1.5 text-slate-500 text-xs">
                         <Mail className="w-3.5 h-3.5 text-amber-500" />
-                        <span>HQ Reviewers: <strong className="text-slate-700">jade.gelv8@gmail.com, admingelv@gmail.com</strong></span>
+                        <span>HQ Recipient(s): <strong className="text-slate-700">{getRequisitionTargetDisplay(req.requesterEmail, user?.email)}</strong></span>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">

@@ -90,7 +90,7 @@
       <div>
         <span class="font-bold text-white">GELV INC Advertising Supply Chain Portal</span> &bull; Google Apps Script (Sheets + Drive + MailApp)
       </div>
-      <div>HQ Target Dispatch: <span class="text-slate-200 font-mono">jade.gelv8@gmail.com, admingelv@gmail.com</span></div>
+      <div>HQ Target Dispatch: <span id="footer-hq-target" class="text-slate-200 font-mono">jade.gelv8@gmail.com, admingelv@gmail.com</span></div>
     </div>
   </footer>
 
@@ -128,6 +128,7 @@
       subStrainStatus: null,
       searchQuery: '',
       selectedCategory: 'All',
+      catalogSort: 'relevance',
       inStockOnly: false,
       requestTab: 'form',
       requestCart: [],
@@ -309,6 +310,11 @@
     function renderNavbar() {
       const totalStock = state.inventory.reduce((sum, i) => sum + Number(i.stock || 0), 0);
       document.getElementById('nav-total-stock').textContent = totalStock;
+      const footerTargetEl = document.getElementById('footer-hq-target');
+      if (footerTargetEl) {
+        const curEmail = state.user ? state.user.email : state.activeGoogleEmail;
+        footerTargetEl.textContent = resolveGasHqTargets(curEmail, curEmail).join(', ');
+      }
 
       const setBtnStyle = (id, active, isAdminBtn) => {
         const btn = document.getElementById(id);
@@ -454,6 +460,10 @@
             (item.description || '').toLowerCase().includes(q);
         }
         return true;
+      }).sort((a, b) => {
+        if (state.catalogSort === 'stock-desc') return Number(b.stock || 0) - Number(a.stock || 0);
+        if (state.catalogSort === 'title-asc') return String(a.title || '').localeCompare(String(b.title || ''));
+        return 0;
       });
 
       const categoryBtns = VALID_CATEGORIES.map((cat) => {
@@ -462,6 +472,8 @@
           active ? 'bg-blue-600 text-white border-blue-600 shadow' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
         }">${escapeHtml(cat)}</button>`;
       }).join('');
+
+      const showQuickAdjust = canUseAdminDb();
 
       const rowsHtml = filtered.length === 0
         ? `<div class="bg-slate-900 border border-slate-800 rounded-3xl p-12 text-center text-slate-400">
@@ -491,7 +503,7 @@
                       ? `<span class="inline-flex px-2 py-0.5 rounded-md bg-rose-100 text-rose-900 text-[10px] font-extrabold border border-rose-200">Critical</span>`
                       : cond.level === 'needs-ordering'
                       ? `<span class="inline-flex px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[10px] font-extrabold border border-amber-200">Needs Ordering</span>`
-                      : `<span class="inline-flex px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-bold border border-emerald-200">In Stock</span>`;
+                      : `<span class="inline-flex px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-bold border border-emerald-200">Available</span>`;
 
                     return `
                       <tr onclick="openReserveModal('${escapeHtml(item.id)}')" class="cursor-pointer hover:bg-slate-50 transition-colors ${rowTint}">
@@ -515,10 +527,16 @@
                             <span class="text-sm font-black font-mono ${stockColor}">${item.stock}</span>
                             ${badgeHtml}
                           </div>
-                          <div class="text-[10px] text-slate-400 font-mono mt-0.5">Low &le; ${cond.lowThreshold} &bull; Crit &le; ${cond.criticalThreshold}</div>
+                          <div class="text-[10px] text-slate-500 font-mono mt-0.5">Min Threshold: &gt; ${cond.lowThreshold}</div>
                         </td>
                         <td class="py-3.5 px-4 align-middle text-right whitespace-nowrap" onclick="event.stopPropagation()">
-                          <button onclick="openReserveModal('${escapeHtml(item.id)}')" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-sm">Reserve / Details</button>
+                          <div class="inline-flex items-center justify-end space-x-1.5">
+                            ${showQuickAdjust ? `
+                              <button type="button" onclick="adminChangeStock('${escapeHtml(item.id)}', ${Math.max(0, Number(item.stock || 0) - 1)}, 'Catalog quick adjust')" ${Number(item.stock || 0) === 0 ? 'disabled' : ''} class="px-2 py-1.5 bg-amber-50 border border-amber-300 rounded-lg text-amber-900 font-bold text-xs hover:bg-amber-100 disabled:opacity-40">-1</button>
+                              <button type="button" onclick="adminChangeStock('${escapeHtml(item.id)}', ${Number(item.stock || 0) + 1}, 'Catalog quick adjust')" class="px-2 py-1.5 bg-amber-500 text-slate-950 rounded-lg font-bold text-xs hover:bg-amber-400">+1</button>
+                            ` : ''}
+                            <button onclick="openReserveModal('${escapeHtml(item.id)}')" class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm">Specs</button>
+                          </div>
                         </td>
                       </tr>
                     `;
@@ -541,11 +559,21 @@
               <div class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Media Category Filter</div>
               <div class="flex flex-wrap gap-2">${categoryBtns}</div>
             </div>
-            <div class="flex items-center justify-between pt-2 border-t border-slate-200 text-xs text-slate-600">
-              <label class="flex items-center space-x-2 cursor-pointer font-semibold">
-                <input type="checkbox" ${state.inStockOnly ? 'checked' : ''} onchange="toggleInStockOnly(this.checked)" class="w-4 h-4 accent-blue-600 rounded" />
-                <span>Show In-Stock Materials Only</span>
-              </label>
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200 text-xs text-slate-600">
+              <div class="flex flex-wrap items-center gap-3">
+                <label class="flex items-center space-x-2 cursor-pointer font-semibold">
+                  <input type="checkbox" ${state.inStockOnly ? 'checked' : ''} onchange="toggleInStockOnly(this.checked)" class="w-4 h-4 accent-blue-600 rounded" />
+                  <span>Show In-Stock Materials Only</span>
+                </label>
+                <div class="flex items-center space-x-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1">
+                  <span class="text-slate-500 font-medium">Sort:</span>
+                  <select onchange="setCatalogSort(this.value)" class="bg-transparent font-semibold text-slate-800 outline-none cursor-pointer">
+                    <option value="relevance" ${state.catalogSort === 'relevance' ? 'selected' : ''}>Default Order</option>
+                    <option value="stock-desc" ${state.catalogSort === 'stock-desc' ? 'selected' : ''}>Stock Available</option>
+                    <option value="title-asc" ${state.catalogSort === 'title-asc' ? 'selected' : ''}>Alphabetical (A-Z)</option>
+                  </select>
+                </div>
+              </div>
               <span class="font-bold text-slate-700">${filtered.length} material(s)</span>
             </div>
           </div>
@@ -556,6 +584,11 @@
 
     function setCatalogCategory(cat) {
       state.selectedCategory = cat;
+      renderCatalogView(document.getElementById('main-content'));
+    }
+
+    function setCatalogSort(sortVal) {
+      state.catalogSort = sortVal || 'relevance';
       renderCatalogView(document.getElementById('main-content'));
     }
 
@@ -683,7 +716,14 @@
         ? `<div class="p-8 text-center text-slate-400 text-xs">${
             canViewAll ? 'No branch requisitions found.' : 'Sign in with your branch account or submit a requisition to view your branch tracker.'
           }</div>`
-        : state.branchRequests.map((r) => `
+        : state.branchRequests.map((r) => {
+          const rTargets = r.dispatchedToEmail || resolveGasHqTargets(r.requesterEmail, state.user ? state.user.email : state.activeGoogleEmail).join(', ');
+          const itemChips = (r.items || []).map((it) => `
+            <span class="inline-flex items-center px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-slate-200">
+              ${escapeHtml(it.itemTitle)} &bull; <strong class="text-blue-300 ml-1">Qty: ${it.requestedQuantity}</strong>
+            </span>
+          `).join('');
+          return `
           <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 space-y-2.5 text-xs">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center space-x-2">
@@ -704,15 +744,23 @@
             </div>
             <div class="text-slate-400">Requester: <strong class="text-slate-200">${escapeHtml(r.requesterName)}</strong> (${escapeHtml(r.requesterEmail)}) &bull; Required By: ${escapeHtml(r.requiredByDate)}</div>
             <div class="text-slate-300">${escapeHtml(r.purpose)}</div>
+            ${itemChips ? `<div class="flex flex-wrap gap-1.5 pt-1">${itemChips}</div>` : ''}
             ${r.trackingNumber ? `<div class="text-emerald-300 font-mono">Waybill: ${escapeHtml(r.trackingNumber)} (${escapeHtml(r.courierName || '')})</div>` : ''}
-            <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-800/80">
-              <button type="button" onclick="openGasGmailConfirmModal('${escapeHtml(r.id)}')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold transition-colors">Send via Gmail (PDF)</button>
-              <button type="button" onclick="downloadGasReqPdf('${escapeHtml(r.id)}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-blue-300 font-bold border border-slate-700 transition-colors">Download PDF</button>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+              <div class="text-slate-400">HQ Recipient(s): <strong class="text-amber-300 font-mono">${escapeHtml(rTargets)}</strong></div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="openGasGmailConfirmModal('${escapeHtml(r.id)}')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold transition-colors">Send via Gmail (PDF)</button>
+                <button type="button" onclick="downloadGasReqPdf('${escapeHtml(r.id)}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-blue-300 font-bold border border-slate-700 transition-colors">Download PDF</button>
+              </div>
             </div>
           </div>
-        `).join('');
+        `;
+        }).join('');
 
       const lastReq = state.lastSubmittedReq;
+      const lastReqTargets = lastReq
+        ? (lastReq.dispatchedToEmail || resolveGasHqTargets(lastReq.requesterEmail, state.user ? state.user.email : state.activeGoogleEmail).join(', '))
+        : '';
       const successCardHtml = lastReq ? `
         <div class="bg-emerald-950/50 border border-emerald-500/40 rounded-3xl p-6 space-y-4 text-xs">
           <div class="flex flex-wrap items-start justify-between gap-2">
@@ -725,22 +773,27 @@
           <div class="bg-slate-950/70 border border-emerald-500/20 rounded-2xl p-4 space-y-1 text-slate-200">
             <div>Branch: <strong>${escapeHtml(lastReq.branchName)} (${escapeHtml(lastReq.branchCode)})</strong></div>
             <div>Requester: ${escapeHtml(lastReq.requesterName)} (${escapeHtml(lastReq.requesterEmail)}) &bull; Items: <strong>${(lastReq.items || []).length}</strong></div>
-            <div>Email Status: <strong class="${state.gmailSentIds[lastReq.id] ? 'text-emerald-300' : 'text-amber-300'}">${state.gmailSentIds[lastReq.id] ? 'Sent with PDF to jade.gelv8@gmail.com &amp; admingelv@gmail.com' : 'Ready to confirm & send to jade.gelv8@gmail.com &amp; admingelv@gmail.com'}</strong></div>
+            <div>Email Status: <strong class="${state.gmailSentIds[lastReq.id] ? 'text-emerald-300' : 'text-amber-300'}">${state.gmailSentIds[lastReq.id] ? 'Sent with PDF to ' + escapeHtml(lastReqTargets) : 'Ready to confirm & send to ' + escapeHtml(lastReqTargets)}</strong></div>
           </div>
           <div class="flex flex-wrap gap-2">
             <button type="button" onclick="downloadGasReqPdf('${escapeHtml(lastReq.id)}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">Download PDF Slip</button>
-            <button type="button" onclick="openGasGmailConfirmModal('${escapeHtml(lastReq.id)}')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold">${state.gmailSentIds[lastReq.id] ? 'Resend via Gmail (HQ Targets)' : 'Send via Gmail (HQ Targets)'}</button>
+            <button type="button" onclick="openGasGmailConfirmModal('${escapeHtml(lastReq.id)}')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold">${state.gmailSentIds[lastReq.id] ? 'Resend via Gmail (' + escapeHtml(lastReqTargets) + ')' : 'Send via Gmail (' + escapeHtml(lastReqTargets) + ')'}</button>
             <button type="button" onclick="setRequestSubTab('history')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold border border-slate-700">View in Tracker</button>
           </div>
         </div>
       ` : '';
+
+      const activeAccountEmail = state.user ? state.user.email : state.activeGoogleEmail;
+      const defaultRequesterEmail = state.user ? state.user.email : (state.activeGoogleEmail || '');
+      const defaultTargetDisplay = resolveGasHqTargets(defaultRequesterEmail, activeAccountEmail).join(', ');
+      const lockBranchToUser = Boolean(state.user && !canViewAll);
 
       container.innerHTML = `
         <div class="space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-4 bg-slate-900 border border-slate-800 rounded-3xl p-6">
             <div>
               <h1 class="text-xl sm:text-2xl font-black text-white">Branch Supply Requisition Portal</h1>
-              <p class="text-xs text-slate-400 mt-1">Generates PDF slips &amp; sends requisitions directly to HQ (<span class="text-blue-400 font-mono">jade.gelv8@gmail.com, admingelv@gmail.com</span>)</p>
+              <p class="text-xs text-slate-400 mt-1">Generates PDF slips &amp; sends requisitions directly to HQ (<span id="req-target-display" class="text-blue-400 font-mono font-bold">${escapeHtml(defaultTargetDisplay)}</span>)</p>
             </div>
             <div class="flex space-x-2 text-xs">
               <button onclick="setRequestSubTab('form')" class="px-4 py-2 rounded-xl font-bold ${state.requestTab === 'form' ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300'}">New Requisition</button>
@@ -753,8 +806,8 @@
             <form onsubmit="submitBranchRequest(event)" class="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-5 text-xs">
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div>
-                  <label class="block text-slate-300 font-bold mb-1.5">Requesting Branch *</label>
-                  <select id="req-branch" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white">${branchOptions}</select>
+                  <label class="block text-slate-300 font-bold mb-1.5">Requesting Branch * ${lockBranchToUser ? '<span class="text-[10px] text-amber-300">(Locked)</span>' : ''}</label>
+                  <select id="req-branch" ${lockBranchToUser ? 'disabled' : ''} class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white ${lockBranchToUser ? 'opacity-75 cursor-not-allowed' : ''}">${branchOptions}</select>
                 </div>
                 <div>
                   <label class="block text-slate-300 font-bold mb-1.5">Required By Date *</label>
@@ -774,7 +827,7 @@
                 </div>
                 <div class="sm:col-span-2">
                   <label class="block text-slate-300 font-bold mb-1.5">Requester Email *</label>
-                  <input id="req-email" type="email" required value="${escapeHtml(state.user ? state.user.email : '')}" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white" />
+                  <input id="req-email" type="email" required value="${escapeHtml(defaultRequesterEmail)}" oninput="updateLiveHqTargetDisplay(this.value)" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white" />
                 </div>
               </div>
               <div>
@@ -912,11 +965,24 @@
       }
     }
 
-    function buildGasReqEmailBody(req) {
-      const itemsText = (req.items || []).map((it, idx) =>
-        (idx + 1) + '. ' + it.itemTitle + ' [' + (it.category || 'General') + '] — Qty: ' + it.requestedQuantity
-      ).join('\n');
-      return 'GELV INC ADVERTISING — BRANCH SUPPLY REQUISITION\n\n' +
+    function updateLiveHqTargetDisplay(typedEmail) {
+      const el = document.getElementById('req-target-display');
+      if (!el) return;
+      const activeAcc = state.user ? state.user.email : state.activeGoogleEmail;
+      el.textContent = resolveGasHqTargets(typedEmail, activeAcc).join(', ');
+    }
+
+    function buildGasReqEmailBody(req, targetRecipients) {
+      const targetsStr = (targetRecipients && targetRecipients.length)
+        ? targetRecipients.join(', ')
+        : resolveGasHqTargets(req.requesterEmail, state.user ? state.user.email : state.activeGoogleEmail).join(', ');
+      const itemsText = (req.items || []).map((it, idx) => {
+        const brandPart = it.brand ? (' [' + it.brand + ']') : '';
+        const skuPart = it.sku ? (' (SKU: ' + it.sku + ')') : '';
+        return (idx + 1) + '. ' + it.itemTitle + brandPart + skuPart + ' — ' + (it.category || 'General') + ' | Qty: ' + it.requestedQuantity;
+      }).join('\n');
+      return 'Hello GELV INC HQ Administration (' + targetsStr + '),\n\n' +
+        'Please find attached the official PDF Requisition Slip for Branch Requisition ' + req.id + '.\n\n' +
         'Requisition ID: ' + req.id + '\n' +
         'Branch: ' + req.branchName + ' (' + (req.branchCode || '') + ')\n' +
         'Priority: ' + (req.priority || 'Normal') + '\n' +
@@ -927,6 +993,17 @@
         'Attached PDF: GELV_Branch_Requisition_' + req.id + '.pdf';
     }
 
+    function resolveGasHqTargets(senderEmail, activeUserEmail) {
+      const jade = 'jade.gelv8@gmail.com';
+      const adm = 'admingelv@gmail.com';
+      const s = String(senderEmail || '').trim().toLowerCase();
+      const a = String(activeUserEmail || '').trim().toLowerCase();
+      const actor = (s === jade || s === adm) ? s : ((a === jade || a === adm) ? a : (s || a));
+      if (actor === jade) return [adm];
+      if (actor === adm) return [jade];
+      return [jade, adm];
+    }
+
     function openGasGmailConfirmModal(reqId) {
       const req = (state.lastSubmittedReq && state.lastSubmittedReq.id === reqId)
         ? state.lastSubmittedReq
@@ -935,12 +1012,14 @@
         showToast('Requisition details not found.', true);
         return;
       }
-      const subject = '[GELV Requisition ' + req.id + '] ' + req.branchName + ' (' + (req.priority || 'Normal') + ')';
-      const body = buildGasReqEmailBody(req);
-      const hqTargets = ['jade.gelv8@gmail.com', 'admingelv@gmail.com'];
+      const subject = '[Branch Requisition] ' + req.id + ' from ' + req.branchName + ' (' + (req.priority || 'Normal') + ')';
+      const hqTargets = resolveGasHqTargets(req.requesterEmail, state.user ? state.user.email : state.activeGoogleEmail);
+      const body = buildGasReqEmailBody(req, hqTargets);
       const hqTargetsStr = hqTargets.join(', ');
       const reqEmailLower = (req.requesterEmail || '').trim().toLowerCase();
-      const cc = req.requesterEmail && !hqTargets.includes(reqEmailLower) ? req.requesterEmail : '';
+      const cc = req.requesterEmail && reqEmailLower !== 'jade.gelv8@gmail.com' && reqEmailLower !== 'admingelv@gmail.com'
+        ? req.requesterEmail
+        : '';
       const mailtoHref = 'mailto:' + encodeURIComponent(hqTargets.join(',')) + '?subject=' + encodeURIComponent(subject) +
         (cc ? '&cc=' + encodeURIComponent(cc) : '') +
         '&body=' + encodeURIComponent(body);
@@ -1033,6 +1112,7 @@
           priority: document.getElementById('req-priority') ? document.getElementById('req-priority').value : 'Normal',
           requesterName: document.getElementById('req-name').value.trim(),
           requesterEmail: document.getElementById('req-email').value.trim(),
+          sessionEmail: state.user ? state.user.email : state.activeGoogleEmail,
           requesterRole: state.user ? state.user.role : 'Branch Staff',
           requiredByDate: document.getElementById('req-date').value,
           purpose: document.getElementById('req-purpose').value.trim(),
@@ -1552,19 +1632,29 @@
     }
 
     function renderAdminRequestsTab() {
-      return `<div class="space-y-3 text-xs">${state.branchRequests.map((r) => `
+      return `<div class="space-y-3 text-xs">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3 text-slate-300 flex flex-wrap items-center justify-between gap-2">
+          <span>HQ Routing: <strong class="text-amber-300 font-mono">jade.gelv8@gmail.com &harr; admingelv@gmail.com</strong> (other senders &rarr; both)</span>
+          <span class="text-slate-400">${state.branchRequests.length} requisition(s)</span>
+        </div>
+        ${state.branchRequests.map((r) => {
+          const targetHdr = r.dispatchedToEmail || resolveGasHqTargets(r.requesterEmail).join(', ');
+          return `
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div class="font-bold text-white">${escapeHtml(r.id)} &bull; ${escapeHtml(r.branchName)} (${escapeHtml(r.branchCode)})</div>
+            <div class="font-bold text-white">${escapeHtml(r.id)} &bull; ${escapeHtml(r.branchName)} (${escapeHtml(r.branchCode)}) <span class="ml-1 px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px]">${escapeHtml(r.priority || 'Normal')}</span></div>
             <div class="text-slate-400">${escapeHtml(r.requesterName)} &lt;${escapeHtml(r.requesterEmail)}&gt; &bull; Status: <strong class="text-amber-300">${escapeHtml(r.status)}</strong></div>
+            <div class="text-slate-400">Target HQ: <span class="font-mono text-blue-300">${escapeHtml(targetHdr)}</span> &bull; Items: <strong>${(r.items || []).length}</strong></div>
             <div class="text-slate-300 mt-1">${escapeHtml(r.purpose)}</div>
           </div>
           <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="downloadGasReqPdf('${escapeHtml(r.id)}')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-blue-300 border border-slate-700 font-bold">PDF</button>
             <button onclick="adminUpdateRequest('${escapeHtml(r.id)}', 'Approved & Dispatched')" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 font-bold">Approve &amp; Dispatch</button>
             <button onclick="adminUpdateRequest('${escapeHtml(r.id)}', 'Declined')" class="px-3 py-1.5 rounded-xl bg-rose-600/20 text-rose-300 border border-rose-500/30 font-bold">Decline</button>
           </div>
         </div>
-      `).join('')}</div>`;
+      `;
+        }).join('')}</div>`;
     }
 
     function renderAdminLogsTab() {

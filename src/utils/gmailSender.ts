@@ -1,11 +1,43 @@
 import { BranchRequest } from "../types";
 
+export const JADE_HQ_EMAIL = "jade.gelv8@gmail.com";
+export const ADMIN_GELV_EMAIL = "admingelv@gmail.com";
+
 export const HQ_GMAIL_RECIPIENTS = [
-  "jade.gelv8@gmail.com",
-  "admingelv@gmail.com",
+  JADE_HQ_EMAIL,
+  ADMIN_GELV_EMAIL,
 ];
 
 export const HQ_GMAIL_RECIPIENT = HQ_GMAIL_RECIPIENTS.join(", ");
+
+export function getRequisitionTargetEmails(
+  senderEmail?: string | null,
+  activeAccountEmail?: string | null
+): string[] {
+  const normalizedSender = (senderEmail || "").trim().toLowerCase();
+  const normalizedAccount = (activeAccountEmail || "").trim().toLowerCase();
+  const actor =
+    normalizedSender === JADE_HQ_EMAIL || normalizedSender === ADMIN_GELV_EMAIL
+      ? normalizedSender
+      : normalizedAccount === JADE_HQ_EMAIL || normalizedAccount === ADMIN_GELV_EMAIL
+      ? normalizedAccount
+      : normalizedSender || normalizedAccount;
+
+  if (actor === JADE_HQ_EMAIL) {
+    return [ADMIN_GELV_EMAIL];
+  }
+  if (actor === ADMIN_GELV_EMAIL) {
+    return [JADE_HQ_EMAIL];
+  }
+  return [...HQ_GMAIL_RECIPIENTS];
+}
+
+export function getRequisitionTargetDisplay(
+  senderEmail?: string | null,
+  activeAccountEmail?: string | null
+): string {
+  return getRequisitionTargetEmails(senderEmail, activeAccountEmail).join(", ");
+}
 
 export class GmailAuthExpiredError extends Error {
   code = "GMAIL_AUTH_EXPIRED";
@@ -48,10 +80,19 @@ function wrapBase6476(b64: string): string {
   return lines.join("\r\n");
 }
 
-export function buildBranchRequisitionEmailContent(req: BranchRequest): {
+export function buildBranchRequisitionEmailContent(
+  req: BranchRequest,
+  targetRecipients?: string[]
+): {
   subject: string;
   body: string;
 } {
+  const targets =
+    targetRecipients && targetRecipients.length > 0
+      ? targetRecipients
+      : getRequisitionTargetEmails(req.requesterEmail);
+  const targetsStr = targets.join(", ");
+
   const subject = `[Branch Requisition] ${req.id} from ${req.branchName} (${req.priority})`;
   const itemLines = (req.items || [])
     .map((it, idx) => {
@@ -63,7 +104,7 @@ export function buildBranchRequisitionEmailContent(req: BranchRequest): {
     .join("\n");
 
   const body = [
-    `Hello GELV INC HQ Administration (${HQ_GMAIL_RECIPIENT}),`,
+    `Hello GELV INC HQ Administration (${targetsStr}),`,
     "",
     `Please find attached the official PDF Requisition Slip for Branch Requisition ${req.id}.`,
     "",

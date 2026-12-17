@@ -2,6 +2,7 @@ import { collection, doc, getDocs, limit, query, setDoc, where } from "firebase/
 import { auth, db } from "../lib/firebase";
 import { BranchRequest, BranchRequestItem } from "../types";
 import { handleFirestoreError, OperationType, safeParseJsonResponse } from "./employeeStore";
+import { getRequisitionTargetEmails } from "./gmailSender";
 
 const BRANCH_REQUESTS_STORAGE_KEY = "gelv_branch_requests_db";
 const COLLECTION_PATH = "branch_requests";
@@ -149,6 +150,7 @@ export async function createBranchRequestWithFallback(payload: {
   branchCode: string;
   requesterName: string;
   requesterEmail: string;
+  activeAccountEmail?: string;
   requesterRole: string;
   requiredByDate: string;
   priority: "Normal" | "High Priority" | "Emergency Restock";
@@ -189,6 +191,11 @@ export async function createBranchRequestWithFallback(payload: {
     }
   }
 
+  const resolvedTargets = getRequisitionTargetEmails(
+    payload.requesterEmail,
+    payload.activeAccountEmail || auth.currentUser?.email
+  );
+
   // 2. Static / Firestore fallback creation
   const now = new Date().toISOString();
   const created: BranchRequest = {
@@ -205,8 +212,8 @@ export async function createBranchRequestWithFallback(payload: {
     status: "Pending HQ Review",
     createdAt: now,
     updatedAt: now,
-    dispatchedToEmail: "jade.gelv8@gmail.com, admingelv@gmail.com",
-    sentToEmails: ["jade.gelv8@gmail.com", "admingelv@gmail.com", "admin@gelvinc.com"],
+    dispatchedToEmail: resolvedTargets.join(", "),
+    sentToEmails: [...resolvedTargets, "admin@gelvinc.com"],
   };
 
   const list = [created, ...getLocalBranchRequests().filter((r) => r.id !== created.id)];

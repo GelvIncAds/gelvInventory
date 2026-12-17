@@ -1274,6 +1274,7 @@ async function startServer() {
       branchCode,
       requesterName,
       requesterEmail,
+      activeAccountEmail,
       requesterRole,
       requiredByDate,
       priority,
@@ -1286,7 +1287,23 @@ async function startServer() {
       return res.status(400).json({ success: false, error: "Missing required branch requisition fields or empty item list" });
     }
 
-    const targetEmails = ["jade.gelv8@gmail.com", "admingelv@gmail.com"];
+    const jadeEmail = "jade.gelv8@gmail.com";
+    const adminGelvEmail = "admingelv@gmail.com";
+    const normalizedRequester = String(requesterEmail || "").trim().toLowerCase();
+    const normalizedAccount = String(activeAccountEmail || req.header("x-user-email") || "").trim().toLowerCase();
+    const actor =
+      normalizedRequester === jadeEmail || normalizedRequester === adminGelvEmail
+        ? normalizedRequester
+        : normalizedAccount === jadeEmail || normalizedAccount === adminGelvEmail
+        ? normalizedAccount
+        : normalizedRequester || normalizedAccount;
+
+    const targetEmails =
+      actor === jadeEmail
+        ? [adminGelvEmail]
+        : actor === adminGelvEmail
+        ? [jadeEmail]
+        : [jadeEmail, adminGelvEmail];
     const primaryTargetEmail = targetEmails.join(", ");
 
     const newReq: BranchRequest = {
