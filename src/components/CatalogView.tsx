@@ -16,7 +16,6 @@ import {
   Minus,
   Layers,
   ArrowUpDown,
-  Ruler,
   Barcode,
 } from "lucide-react";
 
@@ -235,7 +234,6 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                   <th className="py-3.5 px-4">Brand</th>
                   <th className="py-3.5 px-4">Material &amp; SKU</th>
                   <th className="py-3.5 px-4">Category</th>
-                  <th className="py-3.5 px-4">Size &amp; Thickness</th>
                   <th className="py-3.5 px-4">Stock &amp; Condition</th>
                   <th className="py-3.5 px-4 text-right">Actions</th>
                 </tr>
@@ -297,28 +295,6 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                         <span className="inline-block bg-slate-900 text-white text-[11px] font-semibold px-2.5 py-1 rounded-lg">
                           {item.category}
                         </span>
-                      </td>
-
-                      {/* Size & Thickness */}
-                      <td className="py-3.5 px-4 align-middle whitespace-nowrap">
-                        {item.dimensions || item.thickness ? (
-                          <div className="space-y-1">
-                            {item.dimensions && (
-                              <div className="inline-flex items-center space-x-1.5 text-blue-900 font-bold text-xs">
-                                <Ruler className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                                <span>{item.dimensions}</span>
-                              </div>
-                            )}
-                            {item.thickness && (
-                              <div className="flex items-center space-x-1.5 text-indigo-800 font-semibold text-[11px]">
-                                <Layers className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                                <span>{item.thickness}</span>
-                              </div>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-slate-400 font-medium">&mdash;</span>
-                        )}
                       </td>
 
                       {/* Stock & Threshold Status */}
