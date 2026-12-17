@@ -107,7 +107,8 @@ const SHEET_SCHEMAS = {
   Inventory: [
     'id', 'sku', 'brand', 'title', 'category', 'location', 'city',
     'dimensions', 'thickness', 'dailyImpressions', 'dailyPrice', 'monthlyPrice',
-    'unit', 'stock', 'status', 'imageUrl', 'description', 'specsJson', 'lastUpdated'
+    'unit', 'stock', 'status', 'imageUrl', 'description', 'specsJson', 'lastUpdated',
+    'lowStockThreshold', 'criticalStockThreshold', 'stockCondition'
   ],
   Employees: [
     'id', 'uid', 'name', 'email', 'branchName', 'branchCode', 'role',
@@ -437,7 +438,46 @@ function safeJsonParse_(str, fallback) {
   }
 }
 
+function getLowThreshold_(raw) {
+  const n = Number(raw && raw.lowStockThreshold);
+  return (raw && raw.lowStockThreshold !== '' && raw.lowStockThreshold !== undefined && Number.isFinite(n) && n >= 0)
+    ? Math.floor(n)
+    : 2;
+}
+
+function getCriticalThreshold_(raw, lowThreshold) {
+  const low = typeof lowThreshold === 'number' ? lowThreshold : getLowThreshold_(raw);
+  const n = Number(raw && raw.criticalStockThreshold);
+  if (raw && raw.criticalStockThreshold !== '' && raw.criticalStockThreshold !== undefined && Number.isFinite(n) && n >= 0) {
+    return Math.min(low, Math.floor(n));
+  }
+  if (low <= 0) return 0;
+  if (low <= 2) return 1;
+  return Math.max(1, Math.floor(low / 2));
+}
+
+function computeStockCondition_(stock, lowThreshold, criticalThreshold, overrideCondition) {
+  const qty = Math.max(0, Number(stock) || 0);
+  if (qty === 0) return 'Sold Out';
+  if (overrideCondition === 'Critical Condition' && (lowThreshold === 0 || qty <= lowThreshold)) return 'Critical Condition';
+  if (lowThreshold > 0 && qty <= criticalThreshold) return 'Critical Condition';
+  if (lowThreshold > 0 && qty <= lowThreshold) return 'Needs Ordering';
+  if (overrideCondition === 'Needs Ordering' && qty <= Math.max(lowThreshold, 1)) return 'Needs Ordering';
+  return 'Available';
+}
+
+function computeItemStatus_(stock, lowThreshold) {
+  const qty = Math.max(0, Number(stock) || 0);
+  if (qty <= 0) return 'Sold Out';
+  if (lowThreshold > 0 && qty <= lowThreshold) return 'Low Stock';
+  return 'Available';
+}
+
 function hydrateInventoryItem_(raw) {
+  const stock = Math.max(0, Number(raw.stock || 0));
+  const lowThreshold = getLowThreshold_(raw);
+  const criticalThreshold = getCriticalThreshold_(raw, lowThreshold);
+  const condition = computeStockCondition_(stock, lowThreshold, criticalThreshold, raw.stockCondition);
   return {
     id: String(raw.id || ''),
     sku: String(raw.sku || ''),
@@ -452,8 +492,11 @@ function hydrateInventoryItem_(raw) {
     dailyPrice: Number(raw.dailyPrice || 0),
     monthlyPrice: Number(raw.monthlyPrice || 0),
     unit: String(raw.unit || 'rolls'),
-    stock: Number(raw.stock || 0),
-    status: String(raw.status || 'Available'),
+    stock: stock,
+    lowStockThreshold: lowThreshold,
+    criticalStockThreshold: criticalThreshold,
+    stockCondition: condition,
+    status: computeItemStatus_(stock, lowThreshold),
     imageUrl: String(raw.imageUrl || ''),
     description: String(raw.description || ''),
     specs: safeJsonParse_(raw.specsJson, {}),
@@ -462,6 +505,9 @@ function hydrateInventoryItem_(raw) {
 }
 
 function serializeInventoryItem_(item) {
+  const lowThreshold = getLowThreshold_(item);
+  const criticalThreshold = getCriticalThreshold_(item, lowThreshold);
+  const condition = computeStockCondition_(item.stock, lowThreshold, criticalThreshold, item.stockCondition);
   return {
     id: item.id,
     sku: item.sku || '',
@@ -477,11 +523,14 @@ function serializeInventoryItem_(item) {
     monthlyPrice: Number(item.monthlyPrice || 0),
     unit: item.unit || 'rolls',
     stock: Number(item.stock || 0),
-    status: item.status || 'Available',
+    status: computeItemStatus_(item.stock, lowThreshold),
     imageUrl: item.imageUrl || '',
     description: item.description || '',
     specsJson: JSON.stringify(item.specs || {}),
-    lastUpdated: item.lastUpdated || new Date().toISOString()
+    lastUpdated: item.lastUpdated || new Date().toISOString(),
+    lowStockThreshold: lowThreshold,
+    criticalStockThreshold: criticalThreshold,
+    stockCondition: condition
   };
 }
 
@@ -940,23 +989,28 @@ function apiAdminAddItem(sessionCtx, newItemData) {
   }
 
   const items = readSheetObjects_('Inventory').map(hydrateInventoryItem_);
-  const stockNum = Number(newItemData.stock || 0);
+  const stockNum = Math.max(0, Number(newItemData.stock || 0));
+  const lowThresh = getLowThreshold_(newItemData);
+  const critThresh = getCriticalThreshold_(newItemData, lowThresh);
   const item = {
     id: 'item-' + Date.now(),
-    sku: newItemData.sku || ('GLV-' + String(Date.now()).slice(-5)),
-    brand: newItemData.brand || 'GELV Supply',
+    sku: newItemData.sku ? String(newItemData.sku).trim().toUpperCase() : '',
+    brand: newItemData.brand ? String(newItemData.brand).trim() : '',
     title: String(newItemData.title).trim(),
     category: newItemData.category,
-    location: newItemData.location || 'HQ Sucat Warehouse',
-    city: newItemData.city || 'Paranaque',
-    dimensions: newItemData.dimensions || 'Standard Roll',
-    thickness: newItemData.thickness || '',
+    location: newItemData.location ? String(newItemData.location).trim() : '',
+    city: newItemData.city ? String(newItemData.city).trim() : '',
+    dimensions: newItemData.dimensions ? String(newItemData.dimensions).trim() : '',
+    thickness: newItemData.thickness ? String(newItemData.thickness).trim() : '',
     dailyImpressions: Number(newItemData.dailyImpressions || 0),
     dailyPrice: Number(newItemData.dailyPrice || 0),
     monthlyPrice: Number(newItemData.monthlyPrice || 0),
-    unit: newItemData.unit || 'rolls',
+    unit: newItemData.unit ? String(newItemData.unit).trim() : 'rolls',
     stock: stockNum,
-    status: stockNum === 0 ? 'Sold Out' : stockNum <= 2 ? 'Low Stock' : 'Available',
+    lowStockThreshold: lowThresh,
+    criticalStockThreshold: critThresh,
+    stockCondition: computeStockCondition_(stockNum, lowThresh, critThresh),
+    status: computeItemStatus_(stockNum, lowThresh),
     imageUrl: newItemData.imageUrl || 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=800&q=80',
     description: newItemData.description || '',
     specs: newItemData.specs || {},
@@ -971,13 +1025,13 @@ function apiAdminAddItem(sessionCtx, newItemData) {
     previousStock: 0,
     newStock: stockNum,
     updatedBy: ctx.email || 'Admin Console',
-    reason: 'Added new material asset (' + item.category + ')'
+    reason: 'Added new material asset (' + item.category + ', Low <= ' + lowThresh + ')'
   });
 
   return { success: true, data: item };
 }
 
-function apiAdminUpdateStock(sessionCtx, itemId, newStock, reason) {
+function apiAdminUpdateStock(sessionCtx, itemId, newStock, reason, thresholds) {
   const ctx = assertAdminSubStrain_(sessionCtx, false);
   const stockNum = Number(newStock);
   if (!Number.isFinite(stockNum) || stockNum < 0) {
@@ -989,8 +1043,18 @@ function apiAdminUpdateStock(sessionCtx, itemId, newStock, reason) {
 
   const item = items[idx];
   const prev = item.stock;
-  item.stock = stockNum;
-  item.status = stockNum === 0 ? 'Sold Out' : stockNum <= 2 ? 'Low Stock' : 'Available';
+  const lowThresh = (thresholds && thresholds.lowStockThreshold !== undefined)
+    ? getLowThreshold_(thresholds)
+    : getLowThreshold_(item);
+  const critThresh = (thresholds && thresholds.criticalStockThreshold !== undefined)
+    ? getCriticalThreshold_(thresholds, lowThresh)
+    : getCriticalThreshold_(item, lowThresh);
+
+  item.stock = Math.floor(stockNum);
+  item.lowStockThreshold = lowThresh;
+  item.criticalStockThreshold = critThresh;
+  item.stockCondition = computeStockCondition_(item.stock, lowThresh, critThresh);
+  item.status = computeItemStatus_(item.stock, lowThresh);
   item.lastUpdated = new Date().toISOString();
   items[idx] = item;
 
@@ -999,12 +1063,126 @@ function apiAdminUpdateStock(sessionCtx, itemId, newStock, reason) {
     itemId: item.id,
     itemTitle: item.title,
     previousStock: prev,
-    newStock: stockNum,
+    newStock: item.stock,
     updatedBy: ctx.email || 'Admin Console',
     reason: reason || 'Manual stock adjustment'
   });
 
   return { success: true, data: item };
+}
+
+function apiAdminBulkCsvImport(sessionCtx, payload) {
+  const ctx = assertAdminSubStrain_(sessionCtx, false);
+  const rows = (payload && Array.isArray(payload.rows)) ? payload.rows : [];
+  const createMissing = !payload || payload.createMissing !== false;
+  const sourceFileName = (payload && payload.sourceFileName) || 'csv_import.csv';
+
+  if (rows.length === 0) {
+    return { success: false, error: 'No CSV rows provided.' };
+  }
+
+  const items = readSheetObjects_('Inventory').map(hydrateInventoryItem_);
+  const now = new Date().toISOString();
+  let updated = 0;
+  let created = 0;
+  let needsOrdering = 0;
+  let critical = 0;
+
+  rows.forEach(function (row, idx) {
+    const productName = String(row.productName || row.title || '').trim();
+    if (!productName) return;
+    const rawSku = row.sku ? String(row.sku).trim().toUpperCase() : '';
+    const stockNum = Math.max(0, Math.floor(Number(row.stock || 0)));
+    const lowThresh = getLowThreshold_(row);
+    const critThresh = getCriticalThreshold_(row, lowThresh);
+    const condition = computeStockCondition_(stockNum, lowThresh, critThresh, row.condition);
+    const status = computeItemStatus_(stockNum, lowThresh);
+
+    if (condition === 'Critical Condition' || condition === 'Sold Out') critical++;
+    else if (condition === 'Needs Ordering') needsOrdering++;
+
+    let matchIdx = -1;
+    if (rawSku) {
+      matchIdx = items.findIndex(function (i) { return (i.sku || '').toUpperCase() === rawSku; });
+    }
+    if (matchIdx === -1) {
+      const lowerName = productName.toLowerCase();
+      matchIdx = items.findIndex(function (i) { return (i.title || '').trim().toLowerCase() === lowerName; });
+    }
+
+    if (matchIdx !== -1) {
+      const existing = items[matchIdx];
+      const prevStock = existing.stock;
+      existing.stock = stockNum;
+      existing.lowStockThreshold = lowThresh;
+      existing.criticalStockThreshold = critThresh;
+      existing.stockCondition = condition;
+      existing.status = status;
+      if (rawSku) existing.sku = rawSku;
+      if (row.brand) existing.brand = String(row.brand).trim();
+      if (row.category && VALID_CATEGORIES.indexOf(row.category) !== -1) existing.category = row.category;
+      if (row.unit) existing.unit = String(row.unit).trim();
+      if (row.description) existing.description = String(row.description).trim();
+      existing.lastUpdated = now;
+      items[matchIdx] = existing;
+      updated++;
+
+      appendAuditLog_({
+        itemId: existing.id,
+        itemTitle: existing.title,
+        previousStock: prevStock,
+        newStock: stockNum,
+        updatedBy: ctx.email || 'Admin Console',
+        reason: 'CSV Stock Import (' + sourceFileName + ') • Low <= ' + lowThresh
+      });
+    } else if (createMissing) {
+      const cat = (row.category && VALID_CATEGORIES.indexOf(row.category) !== -1) ? row.category : 'Miscellaneous';
+      const newItem = {
+        id: 'item-csv-' + Date.now() + '-' + idx,
+        sku: rawSku,
+        brand: row.brand ? String(row.brand).trim() : '',
+        title: productName,
+        category: cat,
+        location: '',
+        city: '',
+        dimensions: '',
+        thickness: '',
+        dailyImpressions: 100000,
+        dailyPrice: 0,
+        monthlyPrice: 0,
+        unit: row.unit ? String(row.unit).trim() : 'rolls',
+        stock: stockNum,
+        lowStockThreshold: lowThresh,
+        criticalStockThreshold: critThresh,
+        stockCondition: condition,
+        status: status,
+        imageUrl: 'https://images.unsplash.com/photo-1506146332389-18140dc7b2fb?auto=format&fit=crop&w=1200&q=80',
+        description: row.description ? String(row.description).trim() : ('Imported via CSV (' + sourceFileName + ')'),
+        specs: {},
+        lastUpdated: now
+      };
+      items.unshift(newItem);
+      created++;
+
+      appendAuditLog_({
+        itemId: newItem.id,
+        itemTitle: newItem.title,
+        previousStock: 0,
+        newStock: stockNum,
+        updatedBy: ctx.email || 'Admin Console',
+        reason: 'CSV Created Material (' + sourceFileName + ') • Low <= ' + lowThresh
+      });
+    }
+  });
+
+  writeSheetObjects_('Inventory', items.map(serializeInventoryItem_));
+  return {
+    success: true,
+    updated: updated,
+    created: created,
+    needsOrdering: needsOrdering,
+    critical: critical
+  };
 }
 
 function apiAdminDeleteItem(sessionCtx, itemId) {

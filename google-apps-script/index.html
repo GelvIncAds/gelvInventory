@@ -135,9 +135,50 @@
       empBranchFilter: 'All',
       empStatusFilter: 'All',
       empAccessFilter: 'All',
+      stockSearch: '',
+      stockCategoryFilter: 'All',
+      stockStatusFilter: 'All',
+      adminShowAddMaterial: false,
       dropdownOpen: false,
       activeGoogleEmail: ''
     };
+
+    function getItemLowThreshold(item) {
+      const n = Number(item && item.lowStockThreshold);
+      return (item && item.lowStockThreshold !== '' && item.lowStockThreshold !== undefined && Number.isFinite(n) && n >= 0)
+        ? Math.floor(n)
+        : 2;
+    }
+
+    function getItemCriticalThreshold(item) {
+      const low = getItemLowThreshold(item);
+      const n = Number(item && item.criticalStockThreshold);
+      if (item && item.criticalStockThreshold !== '' && item.criticalStockThreshold !== undefined && Number.isFinite(n) && n >= 0) {
+        return Math.min(low, Math.floor(n));
+      }
+      if (low <= 0) return 0;
+      if (low <= 2) return 1;
+      return Math.max(1, Math.floor(low / 2));
+    }
+
+    function getItemStockCondition(item) {
+      const low = getItemLowThreshold(item);
+      const crit = getItemCriticalThreshold(item);
+      const stock = Math.max(0, Number(item && item.stock) || 0);
+      if (stock === 0) {
+        return { level: 'sold-out', label: 'Critical — Sold Out', needsOrdering: true, isCritical: true, lowThreshold: low, criticalThreshold: crit };
+      }
+      if (item && item.stockCondition === 'Critical Condition' && (low === 0 || stock <= low)) {
+        return { level: 'critical', label: 'Critical Condition', needsOrdering: true, isCritical: true, lowThreshold: low, criticalThreshold: crit };
+      }
+      if (low > 0 && stock <= crit) {
+        return { level: 'critical', label: 'Critical Condition', needsOrdering: true, isCritical: true, lowThreshold: low, criticalThreshold: crit };
+      }
+      if (low > 0 && stock <= low) {
+        return { level: 'needs-ordering', label: 'Needs Ordering', needsOrdering: true, isCritical: false, lowThreshold: low, criticalThreshold: crit };
+      }
+      return { level: 'available', label: 'In Stock', needsOrdering: false, isCritical: false, lowThreshold: low, criticalThreshold: crit };
+    }
 
     function loadStoredJson(key, fallback) {
       try {
@@ -405,6 +446,7 @@
         if (state.searchQuery.trim()) {
           const q = state.searchQuery.toLowerCase();
           return (item.title || '').toLowerCase().includes(q) ||
+            (item.brand || '').toLowerCase().includes(q) ||
             (item.sku || '').toLowerCase().includes(q) ||
             (item.category || '').toLowerCase().includes(q) ||
             (item.description || '').toLowerCase().includes(q);
@@ -419,41 +461,78 @@
         }">${escapeHtml(cat)}</button>`;
       }).join('');
 
-      const cardsHtml = filtered.length === 0
-        ? `<div class="col-span-full bg-slate-900 border border-slate-800 rounded-3xl p-12 text-center text-slate-400">
+      const rowsHtml = filtered.length === 0
+        ? `<div class="bg-slate-900 border border-slate-800 rounded-3xl p-12 text-center text-slate-400">
             <p class="font-bold text-white text-base mb-1">No matching inventory materials found</p>
             <p class="text-xs">Try clearing filters or ask HQ Admin to add substrates under Admin DB Portal.</p>
           </div>`
-        : filtered.map((item) => `
-          <div class="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden flex flex-col justify-between shadow-lg hover:border-blue-500/40 transition-all">
-            <div>
-              <div class="h-40 bg-slate-800 relative overflow-hidden">
-                <img src="${escapeHtml(item.imageUrl || 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=800&q=80')}" alt="${escapeHtml(item.title)}" class="w-full h-full object-cover opacity-85" />
-                <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-slate-950/85 text-blue-300 text-[10px] font-bold border border-slate-700">${escapeHtml(item.category)}</span>
-                <span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg text-[10px] font-bold ${
-                  item.stock > 2 ? 'bg-emerald-500/90 text-slate-950' : item.stock > 0 ? 'bg-amber-400 text-slate-950' : 'bg-rose-600 text-white'
-                }">${item.stock} ${escapeHtml(item.unit || 'rolls')}</span>
-              </div>
-              <div class="p-4 space-y-2">
-                <div class="text-[11px] font-mono text-slate-400">${escapeHtml(item.sku || 'GLV')} &bull; ${escapeHtml(item.dimensions)}</div>
-                <h3 class="font-extrabold text-white text-sm leading-snug">${escapeHtml(item.title)}</h3>
-                <p class="text-xs text-slate-400 line-clamp-2">${escapeHtml(item.description || 'Commercial signage substrate')}</p>
-              </div>
+        : `<div class="bg-white text-slate-900 rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <th class="py-3.5 px-4">Brand</th>
+                    <th class="py-3.5 px-4">Material &amp; SKU</th>
+                    <th class="py-3.5 px-4">Category</th>
+                    <th class="py-3.5 px-4">Stock &amp; Condition</th>
+                    <th class="py-3.5 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${filtered.map((item) => {
+                    const cond = getItemStockCondition(item);
+                    const rowTint = cond.isCritical ? 'bg-rose-50/40' : cond.needsOrdering ? 'bg-amber-50/40' : '';
+                    const stockColor = cond.isCritical ? 'text-rose-600' : cond.needsOrdering ? 'text-amber-600' : 'text-emerald-700';
+                    const badgeHtml = cond.level === 'sold-out'
+                      ? `<span class="inline-flex px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 text-[10px] font-bold border border-rose-200">Sold Out</span>`
+                      : cond.level === 'critical'
+                      ? `<span class="inline-flex px-2 py-0.5 rounded-md bg-rose-100 text-rose-900 text-[10px] font-extrabold border border-rose-200">Critical</span>`
+                      : cond.level === 'needs-ordering'
+                      ? `<span class="inline-flex px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[10px] font-extrabold border border-amber-200">Needs Ordering</span>`
+                      : `<span class="inline-flex px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-bold border border-emerald-200">In Stock</span>`;
+
+                    return `
+                      <tr onclick="openReserveModal('${escapeHtml(item.id)}')" class="cursor-pointer hover:bg-slate-50 transition-colors ${rowTint}">
+                        <td class="py-3.5 px-4 align-middle whitespace-nowrap">
+                          ${item.brand
+                            ? `<span class="inline-block bg-slate-100 text-slate-800 text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-slate-200">${escapeHtml(item.brand)}</span>`
+                            : `<span class="text-xs text-slate-400">&mdash;</span>`}
+                        </td>
+                        <td class="py-3.5 px-4 align-middle min-w-[220px]">
+                          <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="text-sm font-bold text-slate-900">${escapeHtml(item.title)}</span>
+                            ${item.sku ? `<span class="bg-amber-100 text-amber-900 text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border border-amber-200">${escapeHtml(item.sku)}</span>` : ''}
+                          </div>
+                          ${item.description ? `<p class="text-[11px] text-slate-500 line-clamp-1 max-w-md mt-0.5">${escapeHtml(item.description)}</p>` : ''}
+                        </td>
+                        <td class="py-3.5 px-4 align-middle whitespace-nowrap">
+                          <span class="inline-block bg-slate-900 text-white text-[11px] font-semibold px-2.5 py-1 rounded-lg">${escapeHtml(item.category)}</span>
+                        </td>
+                        <td class="py-3.5 px-4 align-middle whitespace-nowrap">
+                          <div class="flex items-center space-x-2">
+                            <span class="text-sm font-black font-mono ${stockColor}">${item.stock} ${escapeHtml(item.unit || 'units')}</span>
+                            ${badgeHtml}
+                          </div>
+                          <div class="text-[10px] text-slate-400 font-mono mt-0.5">Low &le; ${cond.lowThreshold} &bull; Crit &le; ${cond.criticalThreshold}</div>
+                        </td>
+                        <td class="py-3.5 px-4 align-middle text-right whitespace-nowrap" onclick="event.stopPropagation()">
+                          <button onclick="openReserveModal('${escapeHtml(item.id)}')" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-sm">Reserve / Details</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
             </div>
-            <div class="p-4 pt-0 flex items-center justify-between border-t border-slate-800/60 mt-2 pt-3">
-              <span class="text-xs font-bold text-slate-300">${item.dailyPrice ? ('₱' + Number(item.dailyPrice).toLocaleString() + '/unit') : 'Standard Allocation'}</span>
-              <button onclick="openReserveModal('${escapeHtml(item.id)}')" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">Reserve / Details</button>
-            </div>
-          </div>
-        `).join('');
+          </div>`;
 
       container.innerHTML = `
         <div class="space-y-6">
           <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
             <div class="relative flex items-center">
               <input type="text" value="${escapeHtml(state.searchQuery)}" oninput="onCatalogSearch(this.value)"
-                placeholder="Search inventory by material, SKU, dimensions, or category..."
-                class="w-full pl-4 pr-20 py-3 bg-slate-50 text-slate-900 placeholder-slate-400 text-sm rounded-2xl border border-slate-200 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none" />
+                placeholder="Search inventory by material, brand, SKU, category, or specifications..."
+                class="w-full pl-4 pr-20 py-3 bg-slate-50 text-black placeholder-slate-400 text-sm rounded-2xl border border-slate-200 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none" />
               <button onclick="refreshCatalog()" class="absolute right-2 px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold">Sync</button>
             </div>
             <div>
@@ -468,7 +547,7 @@
               <span class="font-bold text-slate-700">${filtered.length} material(s)</span>
             </div>
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">${cardsHtml}</div>
+          ${rowsHtml}
         </div>
       `;
     }
@@ -922,9 +1001,32 @@
             `).join('')}
           </div>
 
-          <div>${subBodyHtml}</div>
+          <div id="admin-sub-body">${subBodyHtml}</div>
         </div>
       `;
+    }
+
+    function renderAdminActiveSubTabBody(refocusId) {
+      const el = document.getElementById('admin-sub-body');
+      if (!el) {
+        renderAdminSubStrain(document.getElementById('main-content'));
+        return;
+      }
+      if (state.adminSubTab === 'employees') el.innerHTML = renderAdminEmployeesTab();
+      else if (state.adminSubTab === 'inventory') el.innerHTML = renderAdminInventoryTab();
+      else if (state.adminSubTab === 'requests') el.innerHTML = renderAdminRequestsTab();
+      else if (state.adminSubTab === 'logs') el.innerHTML = renderAdminLogsTab();
+      else if (state.adminSubTab === 'recovery') el.innerHTML = renderAdminRecoveryTab();
+      if (refocusId) {
+        const inp = document.getElementById(refocusId);
+        if (inp) {
+          inp.focus();
+          if (typeof inp.setSelectionRange === 'function' && inp.value) {
+            const len = inp.value.length;
+            inp.setSelectionRange(len, len);
+          }
+        }
+      }
     }
 
     function setAdminSubTab(tab) {
@@ -1017,37 +1119,232 @@
       const catOptions = VALID_CATEGORIES.filter((c) => c !== 'All')
         .map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
 
-      const rows = state.inventory.map((i) => `
-        <tr class="border-t border-slate-800/70">
-          <td class="py-3 px-4 font-bold text-white">${escapeHtml(i.title)} <div class="text-[11px] font-mono text-slate-400">${escapeHtml(i.sku)}</div></td>
-          <td class="py-3 px-4">${escapeHtml(i.category)}</td>
-          <td class="py-3 px-4 font-bold text-emerald-400">${i.stock} ${escapeHtml(i.unit || 'rolls')}</td>
-          <td class="py-3 px-4 text-right space-x-1">
-            <button onclick="adminChangeStock('${escapeHtml(i.id)}', ${Math.max(0, i.stock - 1)})" class="px-2 py-1 rounded bg-slate-800 text-white font-bold">-</button>
-            <button onclick="adminChangeStock('${escapeHtml(i.id)}', ${i.stock + 1})" class="px-2 py-1 rounded bg-slate-800 text-white font-bold">+</button>
-            <button onclick="adminDeleteItem('${escapeHtml(i.id)}')" class="px-2.5 py-1 rounded bg-rose-500/20 text-rose-300 font-bold">Delete</button>
-          </td>
-        </tr>
-      `).join('');
+      if (state.adminShowAddMaterial) {
+        return `
+          <div class="bg-white text-slate-900 rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm max-w-3xl mx-auto space-y-6">
+            <div class="flex items-start justify-between gap-4">
+              <div>
+                <h2 class="text-xl font-bold text-slate-900">Add New Material to Database</h2>
+                <p class="text-xs text-slate-500">Insert a new printing media substrate and live stock units directly into the database.</p>
+              </div>
+              <button type="button" onclick="cancelAddMaterial()" aria-label="Cancel adding stock" title="Cancel"
+                class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors shrink-0 border border-slate-200 font-bold text-base">
+                &times;
+              </button>
+            </div>
+
+            <form onsubmit="adminAddItem(event)" class="space-y-4 text-xs">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Item Code (SKU)</label>
+                  <input id="inv-sku" type="text" placeholder="e.g. TARP-13OZ-10X164"
+                    class="w-full p-2.5 border border-slate-300 rounded-xl font-mono text-xs uppercase font-bold text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Brand / Manufacturer</label>
+                  <input id="inv-brand" type="text" placeholder="e.g. 3M, Avery, Starflex"
+                    class="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Category *</label>
+                  <select id="inv-cat" class="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black bg-white outline-none focus:ring-2 focus:ring-amber-500">${catOptions}</select>
+                </div>
+
+                <div class="sm:col-span-3">
+                  <label class="block font-semibold text-slate-700 mb-1">Material Title *</label>
+                  <input id="inv-title" type="text" required placeholder="e.g. Heavy-Duty Outdoor Tarpaulin (15oz)"
+                    class="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500" />
+                </div>
+
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Initial Stock Units *</label>
+                  <input id="inv-stock" type="number" min="0" value="10" required
+                    class="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Low Stock Threshold (&le;)</label>
+                  <input id="inv-low-thresh" type="number" min="0" value="5" required
+                    class="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">Critical Threshold (&le;)</label>
+                  <input id="inv-crit-thresh" type="number" min="0" value="2" required
+                    class="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500" />
+                </div>
+
+                <div class="sm:col-span-3">
+                  <label class="block font-semibold text-slate-700 mb-1">Image URL (Optional)</label>
+                  <input id="inv-img" type="url" placeholder="https://images.unsplash.com/..."
+                    class="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Material Description &amp; Usage Notes</label>
+                <textarea id="inv-desc" rows="3" placeholder="High-tensile heavy-duty flex tarpaulin..."
+                  class="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500"></textarea>
+              </div>
+
+              <button type="submit" class="w-full py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm rounded-xl shadow-md transition-colors">
+                Save New Material to Database
+              </button>
+            </form>
+          </div>
+        `;
+      }
+
+      const totalUnits = state.inventory.reduce((s, i) => s + Number(i.stock || 0), 0);
+      const lowCount = state.inventory.filter((i) => { const c = getItemStockCondition(i); return c.needsOrdering && !c.isCritical; }).length;
+      const critCount = state.inventory.filter((i) => getItemStockCondition(i).isCritical).length;
+
+      const filteredInv = state.inventory.filter((item) => {
+        if (state.stockCategoryFilter !== 'All' && item.category !== state.stockCategoryFilter) return false;
+        const c = getItemStockCondition(item);
+        if (state.stockStatusFilter === 'Critical' && !c.isCritical) return false;
+        if (state.stockStatusFilter === 'Low' && !(c.needsOrdering && !c.isCritical)) return false;
+        if (state.stockStatusFilter === 'SoldOut' && Number(item.stock) !== 0) return false;
+        if (state.stockStatusFilter === 'Available' && c.level !== 'available') return false;
+        if (state.stockSearch.trim()) {
+          const q = state.stockSearch.toLowerCase();
+          return (item.title || '').toLowerCase().includes(q) ||
+            (item.brand || '').toLowerCase().includes(q) ||
+            (item.sku || '').toLowerCase().includes(q) ||
+            (item.category || '').toLowerCase().includes(q);
+        }
+        return true;
+      });
+
+      const rows = filteredInv.map((i) => {
+        const cond = getItemStockCondition(i);
+        const condBadge = cond.isCritical
+          ? `<span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-900 font-extrabold text-[10px] border border-rose-200">${escapeHtml(cond.label)}</span>`
+          : cond.needsOrdering
+          ? `<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-extrabold text-[10px] border border-amber-200">Needs Ordering</span>`
+          : `<span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-bold text-[10px]">In Stock</span>`;
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition-colors">
+            <td class="p-3.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-extrabold text-slate-900 text-sm">${escapeHtml(i.title)}</span>
+                ${i.brand ? `<span class="px-1.5 py-0.5 rounded bg-blue-50 border border-blue-200 text-[10px] font-bold text-blue-700">${escapeHtml(i.brand)}</span>` : ''}
+                ${i.sku ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono font-bold text-slate-700">${escapeHtml(i.sku)}</span>` : ''}
+              </div>
+            </td>
+            <td class="p-3.5">
+              <span class="inline-block px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-800 font-bold text-[11px] border border-slate-200">${escapeHtml(i.category)}</span>
+            </td>
+            <td class="p-3.5">
+              <div class="flex items-center space-x-2">
+                <span class="font-black text-base text-slate-900 font-mono">${i.stock}</span>
+                <span class="text-[11px] text-slate-500 font-semibold">${escapeHtml(i.unit || 'units')}</span>
+              </div>
+              <div class="mt-1">${condBadge}</div>
+              <div class="text-[10px] text-slate-500 font-mono mt-0.5">Low &le; ${cond.lowThreshold} &bull; Crit &le; ${cond.criticalThreshold}</div>
+            </td>
+            <td class="p-3.5">
+              <div class="flex items-center space-x-1">
+                <button onclick="adminChangeStock('${escapeHtml(i.id)}', ${Math.max(0, i.stock - 1)})" class="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs border border-rose-200">-1</button>
+                <input id="stk-input-${escapeHtml(i.id)}" type="number" min="0" value="${i.stock}"
+                  onchange="adminChangeStock('${escapeHtml(i.id)}', Math.max(0, parseInt(this.value, 10) || 0))"
+                  class="w-16 py-1 px-1 text-center font-extrabold text-xs border rounded-lg border-slate-300 bg-white text-black font-mono outline-none focus:border-amber-500" />
+                <button onclick="adminChangeStock('${escapeHtml(i.id)}', ${i.stock + 1})" class="w-7 h-7 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs border border-emerald-200">+1</button>
+                <button onclick="adminChangeStock('${escapeHtml(i.id)}', ${i.stock + 5})" class="w-7 h-7 rounded-lg bg-emerald-50/60 hover:bg-emerald-100 text-emerald-700 font-bold text-[10px] border border-emerald-200">+5</button>
+              </div>
+            </td>
+            <td class="p-3.5 text-right space-x-1.5 whitespace-nowrap">
+              <button onclick="openThresholdModal('${escapeHtml(i.id)}')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-300 font-bold text-[11px]">Thresholds</button>
+              <button onclick="adminDeleteItem('${escapeHtml(i.id)}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px]">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
 
       return `
-        <div class="space-y-4 text-xs">
-          <form onsubmit="adminAddItem(event)" class="bg-slate-900 border border-slate-800 rounded-3xl p-5 grid grid-cols-1 sm:grid-cols-5 gap-3">
-            <input id="inv-title" type="text" required placeholder="Material title *" class="sm:col-span-2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white" />
-            <select id="inv-cat" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white">${catOptions}</select>
-            <input id="inv-stock" type="number" min="0" value="10" required class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white" />
-            <button type="submit" class="bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl px-4 py-2">+ Add Asset</button>
-          </form>
-          <div class="bg-slate-900 border border-slate-800 rounded-3xl overflow-x-auto">
-            <table class="w-full text-left">
-              <thead class="bg-slate-950 text-slate-400 uppercase text-[11px]">
-                <tr><th class="py-3 px-4">Item</th><th class="py-3 px-4">Category</th><th class="py-3 px-4">Stock</th><th class="py-3 px-4 text-right">Actions</th></tr>
+        <div class="bg-white text-slate-900 rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+            <div>
+              <h2 class="text-xl font-bold text-slate-900">Direct Database Stock Hub</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Manage stock counts, CSV bulk updates, and per-item ordering/critical thresholds.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="openCsvImportModal()" class="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs rounded-xl shadow-sm">Import Stock CSV</button>
+              <button type="button" onclick="exportInventoryCsv()" class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-amber-300 font-bold text-xs rounded-xl">${state.inventory.length > 0 ? 'Export CSV' : 'CSV Template'}</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div onclick="state.stockStatusFilter='All';renderAdminActiveSubTabBody()" class="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl cursor-pointer hover:bg-slate-100">
+              <div class="text-[11px] font-semibold text-slate-500">Total Materials</div>
+              <div class="text-xl font-extrabold text-slate-900 mt-1">${state.inventory.length} <span class="text-xs font-normal text-slate-500">SKUs</span></div>
+            </div>
+            <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl">
+              <div class="text-[11px] font-semibold text-slate-500">Total Stock Units</div>
+              <div class="text-xl font-extrabold text-emerald-700 mt-1">${totalUnits} <span class="text-xs font-normal text-slate-500">Units</span></div>
+            </div>
+            <div onclick="state.stockStatusFilter='Low';renderAdminActiveSubTabBody()" class="p-3.5 bg-amber-50 border border-amber-200 rounded-2xl cursor-pointer hover:bg-amber-100/70">
+              <div class="text-[11px] font-semibold text-amber-800">Needs Ordering</div>
+              <div class="text-xl font-extrabold text-amber-900 mt-1">${lowCount}</div>
+            </div>
+            <div onclick="state.stockStatusFilter='Critical';renderAdminActiveSubTabBody()" class="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl cursor-pointer hover:bg-rose-100/70">
+              <div class="text-[11px] font-semibold text-rose-800">Critical Condition</div>
+              <div class="text-xl font-extrabold text-rose-900 mt-1">${critCount}</div>
+            </div>
+          </div>
+
+          <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200 text-xs">
+            <input id="admin-stock-search" type="text" value="${escapeHtml(state.stockSearch)}" oninput="state.stockSearch=this.value;renderAdminActiveSubTabBody('admin-stock-search')"
+              placeholder="Search material, SKU, brand, category..."
+              class="flex-1 px-3 py-2 bg-white text-black placeholder:text-slate-400 border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500" />
+            <div class="flex flex-wrap items-center gap-2">
+              <select onchange="state.stockCategoryFilter=this.value;renderAdminActiveSubTabBody()" class="py-2 px-3 bg-white text-black border border-slate-200 rounded-xl font-medium outline-none">
+                <option value="All" ${state.stockCategoryFilter==='All'?'selected':''}>All Categories</option>
+                ${VALID_CATEGORIES.filter((c) => c !== 'All').map((c) => `<option value="${escapeHtml(c)}" ${state.stockCategoryFilter===c?'selected':''}>${escapeHtml(c)}</option>`).join('')}
+              </select>
+              <select onchange="state.stockStatusFilter=this.value;renderAdminActiveSubTabBody()" class="py-2 px-3 bg-white text-black border border-slate-200 rounded-xl font-medium outline-none">
+                <option value="All" ${state.stockStatusFilter==='All'?'selected':''}>All Stock Levels</option>
+                <option value="Critical" ${state.stockStatusFilter==='Critical'?'selected':''}>Critical Condition / Sold Out</option>
+                <option value="Low" ${state.stockStatusFilter==='Low'?'selected':''}>Needs Ordering (&le; Threshold)</option>
+                <option value="SoldOut" ${state.stockStatusFilter==='SoldOut'?'selected':''}>Sold Out (0)</option>
+                <option value="Available" ${state.stockStatusFilter==='Available'?'selected':''}>In Stock (&gt; Threshold)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto rounded-2xl border border-slate-200">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider bg-slate-50">
+                  <th class="p-3.5">Material</th>
+                  <th class="p-3.5">Category</th>
+                  <th class="p-3.5 min-w-[170px]">Live Stock &amp; Threshold</th>
+                  <th class="p-3.5">Quick Adjust</th>
+                  <th class="p-3.5 text-right">Actions</th>
+                </tr>
               </thead>
-              <tbody>${rows || '<tr><td colspan="4" class="p-8 text-center text-slate-500">No inventory assets yet. Add one above!</td></tr>'}</tbody>
+              <tbody class="divide-y divide-slate-100 font-medium">
+                ${rows || '<tr><td colspan="5" class="p-10 text-center text-slate-500">No inventory assets yet. Import a CSV or click "Add a stock manually".</td></tr>'}
+              </tbody>
             </table>
           </div>
+
+          <button type="button" onclick="openAddMaterialForm()"
+            class="fixed bottom-6 right-6 z-40 px-5 py-3.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs sm:text-sm rounded-2xl shadow-2xl border border-amber-300/70 flex items-center space-x-2 transition-all hover:scale-105 active:scale-95">
+            <span>+ Add a stock manually</span>
+          </button>
         </div>
       `;
+    }
+
+    function openAddMaterialForm() {
+      state.adminShowAddMaterial = true;
+      renderAdminActiveSubTabBody();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function cancelAddMaterial() {
+      state.adminShowAddMaterial = false;
+      renderAdminActiveSubTabBody();
     }
 
     function renderAdminRequestsTab() {
@@ -1491,24 +1788,215 @@
     async function adminAddItem(e) {
       e.preventDefault();
       try {
+        const lowThresh = Math.max(0, Math.floor(Number(document.getElementById('inv-low-thresh').value || 5)));
+        const critThresh = Math.min(lowThresh, Math.max(0, Math.floor(Number(document.getElementById('inv-crit-thresh').value || 2))));
         const res = await gasCall('apiAdminAddItem', getSessionCtx(), {
+          sku: document.getElementById('inv-sku').value.trim(),
+          brand: document.getElementById('inv-brand').value.trim(),
           title: document.getElementById('inv-title').value.trim(),
           category: document.getElementById('inv-cat').value,
-          stock: Number(document.getElementById('inv-stock').value)
+          stock: Math.max(0, Number(document.getElementById('inv-stock').value || 0)),
+          lowStockThreshold: lowThresh,
+          criticalStockThreshold: critThresh,
+          imageUrl: document.getElementById('inv-img').value.trim(),
+          description: document.getElementById('inv-desc').value.trim()
         });
+        if (!res.success) throw new Error(res.error);
+        state.adminShowAddMaterial = false;
+        showToast('New material saved to Google Sheets!');
+        await refreshCatalog();
+        await renderAdminSubStrain(document.getElementById('main-content'));
+      } catch (err) { showToast(err.message, true); }
+    }
+
+    async function adminChangeStock(itemId, nextStock, customReason, thresholds) {
+      try {
+        const res = await gasCall('apiAdminUpdateStock', getSessionCtx(), itemId, nextStock, customReason || 'Admin quick adjustment', thresholds);
         if (!res.success) throw new Error(res.error);
         await refreshCatalog();
         await renderAdminSubStrain(document.getElementById('main-content'));
       } catch (err) { showToast(err.message, true); }
     }
 
-    async function adminChangeStock(itemId, nextStock) {
+    function openThresholdModal(itemId) {
+      const item = state.inventory.find((i) => i.id === itemId);
+      if (!item) return;
+      const cond = getItemStockCondition(item);
+      document.getElementById('modal-root').innerHTML = `
+        <div class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <form onsubmit="submitThresholdModal(event, '${escapeHtml(item.id)}')" class="bg-white text-slate-900 rounded-3xl w-full max-w-md p-6 space-y-4 text-xs shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+              <div>
+                <h3 class="text-base font-black text-slate-900">Adjust Stock &amp; Thresholds</h3>
+                <p class="text-slate-500">${escapeHtml(item.title)}</p>
+              </div>
+              <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-800 text-lg font-bold">&times;</button>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Stock Count</label>
+              <input id="th-stock" type="number" min="0" value="${item.stock}" required class="w-full p-2.5 border border-slate-300 rounded-xl font-mono font-bold text-black bg-white" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block font-bold text-amber-800 mb-1">Low Stock Threshold (&le;)</label>
+                <input id="th-low" type="number" min="0" value="${cond.lowThreshold}" required class="w-full p-2.5 border border-amber-300 rounded-xl font-mono font-bold text-black bg-white" />
+              </div>
+              <div>
+                <label class="block font-bold text-rose-800 mb-1">Critical Threshold (&le;)</label>
+                <input id="th-crit" type="number" min="0" value="${cond.criticalThreshold}" required class="w-full p-2.5 border border-rose-300 rounded-xl font-mono font-bold text-black bg-white" />
+              </div>
+            </div>
+            <div class="flex justify-end space-x-2 pt-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">Save Changes</button>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+
+    async function submitThresholdModal(e, itemId) {
+      e.preventDefault();
+      const stock = Math.max(0, Math.floor(Number(document.getElementById('th-stock').value || 0)));
+      const low = Math.max(0, Math.floor(Number(document.getElementById('th-low').value || 0)));
+      const crit = Math.min(low, Math.max(0, Math.floor(Number(document.getElementById('th-crit').value || 0))));
+      closeModal();
+      await adminChangeStock(itemId, stock, 'Updated stock & thresholds', { lowStockThreshold: low, criticalStockThreshold: crit });
+      showToast('Updated stock count and alert thresholds.');
+    }
+
+    function exportInventoryCsv() {
+      const headers = ['Brand', 'Product Name', 'SKU', 'Category', 'Stock', 'Low Stock Threshold', 'Critical Threshold', 'Condition', 'Unit', 'Description'];
+      const esc = (v) => {
+        const s = v === undefined || v === null ? '' : String(v);
+        return (s.includes(',') || s.includes('"') || s.includes('\n')) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      };
+      const dataRows = state.inventory.length > 0
+        ? state.inventory.map((i) => {
+            const c = getItemStockCondition(i);
+            return [i.brand || '', i.title, i.sku || '', i.category, i.stock, c.lowThreshold, c.criticalThreshold, c.label, i.unit || 'rolls', i.description || ''];
+          })
+        : [
+            ['Starflex', 'Heavy-Duty Frontlit Gloss Tarpaulin 13oz', 'TARP-13OZ-10X164', 'Tarpaulin', 12, 5, 2, 'In Stock', 'rolls', 'Outdoor solvent/UV weather-resistant frontlit billboard tarpaulin.'],
+            ['Avery Dennison', 'Matte Vinyl Adhesive Sticker Roll', 'STK-MAT-4X150', 'Stickers', 4, 5, 2, 'Needs Ordering', 'rolls', 'High-tack polymeric matte adhesive vinyl roll.']
+          ];
+      const csv = [headers.map(esc).join(',')].concat(dataRows.map((r) => r.map(esc).join(','))).join('\n');
+      const a = document.createElement('a');
+      a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+      a.download = state.inventory.length > 0 ? ('gelv_stock_thresholds_' + Date.now() + '.csv') : 'gelv_stock_import_template.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    function openCsvImportModal() {
+      document.getElementById('modal-root').innerHTML = `
+        <div class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div class="bg-white text-slate-900 rounded-3xl w-full max-w-2xl p-6 space-y-4 text-xs shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+              <div>
+                <h3 class="text-base font-black text-slate-900">Import Stock CSV &amp; Thresholds</h3>
+                <p class="text-slate-500">Columns: Brand, Product Name, SKU, Category, Stock, Low Stock Threshold, Critical Threshold, Condition, Unit, Description</p>
+              </div>
+              <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-800 text-lg font-bold">&times;</button>
+            </div>
+            <input type="file" accept=".csv,text/csv" onchange="loadGasCsvFile(this)" class="block w-full text-xs text-slate-700" />
+            <textarea id="gas-csv-text" rows="6" placeholder="Brand,Product Name,SKU,Category,Stock,Low Stock Threshold,Critical Threshold,Condition,Unit,Description"
+              class="w-full p-3 border border-slate-300 rounded-2xl font-mono text-[11px] text-black placeholder:text-slate-400 bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-amber-500"></textarea>
+            <label class="flex items-center space-x-2 font-bold text-slate-800">
+              <input id="gas-csv-create" type="checkbox" checked class="w-4 h-4 accent-amber-500" />
+              <span>Create new inventory items for unmatched Product Names</span>
+            </label>
+            <div class="flex justify-end space-x-2 pt-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold">Cancel</button>
+              <button type="button" onclick="submitGasCsvImport()" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">Import CSV to Sheets</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function loadGasCsvFile(input) {
+      const f = input.files && input.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        document.getElementById('gas-csv-text').value = String(ev.target.result || '');
+      };
+      reader.readAsText(f);
+    }
+
+    function parseGasCsvLine(line) {
+      const cells = [];
+      let cur = '', inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+          else inQuotes = !inQuotes;
+        } else if (ch === ',' && !inQuotes) {
+          cells.push(cur.trim()); cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      cells.push(cur.trim());
+      return cells;
+    }
+
+    async function submitGasCsvImport() {
+      const raw = document.getElementById('gas-csv-text').value.trim();
+      if (!raw) return showToast('Paste CSV content or upload a CSV file first.', true);
+      const lines = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter((l) => l.trim().length > 0);
+      if (lines.length < 2) return showToast('CSV needs a header row and at least one data row.', true);
+      const headers = parseGasCsvLine(lines[0]).map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
+      const findCol = (aliases) => headers.findIndex((h) => aliases.some((a) => h === a || h.includes(a)));
+      const iBrand = findCol(['brand', 'manufacturer']);
+      const iName = findCol(['productname', 'materialname', 'title', 'product', 'item', 'name']);
+      const iSku = findCol(['sku', 'itemcode', 'code']);
+      const iCat = findCol(['category', 'type']);
+      const iStock = findCol(['stock', 'quantity', 'qty', 'count']);
+      const iLow = findCol(['lowstockthreshold', 'lowthreshold', 'reorderpoint', 'lowstock', 'threshold']);
+      const iCrit = findCol(['criticalthreshold', 'criticalstockthreshold', 'critical']);
+      const iCond = findCol(['condition', 'stockcondition', 'status']);
+      const iUnit = findCol(['unit', 'uom']);
+      const iDesc = findCol(['description', 'notes', 'desc']);
+      if (iName === -1 || iStock === -1) return showToast('CSV must include Product Name and Stock columns.', true);
+
+      const rows = [];
+      for (let r = 1; r < lines.length; r++) {
+        const cols = parseGasCsvLine(lines[r]);
+        const name = cols[iName] || '';
+        const stockNum = Number(cols[iStock]);
+        if (!name || !Number.isFinite(stockNum) || stockNum < 0) continue;
+        rows.push({
+          brand: iBrand !== -1 ? cols[iBrand] : '',
+          productName: name,
+          sku: iSku !== -1 ? cols[iSku] : '',
+          category: iCat !== -1 ? cols[iCat] : 'Miscellaneous',
+          stock: Math.floor(stockNum),
+          lowStockThreshold: iLow !== -1 && cols[iLow] !== '' ? Math.max(0, Math.floor(Number(cols[iLow]) || 0)) : 2,
+          criticalStockThreshold: iCrit !== -1 && cols[iCrit] !== '' ? Math.max(0, Math.floor(Number(cols[iCrit]) || 0)) : undefined,
+          condition: iCond !== -1 ? cols[iCond] : '',
+          unit: iUnit !== -1 && cols[iUnit] ? cols[iUnit] : 'rolls',
+          description: iDesc !== -1 ? cols[iDesc] : ''
+        });
+      }
+      if (!rows.length) return showToast('No valid rows found in CSV.', true);
       try {
-        const res = await gasCall('apiAdminUpdateStock', getSessionCtx(), itemId, nextStock, 'Admin quick adjustment');
+        const res = await gasCall('apiAdminBulkCsvImport', getSessionCtx(), {
+          rows: rows,
+          createMissing: document.getElementById('gas-csv-create').checked,
+          sourceFileName: 'csv_import.csv'
+        });
         if (!res.success) throw new Error(res.error);
+        closeModal();
+        showToast('CSV imported: ' + res.updated + ' updated, ' + res.created + ' added.');
         await refreshCatalog();
         await renderAdminSubStrain(document.getElementById('main-content'));
-      } catch (err) { showToast(err.message, true); }
+      } catch (err) {
+        showToast(err.message, true);
+      }
     }
 
     async function adminDeleteItem(itemId) {
