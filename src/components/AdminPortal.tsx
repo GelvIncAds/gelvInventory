@@ -1092,7 +1092,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 <tr className="border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider bg-slate-50/80">
                   <th className="p-3.5">Material</th>
                   <th className="p-3.5">Category / Specs</th>
-                  <th className="p-3.5">Thickness</th>
                   <th className="p-3.5 min-w-[180px]">Live Stock &amp; Threshold</th>
                   <th className="p-3.5">Quick Adjust</th>
                   <th className="p-3.5">Recalibration Hub</th>
@@ -1101,7 +1100,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               <tbody className="divide-y divide-slate-100 font-medium">
                 {items.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="p-12 text-center">
+                    <td colSpan={5} className="p-12 text-center">
                       <div className="max-w-md mx-auto space-y-3">
                         <div className="w-14 h-14 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-center mx-auto text-amber-600 shadow-xs">
                           <PackagePlus className="w-7 h-7" />
@@ -1207,19 +1206,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           )}
                         </td>
 
-                        {/* 3. Material Thickness */}
-                        <td className="p-3.5">
-                          {item.thickness ? (
-                            <div className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-900 font-extrabold text-xs border border-blue-200">
-                              <Layers className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                              <span>{item.thickness}</span>
-                            </div>
-                          ) : (
-                            <span className="text-xs text-slate-400">&mdash;</span>
-                          )}
-                        </td>
-
-                        {/* 4. Live Available Stock & Per-Item Threshold */}
+                        {/* 3. Live Available Stock & Per-Item Threshold */}
                         <td className="p-3.5">
                           <div className="space-y-1">
                             <div className="flex items-center space-x-2">
