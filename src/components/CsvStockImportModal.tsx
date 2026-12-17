@@ -210,8 +210,8 @@ export const CsvStockImportModal: React.FC<CsvStockImportModalProps> = ({
                     {fileName ? `Loaded File: ${fileName}` : "Drop a Stock CSV file here or browse"}
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Expected columns: <strong>Product Name</strong>, <strong>Stock</strong>,{" "}
-                    <strong>Low Stock Threshold</strong> (optional: SKU, Critical Threshold, Condition, Category, Dimensions, Unit)
+                    Expected columns: <strong>Brand</strong>, <strong>Product Name</strong>, <strong>Stock</strong>,{" "}
+                    <strong>Low Stock Threshold</strong> (optional: SKU, Category, Dimensions, Thickness, Critical Threshold, Condition, Unit, Description)
                   </p>
                 </div>
               </div>
@@ -265,7 +265,7 @@ export const CsvStockImportModal: React.FC<CsvStockImportModalProps> = ({
                 setCsvText(e.target.value);
                 if (!fileName) setFileName("pasted_stock_sheet.csv");
               }}
-              placeholder={`Product Name,SKU,Category,Stock,Low Stock Threshold,Critical Threshold,Condition\nHeavy-Duty Frontlit Gloss Tarpaulin 13oz,TARP-13OZ-10X164,Tarpaulin,12,5,2,In Stock\nMatte Vinyl Adhesive Sticker Roll,STK-MAT-4X150,Stickers,4,5,2,Needs Ordering\nEco-Solvent Cyan Ink 1L Bottle,INK-ES-CY1L,Inks,1,4,2,Critical Condition`}
+              placeholder={`Brand,Product Name,SKU,Category,Dimensions,Thickness,Stock,Low Stock Threshold,Critical Threshold,Condition,Unit,Description\nStarflex,Heavy-Duty Frontlit Gloss Tarpaulin 13oz,TARP-13OZ-10X164,Tarpaulin,10ft x 164ft,13oz Gloss,12,5,2,In Stock,rolls,Outdoor solvent weather-resistant tarpaulin\nAvery Dennison,Matte Vinyl Adhesive Sticker Roll,STK-MAT-4X150,Stickers,4ft x 150ft,80 microns,4,5,2,Needs Ordering,rolls,High-tack matte polymeric vinyl film\nRoland,Eco-Solvent Cyan Ink 1L Bottle,INK-ES-CY1L,Inks,1 Liter Bottle,Eco-Solvent,1,4,2,Critical Condition,bottles,High-gamut eco-solvent cyan ink`}
               className="w-full p-3 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white font-mono text-[11px] text-slate-800 outline-none focus:ring-2 focus:ring-amber-500"
             />
           </div>
@@ -339,6 +339,7 @@ export const CsvStockImportModal: React.FC<CsvStockImportModalProps> = ({
                   <thead className="bg-slate-100 text-slate-600 font-bold uppercase tracking-wider sticky top-0 z-10">
                     <tr>
                       <th className="p-3">Action</th>
+                      <th className="p-3">Brand</th>
                       <th className="p-3">Product Name / SKU</th>
                       <th className="p-3">Stock Count</th>
                       <th className="p-3">Per-Item Thresholds</th>
@@ -367,6 +368,16 @@ export const CsvStockImportModal: React.FC<CsvStockImportModalProps> = ({
                               <RefreshCcw className="w-3 h-3" />
                               <span>Update</span>
                             </span>
+                          )}
+                        </td>
+
+                        <td className="p-3 whitespace-nowrap">
+                          {row.brand ? (
+                            <span className="inline-block px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-800 font-bold text-[10px]">
+                              {row.brand}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">&mdash;</span>
                           )}
                         </td>
 

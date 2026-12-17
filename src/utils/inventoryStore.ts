@@ -480,6 +480,7 @@ export async function bulkCsvImportWithFallback(
         dimensions: row.dimensions || existing.dimensions,
         thickness: row.thickness || existing.thickness,
         unit: row.unit || existing.unit,
+        description: row.description || existing.description,
         dailyPrice: row.dailyPrice !== undefined ? row.dailyPrice : existing.dailyPrice,
         lastUpdated: now,
       };
@@ -506,7 +507,9 @@ export async function bulkCsvImportWithFallback(
         status: computeItemStatusFromStock(row.stock, lowThreshold),
         imageUrl:
           "https://images.unsplash.com/photo-1506146332389-18140dc7b2fb?auto=format&fit=crop&w=1200&q=80",
-        description: `Imported via CSV Stocks Updater${payload.sourceFileName ? ` (${payload.sourceFileName})` : ""}.`,
+        description:
+          row.description ||
+          `Imported via CSV Stocks Updater${payload.sourceFileName ? ` (${payload.sourceFileName})` : ""}.`,
         specs: { resolution: "Full HD", operatingHours: "24/7" },
         lastUpdated: now,
       };

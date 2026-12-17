@@ -839,6 +839,7 @@ async function startServer() {
           brand: rawRow.brand ? String(rawRow.brand).trim() : existing.brand,
           location: rawRow.location ? String(rawRow.location).trim() : existing.location,
           unit: rawRow.unit ? String(rawRow.unit).trim() : existing.unit,
+          description: rawRow.description ? String(rawRow.description).trim() : existing.description,
           dailyPrice:
             typeof rawRow.dailyPrice === "number" && Number.isFinite(rawRow.dailyPrice)
               ? rawRow.dailyPrice
@@ -879,7 +880,9 @@ async function startServer() {
           stockCondition: resolvedCondition,
           status: computedStatus,
           imageUrl: "https://images.unsplash.com/photo-1506146332389-18140dc7b2fb?auto=format&fit=crop&w=1200&q=80",
-          description: `Imported via CSV Stocks Updater (${sourceFileName}).`,
+          description: rawRow.description
+            ? String(rawRow.description).trim()
+            : `Imported via CSV Stocks Updater (${sourceFileName}).`,
           specs: { resolution: "Full HD", operatingHours: "24/7" },
           lastUpdated: now,
         };

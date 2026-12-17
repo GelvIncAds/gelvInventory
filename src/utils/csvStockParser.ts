@@ -16,6 +16,7 @@ export interface ParsedCsvStockRow {
   brand?: string;
   location?: string;
   unit?: string;
+  description?: string;
   dailyPrice?: number;
   stock: number;
   lowStockThreshold: number;
@@ -262,6 +263,7 @@ export function parseInventoryCsv(
   const idxBrand = findColumnIndex(headers, ["brand", "manufacturer", "supplier"]);
   const idxLocation = findColumnIndex(headers, ["location", "branch", "warehouse"]);
   const idxUnit = findColumnIndex(headers, ["unit", "uom"]);
+  const idxDescription = findColumnIndex(headers, ["description", "desc", "notes", "details", "materialdescription"]);
   const idxPrice = findColumnIndex(headers, ["price", "unitprice", "dailyprice"]);
 
   const parsedRows: ParsedCsvStockRow[] = [];
@@ -371,6 +373,7 @@ export function parseInventoryCsv(
       brand: idxBrand !== -1 && cols[idxBrand] ? cols[idxBrand] : matched?.brand,
       location: idxLocation !== -1 && cols[idxLocation] ? cols[idxLocation] : matched?.location,
       unit: idxUnit !== -1 && cols[idxUnit] ? cols[idxUnit] : matched?.unit,
+      description: idxDescription !== -1 && cols[idxDescription] ? cols[idxDescription] : matched?.description,
       dailyPrice:
         idxPrice !== -1 && parseInteger(cols[idxPrice]) !== undefined
           ? parseInteger(cols[idxPrice])
@@ -416,6 +419,7 @@ function escapeCsvCell(value: string | number | undefined): string {
 
 export function generateInventoryCsv(items: AdItem[]): string {
   const headers = [
+    "Brand",
     "Product Name",
     "SKU",
     "Category",
@@ -425,8 +429,8 @@ export function generateInventoryCsv(items: AdItem[]): string {
     "Low Stock Threshold",
     "Critical Threshold",
     "Condition",
-    "Location",
     "Unit",
+    "Description",
   ];
 
   const sampleOrRows =
@@ -434,6 +438,7 @@ export function generateInventoryCsv(items: AdItem[]): string {
       ? items.map((item) => {
           const cond = getItemStockCondition(item);
           return [
+            item.brand || "",
             item.title,
             item.sku || "",
             item.category,
@@ -443,12 +448,13 @@ export function generateInventoryCsv(items: AdItem[]): string {
             cond.lowThreshold,
             cond.criticalThreshold,
             cond.label,
-            item.location || "Sucat Door 11 (Main HQ)",
             item.unit || "rolls",
+            item.description || "",
           ];
         })
       : [
           [
+            "Starflex",
             "Heavy-Duty Frontlit Gloss Tarpaulin 13oz",
             "TARP-13OZ-10X164",
             "Tarpaulin",
@@ -458,10 +464,11 @@ export function generateInventoryCsv(items: AdItem[]): string {
             5,
             2,
             "In Stock",
-            "Sucat Door 11 (Main HQ)",
             "rolls",
+            "Outdoor solvent/UV weather-resistant frontlit billboard tarpaulin.",
           ],
           [
+            "Avery Dennison",
             "Matte Vinyl Adhesive Sticker Roll",
             "STK-MAT-4X150",
             "Stickers",
@@ -471,10 +478,11 @@ export function generateInventoryCsv(items: AdItem[]): string {
             5,
             2,
             "Needs Ordering",
-            "Sucat Door 0 (Great Print)",
             "rolls",
+            "High-tack matte polymeric vinyl film for signage and decals.",
           ],
           [
+            "Roland",
             "Eco-Solvent Cyan Ink 1L Bottle",
             "INK-ES-CY1L",
             "Inks",
@@ -484,8 +492,8 @@ export function generateInventoryCsv(items: AdItem[]): string {
             4,
             2,
             "Critical Condition",
-            "Sucat Door 11 (Main HQ)",
             "bottles",
+            "High-gamut eco-solvent cyan ink cartridge/bottle for wide-format printers.",
           ],
         ];
 
