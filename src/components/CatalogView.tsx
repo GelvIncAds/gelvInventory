@@ -227,172 +227,177 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {sortedItems.map((item) => {
-            const cond = getItemStockCondition(item);
-            const isSoldOut = item.stock === 0;
-            const isCritical = cond.isCritical && !isSoldOut;
-            const isNeedsOrdering = cond.needsOrdering && !cond.isCritical;
+        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th className="py-3.5 px-4">Material &amp; SKU</th>
+                  <th className="py-3.5 px-4">Category</th>
+                  <th className="py-3.5 px-4">Size &amp; Thickness</th>
+                  <th className="py-3.5 px-4">Stock &amp; Condition</th>
+                  <th className="py-3.5 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {sortedItems.map((item) => {
+                  const cond = getItemStockCondition(item);
+                  const isSoldOut = item.stock === 0;
+                  const isCritical = cond.isCritical && !isSoldOut;
+                  const isNeedsOrdering = cond.needsOrdering && !cond.isCritical;
 
-            return (
-              <div
-                key={item.id}
-                className={`group relative bg-white rounded-2xl border transition-all duration-200 flex flex-col overflow-hidden hover:shadow-xl ${
-                  isSoldOut || isCritical
-                    ? "border-rose-300 hover:border-rose-400"
-                    : isNeedsOrdering
-                    ? "border-amber-200 hover:border-amber-400"
-                    : "border-slate-200 hover:border-blue-400"
-                }`}
-              >
-                {/* Image Header with Badges */}
-                <div className="relative h-48 w-full overflow-hidden bg-slate-900">
-                  <img
-                    src={item.imageUrl}
-                    alt={item.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 opacity-90"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-black/20"></div>
-
-                  {/* Category & SKU Pill */}
-                  <div className="absolute top-3 left-3 flex items-center space-x-1.5 flex-wrap gap-y-1">
-                    <span className="bg-slate-900/80 backdrop-blur-md text-white text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-slate-700/60 shadow">
-                      {item.category}
-                    </span>
-                    {item.brand && (
-                      <span className="bg-white/90 backdrop-blur-md text-slate-900 text-[10px] font-extrabold px-2 py-0.5 rounded-lg shadow border border-slate-200">
-                        {item.brand}
-                      </span>
-                    )}
-                    {item.sku && (
-                      <span className="bg-amber-400 text-slate-950 text-[10px] font-mono font-extrabold px-2 py-0.5 rounded-lg shadow border border-amber-300 flex items-center space-x-1">
-                        <Barcode className="w-3 h-3 text-slate-900" />
-                        <span>{item.sku}</span>
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Stock Status Badge */}
-                  <div className="absolute top-3 right-3">
-                    {isSoldOut ? (
-                      <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-rose-600/90 backdrop-blur-md text-white text-[11px] font-bold shadow">
-                        <XCircle className="w-3.5 h-3.5" />
-                        <span>Sold Out</span>
-                      </span>
-                    ) : isCritical ? (
-                      <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-rose-600/95 backdrop-blur-md text-white text-[11px] font-extrabold shadow">
-                        <AlertTriangle className="w-3.5 h-3.5" />
-                        <span>Critical ({item.stock} Left)</span>
-                      </span>
-                    ) : isNeedsOrdering ? (
-                      <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-amber-500/90 backdrop-blur-md text-slate-950 text-[11px] font-extrabold shadow">
-                        <AlertTriangle className="w-3.5 h-3.5" />
-                        <span>Needs Ordering ({item.stock} Left)</span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-emerald-600/90 backdrop-blur-md text-white text-[11px] font-bold shadow">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>{item.stock} Available</span>
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Material Size in Feet Overlay */}
-                  <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between text-white">
-                    <div className="text-xs font-bold px-3 py-1.5 rounded-xl bg-slate-950/85 backdrop-blur-md border border-slate-700/80 text-blue-300 flex items-center space-x-1.5 shadow-lg">
-                      <Ruler className="w-4 h-4 text-blue-400" />
-                      <span>{item.dimensions}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Card Content Body */}
-                <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-                  <div className="space-y-2.5">
-                    <h3 className="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-1">
-                      {item.title}
-                    </h3>
-
-                    {/* Material Size and Thickness Badges */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <div className="flex items-center space-x-2 text-xs bg-blue-50/90 border border-blue-200/80 px-2.5 py-1.5 rounded-xl min-w-0">
-                        <Ruler className="w-4 h-4 text-blue-600 shrink-0" />
-                        <div className="truncate">
-                          <span className="text-[10px] text-slate-500 block leading-tight font-medium">Size</span>
-                          <span className="font-extrabold text-blue-900 text-xs truncate block">{item.dimensions}</span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center space-x-2 text-xs bg-indigo-50/90 border border-indigo-200/80 px-2.5 py-1.5 rounded-xl min-w-0">
-                        <Layers className="w-4 h-4 text-indigo-600 shrink-0" />
-                        <div className="truncate">
-                          <span className="text-[10px] text-slate-500 block leading-tight font-medium">Thickness</span>
-                          <span className="font-extrabold text-indigo-900 text-xs truncate block">{item.thickness || "Standard"}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                      {item.description}
-                    </p>
-                  </div>
-
-                  {/* Available Stock Indicator */}
-                  <div className="flex items-center justify-between bg-slate-50 px-3 py-2.5 rounded-xl border border-slate-100 text-xs">
-                    <span className="text-slate-600 font-medium">Available Stock (Min &gt; {cond.lowThreshold}):</span>
-                    <span className={`font-bold ${isSoldOut || isCritical ? "text-rose-600" : isNeedsOrdering ? "text-amber-600" : "text-emerald-700"}`}>
-                      {item.stock} {item.stock === 1 ? "Unit Available" : "Units Available"}
-                    </span>
-                  </div>
-
-                  {/* Quick Admin Direct Stock Controls (If in Admin Mode) */}
-                  {isAdmin && (
-                    <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] font-bold text-amber-900">
-                        <span>Database Stock Override:</span>
-                        <span className="text-xs font-extrabold text-amber-700">{item.stock}</span>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onQuickStockChange(item.id, Math.max(0, item.stock - 1));
-                          }}
-                          disabled={item.stock === 0}
-                          className="flex-1 py-1 bg-white border border-amber-300 rounded-lg text-amber-900 font-bold text-xs hover:bg-amber-100 transition-colors disabled:opacity-40 flex items-center justify-center space-x-1"
-                        >
-                          <Minus className="w-3 h-3" />
-                          <span>-1 Stock</span>
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onQuickStockChange(item.id, item.stock + 1);
-                          }}
-                          className="flex-1 py-1 bg-amber-500 text-slate-950 rounded-lg font-bold text-xs hover:bg-amber-400 transition-colors flex items-center justify-center space-x-1 shadow-sm"
-                        >
-                          <Plus className="w-3 h-3" />
-                          <span>+1 Stock</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Action Buttons */}
-                  <div className="pt-2 flex items-center">
-                    <button
+                  return (
+                    <tr
+                      key={item.id}
                       onClick={() => onSelectItem(item)}
-                      className="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl transition-colors flex items-center justify-center space-x-2 shadow"
+                      className={`group cursor-pointer transition-colors hover:bg-slate-50/90 ${
+                        isSoldOut || isCritical
+                          ? "bg-rose-50/30"
+                          : isNeedsOrdering
+                          ? "bg-amber-50/30"
+                          : ""
+                      }`}
                     >
-                      <Eye className="w-3.5 h-3.5" />
-                      <span>View Material Specifications</span>
-                    </button>
-                  </div>
+                      {/* Material Title, Brand, SKU & Short Description */}
+                      <td className="py-3.5 px-4 align-middle min-w-[240px]">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
+                              {item.title}
+                            </span>
+                            {item.brand && (
+                              <span className="bg-slate-100 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded-md border border-slate-200">
+                                {item.brand}
+                              </span>
+                            )}
+                            {item.sku && (
+                              <span className="bg-amber-100 text-amber-900 text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border border-amber-200 inline-flex items-center space-x-1">
+                                <Barcode className="w-3 h-3 text-amber-700" />
+                                <span>{item.sku}</span>
+                              </span>
+                            )}
+                          </div>
+                          {item.description && (
+                            <p className="text-[11px] text-slate-500 line-clamp-1 max-w-md">
+                              {item.description}
+                            </p>
+                          )}
+                        </div>
+                      </td>
 
-                </div>
-              </div>
-            );
-          })}
+                      {/* Category & Location */}
+                      <td className="py-3.5 px-4 align-middle whitespace-nowrap">
+                        <span className="inline-block bg-slate-900 text-white text-[11px] font-semibold px-2.5 py-1 rounded-lg">
+                          {item.category}
+                        </span>
+                        {item.location && (
+                          <div className="text-[10px] text-slate-500 mt-1 font-medium">
+                            {item.location}
+                          </div>
+                        )}
+                      </td>
+
+                      {/* Size & Thickness */}
+                      <td className="py-3.5 px-4 align-middle whitespace-nowrap">
+                        <div className="space-y-1">
+                          <div className="inline-flex items-center space-x-1.5 text-blue-900 font-bold text-xs">
+                            <Ruler className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                            <span>{item.dimensions || "Standard"}</span>
+                          </div>
+                          <div className="flex items-center space-x-1.5 text-indigo-800 font-semibold text-[11px]">
+                            <Layers className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                            <span>{item.thickness || "Standard"}</span>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Stock & Threshold Status */}
+                      <td className="py-3.5 px-4 align-middle whitespace-nowrap">
+                        <div className="space-y-1">
+                          <div className="flex items-center space-x-2">
+                            <span
+                              className={`text-sm font-black font-mono ${
+                                isSoldOut || isCritical
+                                  ? "text-rose-600"
+                                  : isNeedsOrdering
+                                  ? "text-amber-600"
+                                  : "text-emerald-700"
+                              }`}
+                            >
+                              {item.stock} {item.unit || (item.stock === 1 ? "Unit" : "Units")}
+                            </span>
+
+                            {isSoldOut ? (
+                              <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 text-[10px] font-bold border border-rose-200">
+                                <XCircle className="w-3 h-3" />
+                                <span>Sold Out</span>
+                              </span>
+                            ) : isCritical ? (
+                              <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-rose-100 text-rose-900 text-[10px] font-extrabold border border-rose-200">
+                                <AlertTriangle className="w-3 h-3 text-rose-600" />
+                                <span>Critical</span>
+                              </span>
+                            ) : isNeedsOrdering ? (
+                              <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[10px] font-extrabold border border-amber-200">
+                                <AlertTriangle className="w-3 h-3 text-amber-600" />
+                                <span>Needs Ordering</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-bold border border-emerald-200">
+                                <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                <span>Available</span>
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-slate-500 font-mono">
+                            Min Threshold: &gt; {cond.lowThreshold}
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Actions & Admin Quick Adjust */}
+                      <td
+                        className="py-3.5 px-4 align-middle text-right whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="inline-flex items-center justify-end space-x-1.5">
+                          {isAdmin && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => onQuickStockChange(item.id, Math.max(0, item.stock - 1))}
+                                disabled={item.stock === 0}
+                                title="Decrease stock by 1"
+                                className="px-2 py-1.5 bg-amber-50 border border-amber-300 rounded-lg text-amber-900 font-bold text-xs hover:bg-amber-100 transition-colors disabled:opacity-40 inline-flex items-center"
+                              >
+                                <Minus className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onQuickStockChange(item.id, item.stock + 1)}
+                                title="Increase stock by 1"
+                                className="px-2 py-1.5 bg-amber-500 text-slate-950 rounded-lg font-bold text-xs hover:bg-amber-400 transition-colors inline-flex items-center shadow-xs"
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onSelectItem(item)}
+                            className="py-1.5 px-3 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl transition-colors inline-flex items-center space-x-1.5 shadow-xs"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Specs</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
