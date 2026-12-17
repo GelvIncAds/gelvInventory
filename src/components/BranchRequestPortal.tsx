@@ -34,8 +34,23 @@ import {
   PlusCircle,
 } from "lucide-react";
 import { AdItem, AdCategory, BranchRequest, BranchRequestItem, GoogleUser } from "../types";
-import { generateBranchRequestPDF } from "../utils/pdfGenerator";
-import { OFFICIAL_BRANCHES, COMPANY_ROLES, MANAGER_ROLES_CATALOG } from "../data/branches";
+import {
+  generateBranchRequestPDF,
+  downloadPdfResult,
+  extractPdfBase64,
+  PDFGenerationResult,
+} from "../utils/pdfGenerator";
+import {
+  HQ_GMAIL_RECIPIENT,
+  GmailAuthExpiredError,
+  buildBranchRequisitionEmailContent,
+  sendGmailMessageWithAttachment,
+} from "../utils/gmailSender";
+import {
+  createBranchRequestWithFallback,
+  fetchBranchRequestsWithFallback,
+} from "../utils/branchRequestStore";
+import { OFFICIAL_BRANCHES, COMPANY_ROLES } from "../data/branches";
 import { useAuth } from "../context/AuthContext";
 import { hasAdminDbAccess } from "../utils/roleAccess";
 
@@ -52,7 +67,13 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
   user,
   onRefreshInventory,
 }) => {
-  const { isAdmin } = useAuth();
+  const {
+    isAdmin,
+    hasGmailAccess,
+    getGmailAccessToken,
+    connectGmailForSending,
+    clearGmailToken,
+  } = useAuth();
   const canViewAllRequisitions = Boolean(
     user ? hasAdminDbAccess(user.role, user.temporaryAdminClearance) : isAdmin
   );
@@ -141,10 +162,21 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
 
   const [requestCart, setRequestCart] = useState<BranchRequestItem[]>([]);
 
-  // Feedback State
+  // Feedback & Gmail Send State
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState<BranchRequest | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [gmailConfirmModal, setGmailConfirmModal] = useState<{
+    req: BranchRequest;
+    to: string;
+    cc: string;
+    subject: string;
+    body: string;
+    pdfRes: PDFGenerationResult;
+  } | null>(null);
+  const [isSendingGmail, setIsSendingGmail] = useState(false);
+  const [gmailSendError, setGmailSendError] = useState<string | null>(null);
+  const [gmailSentMap, setGmailSentMap] = useState<Record<string, { sentAt: string; messageId: string; to: string }>>({});
 
   // History State
   const [history, setHistory] = useState<BranchRequest[]>([]);
@@ -153,7 +185,6 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
   const [historyFilterStatus, setHistoryFilterStatus] = useState<string>("All");
   const [historyFilterBranch, setHistoryFilterBranch] = useState<string>("All");
   const [expandedNotifReqIds, setExpandedNotifReqIds] = useState<Record<string, boolean>>({});
-  const [selectedNotifModalReq, setSelectedNotifModalReq] = useState<BranchRequest | null>(null);
 
   const lastSyncedEmailRef = useRef<string | null>(null);
 
@@ -205,7 +236,7 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
     }
   }, [items, selectedItemId]);
 
-  // Fetch History with strict role & branch isolation
+  // Fetch History with strict role & branch isolation (Express + Firestore + localStorage fallback)
   const fetchHistory = async () => {
     if (!user && !canViewAllRequisitions) {
       setHistory([]);
@@ -214,29 +245,18 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
 
     setIsLoadingHistory(true);
     try {
-      let queryParam = "";
-      if (!canViewAllRequisitions && user?.branchCode) {
-        queryParam = `?branchCode=${encodeURIComponent(user.branchCode)}`;
-      } else if (!canViewAllRequisitions && user?.branchName) {
-        queryParam = `?branchName=${encodeURIComponent(user.branchName)}`;
-      }
-
-      const headers: Record<string, string> = {};
-      if (user?.email) headers["x-user-email"] = user.email;
-      if (user?.role) headers["x-user-role"] = user.role;
-      if (user?.branchCode) headers["x-user-branch-code"] = user.branchCode;
-      if (user?.branchName) headers["x-user-branch-name"] = user.branchName;
-      if (isAdmin) headers["x-admin-session"] = "true";
-
-      const res = await fetch(`/api/branch-requests${queryParam}`, { headers });
-      const data = await res.json();
-      if (data.success && Array.isArray(data.data)) {
-        setHistory(data.data);
-      } else {
-        setHistory([]);
-      }
+      const list = await fetchBranchRequestsWithFallback({
+        canViewAllRequisitions,
+        userEmail: user?.email,
+        userRole: user?.role,
+        userBranchCode: user?.branchCode,
+        userBranchName: user?.branchName,
+        isAdmin,
+      });
+      setHistory(list);
     } catch (err) {
       console.error("Error fetching branch requests history:", err);
+      setHistory([]);
     } finally {
       setIsLoadingHistory(false);
     }
@@ -338,6 +358,108 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
     setRequestCart(requestCart.filter((_, i) => i !== index));
   };
 
+  const openGmailConfirmDialog = (req: BranchRequest, prebuiltPdf?: PDFGenerationResult) => {
+    try {
+      const pdfRes = prebuiltPdf || generateBranchRequestPDF(req);
+      const { subject, body } = buildBranchRequisitionEmailContent(req);
+      setGmailSendError(null);
+      setGmailConfirmModal({
+        req,
+        to: HQ_GMAIL_RECIPIENT,
+        cc: req.requesterEmail && req.requesterEmail.toLowerCase() !== HQ_GMAIL_RECIPIENT ? req.requesterEmail : "",
+        subject,
+        body,
+        pdfRes,
+      });
+    } catch (err: any) {
+      setErrorMessage(err?.message || "Could not prepare PDF slip for Gmail dispatch.");
+    }
+  };
+
+  const handleConfirmSendGmail = async () => {
+    if (!gmailConfirmModal) return;
+    setIsSendingGmail(true);
+    setGmailSendError(null);
+    try {
+      let token = getGmailAccessToken();
+      if (!token) {
+        token = await connectGmailForSending(user?.email || gmailConfirmModal.req.requesterEmail);
+      }
+
+      const base64Data = extractPdfBase64(gmailConfirmModal.pdfRes);
+      const attachment = base64Data
+        ? {
+            filename: gmailConfirmModal.pdfRes.filename,
+            mimeType: "application/pdf",
+            base64Data,
+          }
+        : undefined;
+
+      try {
+        const res = await sendGmailMessageWithAttachment({
+          accessToken: token,
+          to: gmailConfirmModal.to,
+          cc: gmailConfirmModal.cc || undefined,
+          replyTo: gmailConfirmModal.req.requesterEmail,
+          subject: gmailConfirmModal.subject,
+          body: gmailConfirmModal.body,
+          attachment,
+        });
+        setGmailSentMap((prev) => ({
+          ...prev,
+          [gmailConfirmModal.req.id]: {
+            sentAt: new Date().toISOString(),
+            messageId: res.messageId,
+            to: gmailConfirmModal.to,
+          },
+        }));
+        setGmailConfirmModal(null);
+      } catch (sendErr: any) {
+        if (sendErr instanceof GmailAuthExpiredError) {
+          clearGmailToken();
+          const refreshedToken = await connectGmailForSending(user?.email || gmailConfirmModal.req.requesterEmail);
+          const retryRes = await sendGmailMessageWithAttachment({
+            accessToken: refreshedToken,
+            to: gmailConfirmModal.to,
+            cc: gmailConfirmModal.cc || undefined,
+            replyTo: gmailConfirmModal.req.requesterEmail,
+            subject: gmailConfirmModal.subject,
+            body: gmailConfirmModal.body,
+            attachment,
+          });
+          setGmailSentMap((prev) => ({
+            ...prev,
+            [gmailConfirmModal.req.id]: {
+              sentAt: new Date().toISOString(),
+              messageId: retryRes.messageId,
+              to: gmailConfirmModal.to,
+            },
+          }));
+          setGmailConfirmModal(null);
+        } else {
+          throw sendErr;
+        }
+      }
+    } catch (err: any) {
+      setGmailSendError(
+        err?.message ||
+          "Could not send via Gmail API. Verify pop-ups are allowed and Gmail permission was granted, or use your default mail app below."
+      );
+    } finally {
+      setIsSendingGmail(false);
+    }
+  };
+
+  const handleDownloadReqPdf = (req: BranchRequest) => {
+    try {
+      setErrorMessage(null);
+      const pdfRes = generateBranchRequestPDF(req);
+      downloadPdfResult(pdfRes);
+    } catch (err: any) {
+      setErrorMessage(err?.message || "Failed to generate requisition PDF.");
+    }
+  };
+
   const handleSubmitRequisition = async (e: React.FormEvent) => {
     e.preventDefault();
     if (requestCart.length === 0) {
@@ -369,33 +491,26 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
       requesterEmail: requesterEmail.trim(),
       requesterRole,
       requiredByDate,
-      priority: effectivePriority,
+      priority: effectivePriority as "Normal" | "High Priority" | "Emergency Restock",
       purpose: purpose.trim() || "Branch stock replenishment & local client installations",
       items: requestCart,
     };
 
     try {
-      // 1. Send POST request to HQ server
-      const res = await fetch("/api/branch-requests", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      // 1. Save requisition (Express API + Firestore + localStorage fallback)
+      const createdReq = await createBranchRequestWithFallback(payload);
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || "Failed to submit branch requisition");
-      }
-
-      const createdReq: BranchRequest = data.data;
-
-      // 2. Generate PDF Form for local download
+      // 2. Immediately generate and auto-download the PDF requisition form
       const pdfObj = generateBranchRequestPDF(createdReq);
+      downloadPdfResult(pdfObj);
 
       setSubmitSuccess({
         ...createdReq,
         pdfDataUrl: pdfObj.dataUrl,
       });
+
+      // 3. Prompt explicit Gmail send confirmation with the PDF attached
+      openGmailConfirmDialog(createdReq, pdfObj);
 
       // Clear cart
       setRequestCart([]);
@@ -541,7 +656,7 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                   </div>
                   <div>
                     <h3 className="text-lg font-bold text-emerald-950">
-                      Requisition Submitted to HQ!
+                      Requisition Submitted &amp; PDF Generated!
                     </h3>
                     <p className="text-xs text-emerald-800">
                       Request Ref: <strong>{submitSuccess.id}</strong> &bull; Priority: {submitSuccess.priority}
@@ -557,12 +672,19 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
               </div>
 
               <div className="text-xs text-emerald-900 bg-white/80 p-4 rounded-2xl border border-emerald-100 space-y-2">
-                <div className="font-semibold text-slate-800 flex items-center justify-between">
+                <div className="font-semibold text-slate-800 flex flex-wrap items-center justify-between gap-2">
                   <span>Requisition Summary:</span>
-                  <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
-                    <Mail className="w-3 h-3 text-emerald-600" />
-                    <span>Dispatched to jade.gelv8@gmail.com</span>
-                  </span>
+                  {gmailSentMap[submitSuccess.id] ? (
+                    <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                      <span>Sent to {gmailSentMap[submitSuccess.id].to} via Gmail (PDF attached)</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px]">
+                      <Mail className="w-3 h-3 text-amber-700" />
+                      <span>Ready to email via Gmail to jade.gelv8@gmail.com</span>
+                    </span>
+                  )}
                 </div>
                 <div>&bull; Originating Branch: <strong>{submitSuccess.branchName}</strong></div>
                 <div>&bull; Requested By: {submitSuccess.requesterName} ({submitSuccess.requesterEmail})</div>
@@ -572,43 +694,29 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
 
               <div className="flex flex-wrap gap-3 pt-2">
                 <button
-                  onClick={() => {
-                    const pdfRes = generateBranchRequestPDF(submitSuccess);
-                    const link = document.createElement("a");
-                    link.href = pdfRes.dataUrl;
-                    link.download = pdfRes.filename;
-                    link.click();
-                  }}
+                  type="button"
+                  onClick={() => handleDownloadReqPdf(submitSuccess)}
                   className="inline-flex items-center space-x-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all"
                 >
                   <Download className="w-4 h-4" />
                   <span>Download Requisition PDF Form</span>
                 </button>
 
-                <a
-                  href={`mailto:jade.gelv8@gmail.com?subject=${encodeURIComponent(
-                    `[Branch Requisition] ${submitSuccess.id} from ${submitSuccess.branchName}`
-                  )}&body=${encodeURIComponent(
-                    `Hello GELV INC HQ Administration (jade.gelv8@gmail.com),\n\nPlease find the details for Branch Requisition ${submitSuccess.id}:\n\n` +
-                    `• Branch: ${submitSuccess.branchName} (${submitSuccess.branchCode})\n` +
-                    `• Requester: ${submitSuccess.requesterName} (${submitSuccess.requesterRole})\n` +
-                    `• Contact Email: ${submitSuccess.requesterEmail}\n` +
-                    `• Required By: ${submitSuccess.requiredByDate}\n` +
-                    `• Priority: ${submitSuccess.priority}\n` +
-                    `• Purpose: ${submitSuccess.purpose}\n\n` +
-                    `Requested Materials:\n` +
-                    submitSuccess.items
-                      .map((it, idx) => `  ${idx + 1}. ${it.itemTitle} (${it.category}) - ${it.requestedQuantity} units`)
-                      .join("\n") +
-                    `\n\nThank you,\n${submitSuccess.requesterName}`
-                  )}`}
+                <button
+                  type="button"
+                  onClick={() => openGmailConfirmDialog(submitSuccess)}
                   className="inline-flex items-center space-x-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all"
                 >
                   <Mail className="w-4 h-4" />
-                  <span>Email Direct to jade.gelv8@gmail.com</span>
-                </a>
+                  <span>
+                    {gmailSentMap[submitSuccess.id]
+                      ? "Resend via Gmail (jade.gelv8@gmail.com)"
+                      : "Send via Gmail to jade.gelv8@gmail.com"}
+                  </span>
+                </button>
 
                 <button
+                  type="button"
                   onClick={() => setActiveTab("history")}
                   className="inline-flex items-center space-x-2 px-5 py-2.5 bg-white border border-emerald-300 text-emerald-900 hover:bg-emerald-100 text-xs font-bold rounded-xl transition-all"
                 >
@@ -1087,9 +1195,11 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                           {sel.brand && (
                             <div><strong>Brand:</strong> <span className="font-bold text-slate-900 bg-white px-2 py-0.5 rounded border border-indigo-200">{sel.brand}</span></div>
                           )}
-                          <div><strong>Dimensions:</strong> {sel.dimensions}</div>
-                          {sel.thickness && <div><strong>Thickness:</strong> <span className="font-bold text-indigo-900">{sel.thickness}</span></div>}
-                          <div><strong>Available HQ Stock:</strong> <span className={sel.stock > 0 ? "text-emerald-700 font-bold" : "text-red-600 font-bold"}>{sel.stock} units</span></div>
+                          {sel.sku && (
+                            <div><strong>SKU:</strong> <span className="font-mono font-bold text-amber-900 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">{sel.sku}</span></div>
+                          )}
+                          <div><strong>Category:</strong> {sel.category}</div>
+                          <div><strong>Available HQ Stock:</strong> <span className={sel.stock > 0 ? "text-emerald-700 font-bold" : "text-red-600 font-bold"}>{sel.stock}</span></div>
                         </div>
                       );
                     })()}
@@ -1804,37 +1914,24 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        <a
-                          href={`mailto:jade.gelv8@gmail.com?subject=${encodeURIComponent(
-                            `[Branch Requisition Inquiry] ${req.id} from ${req.branchName}`
-                          )}&body=${encodeURIComponent(
-                            `Hello GELV INC HQ Administration (jade.gelv8@gmail.com),\n\nRegarding Branch Requisition ${req.id}:\n\n` +
-                            `• Branch: ${req.branchName} (${req.branchCode})\n` +
-                            `• Requester: ${req.requesterName} (${req.requesterEmail})\n` +
-                            `• Current Status: ${req.status}\n` +
-                            `• Shipping Status: ${req.shippingStatus || 'N/A'}\n` +
-                            `• Priority: ${req.priority}\n` +
-                            `• Required By: ${req.requiredByDate}\n\n` +
-                            `Items:\n` +
-                            req.items
-                              .map((it, idx) => `  ${idx + 1}. ${it.itemTitle} (${it.category}) - ${it.requestedQuantity} units`)
-                              .join("\n") +
-                            `\n\nThank you,\n${req.requesterName}`
-                          )}`}
-                          className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold rounded-xl transition-all border border-blue-200"
+                        {gmailSentMap[req.id] && (
+                          <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-bold border border-emerald-200">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Sent via Gmail</span>
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => openGmailConfirmDialog(req)}
+                          className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-all shadow-xs"
                         >
                           <Mail className="w-3.5 h-3.5" />
-                          <span>Email HQ (jade.gelv8@gmail.com)</span>
-                        </a>
+                          <span>Send via Gmail (PDF)</span>
+                        </button>
 
                         <button
-                          onClick={() => {
-                            const pdfRes = generateBranchRequestPDF(req);
-                            const link = document.createElement("a");
-                            link.href = pdfRes.dataUrl;
-                            link.download = pdfRes.filename;
-                            link.click();
-                          }}
+                          type="button"
+                          onClick={() => handleDownloadReqPdf(req)}
                           className="inline-flex items-center space-x-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow-sm transition-all"
                         >
                           <Download className="w-3.5 h-3.5 text-blue-400" />
@@ -1847,6 +1944,149 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {/* GMAIL SEND CONFIRMATION MODAL */}
+      {gmailConfirmModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl border border-slate-200 w-full max-w-xl p-6 sm:p-7 space-y-4 shadow-2xl text-xs">
+            <div className="flex items-start justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center space-x-2.5">
+                <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+                  <Mail className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900">
+                    Confirm &amp; Send Requisition via Gmail
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    With your permission, this sends the requisition email and attached PDF from your Google account.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => !isSendingGmail && setGmailConfirmModal(null)}
+                className="text-slate-400 hover:text-slate-700 font-bold text-lg px-1"
+                aria-label="Cancel Gmail send"
+              >
+                &times;
+              </button>
+            </div>
+
+            {gmailSendError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start space-x-2">
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <span>{gmailSendError}</span>
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">To (HQ Gmail)</label>
+                  <input
+                    type="email"
+                    value={gmailConfirmModal.to}
+                    onChange={(e) =>
+                      setGmailConfirmModal((prev) => (prev ? { ...prev, to: e.target.value } : null))
+                    }
+                    className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black bg-white outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">CC (Optional)</label>
+                  <input
+                    type="email"
+                    value={gmailConfirmModal.cc}
+                    onChange={(e) =>
+                      setGmailConfirmModal((prev) => (prev ? { ...prev, cc: e.target.value } : null))
+                    }
+                    placeholder="branch@gelvinc.com"
+                    className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black bg-white outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Subject</label>
+                <input
+                  type="text"
+                  value={gmailConfirmModal.subject}
+                  onChange={(e) =>
+                    setGmailConfirmModal((prev) => (prev ? { ...prev, subject: e.target.value } : null))
+                  }
+                  className="w-full p-2.5 border border-slate-300 rounded-xl font-semibold text-black bg-white outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-between p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900">
+                <div className="flex items-center space-x-2 min-w-0">
+                  <FileText className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span className="font-bold truncate">{gmailConfirmModal.pdfRes.filename}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => downloadPdfResult(gmailConfirmModal.pdfRes)}
+                  className="text-emerald-700 hover:text-emerald-900 font-extrabold underline shrink-0 ml-2"
+                >
+                  Save Copy
+                </button>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Message Body</label>
+                <textarea
+                  rows={6}
+                  value={gmailConfirmModal.body}
+                  onChange={(e) =>
+                    setGmailConfirmModal((prev) => (prev ? { ...prev, body: e.target.value } : null))
+                  }
+                  className="w-full p-2.5 border border-slate-300 rounded-xl font-mono text-[11px] text-black bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+              <a
+                href={`mailto:${encodeURIComponent(gmailConfirmModal.to)}?${
+                  gmailConfirmModal.cc ? `cc=${encodeURIComponent(gmailConfirmModal.cc)}&` : ""
+                }subject=${encodeURIComponent(gmailConfirmModal.subject)}&body=${encodeURIComponent(
+                  gmailConfirmModal.body
+                )}`}
+                className="text-[11px] font-bold text-slate-500 hover:text-blue-600 underline"
+              >
+                Open in default mail app instead
+              </a>
+
+              <div className="flex items-center space-x-2">
+                <button
+                  type="button"
+                  disabled={isSendingGmail}
+                  onClick={() => setGmailConfirmModal(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 font-bold disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isSendingGmail || !gmailConfirmModal.to.trim()}
+                  onClick={handleConfirmSendGmail}
+                  className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-extrabold shadow-md flex items-center space-x-2"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>
+                    {isSendingGmail
+                      ? "Sending via Gmail..."
+                      : hasGmailAccess
+                      ? "Confirm & Send to Gmail"
+                      : "Connect Google & Send to Gmail"}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

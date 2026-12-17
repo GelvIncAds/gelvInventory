@@ -1,0 +1,228 @@
+import { collection, doc, getDocs, limit, query, setDoc, where } from "firebase/firestore";
+import { auth, db } from "../lib/firebase";
+import { BranchRequest, BranchRequestItem } from "../types";
+import { handleFirestoreError, OperationType, safeParseJsonResponse } from "./employeeStore";
+
+const BRANCH_REQUESTS_STORAGE_KEY = "gelv_branch_requests_db";
+const COLLECTION_PATH = "branch_requests";
+
+function stripUndefinedDeep(obj: any): any {
+  if (Array.isArray(obj)) {
+    return obj.map(stripUndefinedDeep);
+  }
+  if (obj && typeof obj === "object") {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(obj)) {
+      if (v !== undefined) {
+        out[k] = stripUndefinedDeep(v);
+      }
+    }
+    return out;
+  }
+  return obj;
+}
+
+function getLocalBranchRequests(): BranchRequest[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(BRANCH_REQUESTS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return [];
+}
+
+function saveLocalBranchRequests(list: BranchRequest[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    // Strip large pdfDataUrl strings from persistent list cache to protect storage quota
+    const compact = list.slice(0, 100).map(({ pdfDataUrl: _omit, ...rest }) => rest);
+    localStorage.setItem(BRANCH_REQUESTS_STORAGE_KEY, JSON.stringify(compact));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function sortByCreatedDesc(list: BranchRequest[]): BranchRequest[] {
+  return [...list].sort((a, b) => {
+    const ta = new Date(a.createdAt || 0).getTime();
+    const tb = new Date(b.createdAt || 0).getTime();
+    return tb - ta;
+  });
+}
+
+export async function fetchBranchRequestsWithFallback(params: {
+  canViewAllRequisitions: boolean;
+  userEmail?: string;
+  userRole?: string;
+  userBranchCode?: string;
+  userBranchName?: string;
+  isAdmin?: boolean;
+}): Promise<BranchRequest[]> {
+  const {
+    canViewAllRequisitions,
+    userEmail,
+    userRole,
+    userBranchCode,
+    userBranchName,
+    isAdmin,
+  } = params;
+
+  let queryParam = "";
+  if (!canViewAllRequisitions && userBranchCode) {
+    queryParam = `?branchCode=${encodeURIComponent(userBranchCode)}`;
+  } else if (!canViewAllRequisitions && userBranchName) {
+    queryParam = `?branchName=${encodeURIComponent(userBranchName)}`;
+  }
+
+  const headers: Record<string, string> = {};
+  if (userEmail) headers["x-user-email"] = userEmail;
+  if (userRole) headers["x-user-role"] = userRole;
+  if (userBranchCode) headers["x-user-branch-code"] = userBranchCode;
+  if (userBranchName) headers["x-user-branch-name"] = userBranchName;
+  if (isAdmin) headers["x-admin-session"] = "true";
+
+  // 1. Try Express backend first
+  try {
+    const res = await fetch(`/api/branch-requests${queryParam}`, { headers });
+    const parsed = await safeParseJsonResponse(res);
+    if (res.ok && parsed.isJson && parsed.data?.success && Array.isArray(parsed.data.data)) {
+      const serverList: BranchRequest[] = parsed.data.data;
+      if (canViewAllRequisitions) {
+        saveLocalBranchRequests(serverList);
+      }
+      return serverList;
+    }
+  } catch {
+    // Express unavailable (static GitHub Pages fallback)
+  }
+
+  // 2. Fallback to Firestore + localStorage
+  const byId = new Map<string, BranchRequest>();
+  for (const localItem of getLocalBranchRequests()) {
+    byId.set(localItem.id, localItem);
+  }
+
+  if (auth.currentUser) {
+    try {
+      const baseRef = collection(db, COLLECTION_PATH);
+      const q = !canViewAllRequisitions && userBranchCode
+        ? query(baseRef, where("branchCode", "==", userBranchCode), limit(100))
+        : query(baseRef, limit(100));
+      const snap = await getDocs(q);
+      snap.forEach((docSnap) => {
+        const data = docSnap.data() as BranchRequest;
+        if (data && data.id) {
+          byId.set(data.id, data);
+        }
+      });
+    } catch (err: any) {
+      const msg = String(err?.message || "");
+      if (msg.toLowerCase().includes("permission") || msg.toLowerCase().includes("insufficient")) {
+        try {
+          handleFirestoreError(err, OperationType.LIST, COLLECTION_PATH);
+        } catch (loggedErr) {
+          console.warn("Branch requests Firestore read denied:", loggedErr);
+        }
+      }
+    }
+  }
+
+  let merged = sortByCreatedDesc(Array.from(byId.values()));
+  if (!canViewAllRequisitions) {
+    merged = merged.filter((r) => {
+      const codeMatch = Boolean(userBranchCode) && r.branchCode?.toLowerCase() === userBranchCode!.toLowerCase();
+      const nameMatch = Boolean(userBranchName) && r.branchName?.toLowerCase() === userBranchName!.toLowerCase();
+      return codeMatch || nameMatch;
+    });
+  }
+
+  return merged;
+}
+
+export async function createBranchRequestWithFallback(payload: {
+  branchName: string;
+  branchCode: string;
+  requesterName: string;
+  requesterEmail: string;
+  requesterRole: string;
+  requiredByDate: string;
+  priority: "Normal" | "High Priority" | "Emergency Restock";
+  purpose: string;
+  items: BranchRequestItem[];
+}): Promise<BranchRequest> {
+  // 1. Try Express backend first
+  try {
+    const res = await fetch("/api/branch-requests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const parsed = await safeParseJsonResponse(res);
+    if (res.ok && parsed.isJson && parsed.data?.success && parsed.data.data) {
+      const created: BranchRequest = parsed.data.data;
+      const list = [created, ...getLocalBranchRequests().filter((r) => r.id !== created.id)];
+      saveLocalBranchRequests(list);
+      // Mirror compact metadata to Firestore if signed in
+      if (auth.currentUser) {
+        try {
+          const { pdfDataUrl: _omit, ...compactDoc } = created;
+          await setDoc(doc(db, COLLECTION_PATH, created.id), stripUndefinedDeep(compactDoc), { merge: true });
+        } catch {
+          // ignore secondary mirror warning
+        }
+      }
+      return created;
+    }
+    if (parsed.isJson && parsed.data?.error) {
+      throw new Error(parsed.data.error);
+    }
+  } catch (err: any) {
+    const msg = String(err?.message || "").toLowerCase();
+    // Re-throw validation errors from Express; fall back only for network/static HTML responses
+    if (msg && !msg.includes("fetch") && !msg.includes("network") && !msg.includes("html") && !msg.includes("json")) {
+      throw err;
+    }
+  }
+
+  // 2. Static / Firestore fallback creation
+  const now = new Date().toISOString();
+  const created: BranchRequest = {
+    id: `BR-${Date.now().toString().slice(-6)}`,
+    branchName: payload.branchName,
+    branchCode: payload.branchCode || "BR-GEN",
+    requesterName: payload.requesterName,
+    requesterEmail: payload.requesterEmail,
+    requesterRole: payload.requesterRole || "Branch Staff",
+    requiredByDate: payload.requiredByDate || new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0],
+    priority: payload.priority || "Normal",
+    purpose: payload.purpose || "Branch inventory replenishment",
+    items: payload.items,
+    status: "Pending HQ Review",
+    createdAt: now,
+    updatedAt: now,
+    dispatchedToEmail: "jade.gelv8@gmail.com",
+    sentToEmails: ["jade.gelv8@gmail.com", "admin@gelvinc.com"],
+  };
+
+  const list = [created, ...getLocalBranchRequests().filter((r) => r.id !== created.id)];
+  saveLocalBranchRequests(list);
+
+  if (auth.currentUser) {
+    try {
+      await setDoc(doc(db, COLLECTION_PATH, created.id), stripUndefinedDeep(created), { merge: true });
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.WRITE, `${COLLECTION_PATH}/${created.id}`);
+      } catch (loggedErr) {
+        console.warn("Firestore branch_requests write failed (saved locally):", loggedErr);
+      }
+    }
+  }
+
+  return created;
+}

@@ -10,8 +10,12 @@ import {
   signInWithEmailAndPassword,
   updateProfile,
   db,
+  getCachedGmailAccessToken,
+  setCachedGmailAccessToken,
+  requestGmailSendAccess,
   FirebaseUser 
 } from "../lib/firebase";
+import { GoogleAuthProvider } from "firebase/auth";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { OFFICIAL_BRANCHES } from "../data/branches";
 import { INITIAL_EMPLOYEES } from "../data/initialEmployees";
@@ -58,6 +62,10 @@ interface AuthContextType {
   setAuthSuccessMessage: (msg: string | null) => void;
   redirectToProfileTrigger: number;
   triggerProfileRedirect: () => void;
+  hasGmailAccess: boolean;
+  getGmailAccessToken: () => string | null;
+  connectGmailForSending: (loginHint?: string) => Promise<string>;
+  clearGmailToken: () => void;
 }
 
 const ADMIN_EMAILS_LOWER = new Set([
@@ -167,6 +175,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [authModalTab, setAuthModalTab] = useState<"signin" | "signup">("signup");
   const [showAdminPasscodeModal, setShowAdminPasscodeModal] = useState<boolean>(false);
   const [redirectToProfileTrigger, setRedirectToProfileTrigger] = useState<number>(0);
+  const [hasGmailAccess, setHasGmailAccess] = useState<boolean>(() => Boolean(getCachedGmailAccessToken()));
+
+  const getGmailAccessToken = (): string | null => getCachedGmailAccessToken();
+
+  const clearGmailToken = () => {
+    setCachedGmailAccessToken(null);
+    setHasGmailAccess(false);
+  };
+
+  const connectGmailForSending = async (loginHint?: string): Promise<string> => {
+    const token = await requestGmailSendAccess(loginHint || user?.email);
+    setHasGmailAccess(Boolean(token));
+    return token;
+  };
 
   const triggerProfileRedirect = () => {
     setRedirectToProfileTrigger((prev) => prev + 1);
@@ -455,6 +477,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setIsAdmin(hasAdminDbAccess(fallbackRole, tempClearance));
         }
       } else if (!fbUser) {
+        setCachedGmailAccessToken(null);
+        setHasGmailAccess(false);
         // If not logged into Firebase, don't force mock session unless user had signed in
         const saved = localStorage.getItem("gelv_user_session");
         if (!saved) {
@@ -743,6 +767,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsAuthLoading(true);
     try {
       const result = await signInWithPopup(auth, googleProvider);
+      const credential = GoogleAuthProvider.credentialFromResult(result);
+      if (credential?.accessToken) {
+        setCachedGmailAccessToken(credential.accessToken);
+        setHasGmailAccess(true);
+      }
       const fbUser = result.user;
       const userEmail = fbUser.email?.toLowerCase() || "";
       const isUserAdmin = isAdminEmail(userEmail);
@@ -860,6 +889,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
     setFirebaseUser(null);
     setIsAdmin(false);
+    setCachedGmailAccessToken(null);
+    setHasGmailAccess(false);
     localStorage.removeItem("gelv_user_session");
     localStorage.removeItem("gelv_admin_mode");
   };
@@ -931,6 +962,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setAuthSuccessMessage,
         redirectToProfileTrigger,
         triggerProfileRedirect,
+        hasGmailAccess,
+        getGmailAccessToken,
+        connectGmailForSending,
+        clearGmailToken,
       }}
     >
       {children}

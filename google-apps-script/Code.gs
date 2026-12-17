@@ -1264,6 +1264,89 @@ function apiGetBranchRequests(sessionCtx, filters) {
   };
 }
 
+function escapeHtmlGas_(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function buildBranchRequisitionHtml_(req) {
+  const items = Array.isArray(req.items) ? req.items : [];
+  const totalQty = items.reduce(function (sum, it) {
+    return sum + (Number(it.requestedQuantity) || 0);
+  }, 0);
+
+  const rowsHtml = items.map(function (it, idx) {
+    const qty = Number(it.requestedQuantity) || 0;
+    const brandSku = it.brand || it.itemId || 'Standard';
+    return '<tr>' +
+      '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;color:#475569;font-size:11px;">' + (idx + 1) + '</td>' +
+      '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:11px;font-weight:bold;">' + escapeHtmlGas_(it.itemTitle || 'Material Item') + '</td>' +
+      '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;color:#334155;font-size:11px;">' + escapeHtmlGas_(it.category || 'General') + '</td>' +
+      '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;color:#475569;font-size:11px;">' + escapeHtmlGas_(brandSku) + '</td>' +
+      '<td style="padding:7px 8px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:11px;font-weight:bold;text-align:right;">' + qty + '</td>' +
+      '</tr>';
+  }).join('');
+
+  return '<!DOCTYPE html><html><head><meta charset="utf-8" /></head>' +
+    '<body style="font-family:Helvetica,Arial,sans-serif;color:#0f172a;margin:0;padding:20px;">' +
+    '<div style="background:#0f172a;color:#ffffff;padding:18px 20px;border-radius:8px;">' +
+      '<div style="font-size:18px;font-weight:bold;letter-spacing:0.3px;">GELV INC ADVERTISING — SUPPLY REQUISITION</div>' +
+      '<div style="font-size:11px;color:#93c5fd;margin-top:4px;">Branch Supply Chain &amp; Inventory Dispatch Slip | HQ Target: ' + escapeHtmlGas_(HQ_TARGET_EMAIL) + '</div>' +
+      '<div style="font-size:10px;color:#cbd5e1;margin-top:4px;">ID: ' + escapeHtmlGas_(req.id) + ' | Priority: ' + escapeHtmlGas_(req.priority || 'Normal') + ' | Required By: ' + escapeHtmlGas_(req.requiredByDate || 'N/A') + '</div>' +
+    '</div>' +
+    '<table style="width:100%;border-collapse:collapse;margin-top:14px;background:#f8fafc;border:1px solid #cbd5e1;">' +
+      '<tr>' +
+        '<td style="padding:10px 12px;vertical-align:top;width:55%;">' +
+          '<div style="font-size:9px;font-weight:bold;color:#475569;text-transform:uppercase;">Requesting Branch</div>' +
+          '<div style="font-size:13px;font-weight:bold;color:#0f172a;margin-top:3px;">' + escapeHtmlGas_(req.branchName) + ' (' + escapeHtmlGas_(req.branchCode || 'BR') + ')</div>' +
+          '<div style="font-size:11px;color:#334155;margin-top:3px;">Requester: ' + escapeHtmlGas_(req.requesterName) + ' (' + escapeHtmlGas_(req.requesterRole || 'Branch Staff') + ')</div>' +
+          '<div style="font-size:11px;color:#334155;margin-top:2px;">Email: ' + escapeHtmlGas_(req.requesterEmail) + '</div>' +
+        '</td>' +
+        '<td style="padding:10px 12px;vertical-align:top;width:45%;border-left:1px solid #cbd5e1;">' +
+          '<div style="font-size:9px;font-weight:bold;color:#475569;text-transform:uppercase;">Dispatch Summary</div>' +
+          '<div style="font-size:11px;color:#334155;margin-top:4px;">Status: <strong>' + escapeHtmlGas_(req.status || 'Pending HQ Review') + '</strong></div>' +
+          '<div style="font-size:11px;color:#334155;margin-top:2px;">Total Line Items: <strong>' + items.length + '</strong></div>' +
+          '<div style="font-size:11px;color:#334155;margin-top:2px;">Total Requested Qty: <strong>' + totalQty + '</strong></div>' +
+          '<div style="font-size:10px;color:#64748b;margin-top:2px;">Created: ' + escapeHtmlGas_(String(req.createdAt || '').split('T')[0] || new Date().toISOString().split('T')[0]) + '</div>' +
+        '</td>' +
+      '</tr>' +
+    '</table>' +
+    '<div style="margin-top:12px;padding:10px 12px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:4px;">' +
+      '<div style="font-size:9px;font-weight:bold;color:#475569;text-transform:uppercase;">Requisition Purpose &amp; Campaign Notes</div>' +
+      '<div style="font-size:11px;color:#0f172a;margin-top:4px;">' + escapeHtmlGas_(req.purpose || 'Branch inventory replenishment') + '</div>' +
+    '</div>' +
+    '<table style="width:100%;border-collapse:collapse;margin-top:14px;border:1px solid #cbd5e1;">' +
+      '<thead>' +
+        '<tr style="background:#1e40af;color:#ffffff;text-align:left;">' +
+          '<th style="padding:8px;font-size:10px;">#</th>' +
+          '<th style="padding:8px;font-size:10px;">MATERIAL DESCRIPTION</th>' +
+          '<th style="padding:8px;font-size:10px;">CATEGORY</th>' +
+          '<th style="padding:8px;font-size:10px;">BRAND / SKU</th>' +
+          '<th style="padding:8px;font-size:10px;text-align:right;">QTY</th>' +
+        '</tr>' +
+      '</thead>' +
+      '<tbody>' + rowsHtml + '</tbody>' +
+    '</table>' +
+    '<div style="margin-top:18px;font-size:9px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:8px;">' +
+      'GELV INC Advertising Supply Chain Portal &bull; Official Branch Requisition Form (' + escapeHtmlGas_(req.id) + ')' +
+    '</div>' +
+    '</body></html>';
+}
+
+function buildBranchRequisitionPdfBlob_(req) {
+  const html = buildBranchRequisitionHtml_(req);
+  const fileName = 'GELV_Branch_Requisition_' + String(req.id || 'SLIP').replace(/[^A-Za-z0-9_-]/g, '_') + '.pdf';
+  return HtmlService.createHtmlOutput(html)
+    .getBlob()
+    .getAs(MimeType.PDF)
+    .setName(fileName);
+}
+
 function apiCreateBranchRequest(payload) {
   if (!payload || !payload.branchName || !payload.requesterEmail || !payload.items || !payload.items.length) {
     return { success: false, error: 'Missing branch requisition details or items.' };
@@ -1307,30 +1390,84 @@ function apiCreateBranchRequest(payload) {
     reason: 'Submitted requisition with ' + newReq.items.length + ' line(s) to ' + HQ_TARGET_EMAIL
   });
 
-  // Dispatch Email to HQ Target Email (jade.gelv8@gmail.com)
+  let pdfBlob = null;
+  let pdfBase64 = '';
+  let pdfFileName = 'GELV_Branch_Requisition_' + newReq.id + '.pdf';
+  try {
+    pdfBlob = buildBranchRequisitionPdfBlob_(newReq);
+    pdfFileName = pdfBlob.getName();
+    pdfBase64 = Utilities.base64Encode(pdfBlob.getBytes());
+  } catch (pdfErr) {
+    Logger.log('PDF generation failed: ' + pdfErr);
+  }
+
+  // Dispatch Email with attached PDF to HQ Target Email (jade.gelv8@gmail.com)
+  let emailSent = false;
+  let emailError = '';
   try {
     const itemLines = newReq.items.map(function (it, idx) {
-      return (idx + 1) + '. ' + it.itemTitle + ' (' + it.category + ') — Qty: ' + it.requestedQuantity + ' ' + (it.unit || 'units');
+      return (idx + 1) + '. ' + it.itemTitle + ' (' + it.category + ') — Qty: ' + it.requestedQuantity;
     }).join('\n');
-    MailApp.sendEmail({
+    const mailOptions = {
       to: HQ_TARGET_EMAIL,
+      replyTo: newReq.requesterEmail,
       subject: '[GELV Requisition ' + newReq.id + '] ' + newReq.branchName + ' (' + newReq.priority + ')',
       body: 'New branch supply requisition submitted:\n\n' +
         'Requisition ID: ' + newReq.id + '\n' +
         'Branch: ' + newReq.branchName + ' (' + newReq.branchCode + ')\n' +
         'Requester: ' + newReq.requesterName + ' <' + newReq.requesterEmail + '> (' + newReq.requesterRole + ')\n' +
         'Required By: ' + newReq.requiredByDate + '\n' +
-        'Purpose: ' + newReq.purpose + '\n\nItems:\n' + itemLines
-    });
+        'Purpose: ' + newReq.purpose + '\n\nItems:\n' + itemLines + '\n\n' +
+        (pdfBlob ? 'Attached PDF Slip: ' + pdfFileName : 'PDF attachment unavailable.')
+    };
+    if (pdfBlob) {
+      mailOptions.attachments = [pdfBlob];
+    }
+    MailApp.sendEmail(mailOptions);
+    emailSent = true;
   } catch (mailErr) {
-    Logger.log('HQ notification email skipped/failed: ' + mailErr);
+    emailError = String(mailErr && mailErr.message ? mailErr.message : mailErr);
+    Logger.log('HQ notification email skipped/failed: ' + emailError);
   }
 
   return {
     success: true,
-    message: 'Branch Requisition ' + newReq.id + ' submitted and dispatched to ' + HQ_TARGET_EMAIL + '!',
+    emailSent: emailSent,
+    emailError: emailError,
+    pdfBase64: pdfBase64,
+    pdfFileName: pdfFileName,
+    message: emailSent
+      ? 'Branch Requisition ' + newReq.id + ' submitted with PDF and emailed to ' + HQ_TARGET_EMAIL + '!'
+      : 'Branch Requisition ' + newReq.id + ' saved and PDF generated, but email dispatch failed: ' + (emailError || 'Check MailApp authorization.'),
     data: newReq
   };
+}
+
+function apiDownloadBranchRequestPdf(sessionCtx, requestId) {
+  const ctx = resolveSessionContext_(sessionCtx);
+  const canViewAll = ctx.isAdmin;
+  const list = readSheetObjects_('BranchRequests').map(hydrateBranchRequest_);
+  const req = list.find(function (r) { return r.id === requestId; });
+  if (!req) {
+    return { success: false, error: 'Requisition not found.' };
+  }
+  if (!canViewAll) {
+    const codeMatch = ctx.branchCode && req.branchCode.toLowerCase() === ctx.branchCode.toLowerCase();
+    const nameMatch = ctx.branchName && req.branchName.toLowerCase() === ctx.branchName.toLowerCase();
+    if (!codeMatch && !nameMatch) {
+      return { success: false, error: 'Unauthorized to access this branch requisition PDF.' };
+    }
+  }
+  try {
+    const pdfBlob = buildBranchRequisitionPdfBlob_(req);
+    return {
+      success: true,
+      pdfBase64: Utilities.base64Encode(pdfBlob.getBytes()),
+      pdfFileName: pdfBlob.getName()
+    };
+  } catch (err) {
+    return { success: false, error: 'Failed to generate PDF: ' + (err && err.message ? err.message : err) };
+  }
 }
 
 function apiAdminUpdateBranchRequest(sessionCtx, requestId, updates) {

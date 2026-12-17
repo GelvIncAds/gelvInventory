@@ -697,7 +697,10 @@
                   : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
               }">${escapeHtml(r.status)}</span>
             </div>
-            <div class="text-slate-400">Requester: <strong class="text-slate-200">${escapeHtml(r.requesterName)}</strong> (${escapeHtml(r.requesterEmail)}) &bull; Required By: ${escapeHtml(r.requiredByDate)}</div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div class="text-slate-400">Requester: <strong class="text-slate-200">${escapeHtml(r.requesterName)}</strong> (${escapeHtml(r.requesterEmail)}) &bull; Required By: ${escapeHtml(r.requiredByDate)}</div>
+              <button type="button" onclick="downloadGasReqPdf('${escapeHtml(r.id)}')" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-blue-300 font-bold border border-slate-700 transition-colors">Download PDF</button>
+            </div>
             <div class="text-slate-300">${escapeHtml(r.purpose)}</div>
             ${r.trackingNumber ? `<div class="text-emerald-300 font-mono">Waybill: ${escapeHtml(r.trackingNumber)} (${escapeHtml(r.courierName || '')})</div>` : ''}
           </div>
@@ -824,6 +827,45 @@
       renderBranchRequestPortal(document.getElementById('main-content'));
     }
 
+    function downloadBase64Pdf(base64, fileName) {
+      if (!base64) return false;
+      try {
+        const byteChars = atob(base64);
+        const byteNumbers = new Array(byteChars.length);
+        for (let i = 0; i < byteChars.length; i++) {
+          byteNumbers[i] = byteChars.charCodeAt(i);
+        }
+        const blob = new Blob([new Uint8Array(byteNumbers)], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName || 'GELV_Branch_Requisition.pdf';
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }, 1200);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function downloadGasReqPdf(reqId) {
+      try {
+        const res = await gasCall('apiDownloadBranchRequestPdf', getSessionCtx(), reqId);
+        if (!res.success || !res.pdfBase64) throw new Error(res.error || 'PDF generation failed.');
+        if (!downloadBase64Pdf(res.pdfBase64, res.pdfFileName)) {
+          throw new Error('Browser blocked PDF download.');
+        }
+        showToast('Downloaded ' + (res.pdfFileName || 'requisition PDF') + '.');
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
     async function submitBranchRequest(e) {
       e.preventDefault();
       if (state.requestCart.length === 0) {
@@ -844,9 +886,12 @@
           items: state.requestCart
         });
         if (!res.success) throw new Error(res.error);
+        if (res.pdfBase64) {
+          downloadBase64Pdf(res.pdfBase64, res.pdfFileName);
+        }
         state.requestCart = [];
         state.requestTab = 'history';
-        showToast(res.message);
+        showToast(res.message, res.emailSent === false);
         await renderBranchRequestPortal(document.getElementById('main-content'));
       } catch (err) {
         showToast(err.message, true);
