@@ -232,6 +232,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th className="py-3.5 px-4">Brand</th>
                   <th className="py-3.5 px-4">Material &amp; SKU</th>
                   <th className="py-3.5 px-4">Category</th>
                   <th className="py-3.5 px-4">Size &amp; Thickness</th>
@@ -258,18 +259,24 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           : ""
                       }`}
                     >
-                      {/* Material Title, Brand, SKU & Short Description */}
+                      {/* Brand Name */}
+                      <td className="py-3.5 px-4 align-middle whitespace-nowrap">
+                        {item.brand ? (
+                          <span className="inline-block bg-slate-100 text-slate-800 text-[11px] font-extrabold px-2.5 py-1 rounded-lg border border-slate-200">
+                            {item.brand}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-400 font-medium">&mdash;</span>
+                        )}
+                      </td>
+
+                      {/* Material Title, SKU & Short Description */}
                       <td className="py-3.5 px-4 align-middle min-w-[240px]">
                         <div className="space-y-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
                               {item.title}
                             </span>
-                            {item.brand && (
-                              <span className="bg-slate-100 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded-md border border-slate-200">
-                                {item.brand}
-                              </span>
-                            )}
                             {item.sku && (
                               <span className="bg-amber-100 text-amber-900 text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border border-amber-200 inline-flex items-center space-x-1">
                                 <Barcode className="w-3 h-3 text-amber-700" />
@@ -285,16 +292,11 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                         </div>
                       </td>
 
-                      {/* Category & Location */}
+                      {/* Category */}
                       <td className="py-3.5 px-4 align-middle whitespace-nowrap">
                         <span className="inline-block bg-slate-900 text-white text-[11px] font-semibold px-2.5 py-1 rounded-lg">
                           {item.category}
                         </span>
-                        {item.location && (
-                          <div className="text-[10px] text-slate-500 mt-1 font-medium">
-                            {item.location}
-                          </div>
-                        )}
                       </td>
 
                       {/* Size & Thickness */}
