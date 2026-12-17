@@ -2179,7 +2179,7 @@ async function startServer() {
           description: "Server-side Google Apps Script backend (Google Sheets DB, Drive JSON provisioning, MailApp HQ/branch dispatch, RBAC & Temp Trainee Clearance)",
         },
         {
-          fileName: "Index.html",
+          fileName: "index.html",
           language: "html",
           description: "Complete Google Apps Script HTML Service UI (Catalog, Branch Request Portal, Profile/Settings, Admin Sub-Strain Console)",
         },

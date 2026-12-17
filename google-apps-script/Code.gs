@@ -139,7 +139,12 @@ const SHEET_SCHEMAS = {
 function doGet(e) {
   getOrInitDb_();
   const params = (e && e.parameter) ? e.parameter : {};
-  const template = HtmlService.createTemplateFromFile('Index');
+  let template;
+  try {
+    template = HtmlService.createTemplateFromFile('index');
+  } catch (_err) {
+    template = HtmlService.createTemplateFromFile('Index');
+  }
   template.initialView = params.view || 'catalog';
   template.initialAdminTab = params.tab || 'employees';
   template.appUrl = ScriptApp.getService().getUrl() || '';

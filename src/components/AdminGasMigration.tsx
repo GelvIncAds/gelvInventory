@@ -222,7 +222,7 @@ export const AdminGasMigration: React.FC = () => {
           <span>Quick Deployment Steps (script.google.com or clasp)</span>
         </div>
         <ol className="list-decimal list-inside space-y-1 text-slate-400 leading-relaxed">
-          <li>Open <span className="text-slate-200 font-semibold">script.google.com</span>, create a new project, enable <span className="font-mono text-slate-200">appsscript.json</span> in Project Settings, and paste <span className="font-mono text-slate-200">appsscript.json</span>, <span className="font-mono text-slate-200">Code.gs</span>, and HTML file <span className="font-mono text-slate-200">Index</span>.</li>
+          <li>Open <span className="text-slate-200 font-semibold">script.google.com</span>, create a new project, enable <span className="font-mono text-slate-200">appsscript.json</span> in Project Settings, and paste <span className="font-mono text-slate-200">appsscript.json</span>, <span className="font-mono text-slate-200">Code.gs</span>, and HTML file <span className="font-mono text-slate-200">index</span>.</li>
           <li>Run <span className="font-mono text-emerald-300">setupGelvDatabase()</span> once from the Apps Script editor to authorize Sheets, Drive, and Mail permissions and auto-create the database workbook.</li>
           <li>Click <span className="text-slate-200 font-semibold">Deploy &rarr; New deployment &rarr; Web app</span> (Execute as: Me) to launch the live Google Apps Script portal.</li>
         </ol>
