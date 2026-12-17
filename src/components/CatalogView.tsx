@@ -310,7 +310,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                                   : "text-emerald-700"
                               }`}
                             >
-                              {item.stock} {item.unit || (item.stock === 1 ? "Unit" : "Units")}
+                              {item.stock}
                             </span>
 
                             {isSoldOut ? (
