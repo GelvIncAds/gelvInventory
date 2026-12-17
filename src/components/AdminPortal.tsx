@@ -168,8 +168,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const [newBrand, setNewBrand] = useState("");
   const [newTitle, setNewTitle] = useState("");
   const [newCategory, setNewCategory] = useState<AdCategory>("Tarpaulin");
-  const [newDimensions, setNewDimensions] = useState("14ft x 48ft");
-  const [newThickness, setNewThickness] = useState("13oz Heavy-Duty");
   const [newImpressions, setNewImpressions] = useState("250000");
   const [newStock, setNewStock] = useState("10");
   const [newLowThreshold, setNewLowThreshold] = useState("5");
@@ -610,8 +608,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
   const handleAddItemSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle || !newThickness) {
-      alert("Please fill in required fields: Title, Material Thickness");
+    if (!newTitle.trim()) {
+      alert("Please fill in required field: Material Title");
       return;
     }
 
@@ -622,10 +620,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       await onAddItem({
         sku: newSku.trim() ? newSku.trim().toUpperCase() : undefined,
         brand: newBrand.trim() ? newBrand.trim() : undefined,
-        title: newTitle,
+        title: newTitle.trim(),
         category: newCategory,
-        dimensions: newDimensions,
-        thickness: newThickness,
         dailyPrice: 0,
         dailyImpressions: Number(newImpressions) || 100000,
         stock: Number(newStock),
@@ -639,7 +635,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       setNewSku("");
       setNewBrand("");
       setNewTitle("");
-      setNewThickness("13oz Heavy-Duty");
       setNewLowThreshold("5");
       setNewCriticalThreshold("2");
       setNewDescription("");
@@ -1199,22 +1194,28 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           </div>
                         </td>
 
-                        {/* 2. Category & Specs */}
+                        {/* 2. Category */}
                         <td className="p-3.5">
                           <span className="inline-block px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-800 font-bold text-[11px] border border-slate-200">
                             {item.category}
                           </span>
-                          <div className="text-[10px] text-slate-400 mt-1">
-                            {item.dimensions || "Standard Size"}
-                          </div>
+                          {item.dimensions && (
+                            <div className="text-[10px] text-slate-400 mt-1">
+                              {item.dimensions}
+                            </div>
+                          )}
                         </td>
 
                         {/* 3. Material Thickness */}
                         <td className="p-3.5">
-                          <div className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-900 font-extrabold text-xs border border-blue-200">
-                            <Layers className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                            <span>{item.thickness || "Standard"}</span>
-                          </div>
+                          {item.thickness ? (
+                            <div className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-900 font-extrabold text-xs border border-blue-200">
+                              <Layers className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                              <span>{item.thickness}</span>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-slate-400">&mdash;</span>
+                          )}
                         </td>
 
                         {/* 4. Live Available Stock & Per-Item Threshold */}
@@ -1374,7 +1375,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         <div className="bg-white text-slate-900 rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm max-w-3xl mx-auto space-y-6">
           <div>
             <h2 className="text-xl font-bold text-slate-900">Add New Material to Database</h2>
-            <p className="text-xs text-slate-500">Insert a new printing media substrate, dimensions, and live stock units directly into the database.</p>
+            <p className="text-xs text-slate-500">Insert a new printing media substrate and live stock units directly into the database.</p>
           </div>
 
           <form onSubmit={handleAddItemSubmit} className="space-y-4 text-xs">
@@ -1440,30 +1441,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder="e.g. Heavy-Duty Outdoor Tarpaulin (15oz)"
-                  className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">Dimensions / Roll Specs *</label>
-                <input
-                  type="text"
-                  required
-                  value={newDimensions}
-                  onChange={(e) => setNewDimensions(e.target.value)}
-                  placeholder="e.g. 10ft x 20ft or 3.2m x 50m Roll"
-                  className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">Thickness / Substrate Weight *</label>
-                <input
-                  type="text"
-                  required
-                  value={newThickness}
-                  onChange={(e) => setNewThickness(e.target.value)}
-                  placeholder="e.g. 13oz, 15oz, 300gsm, 80 microns, 0.5mm"
                   className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
@@ -2571,8 +2548,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 </h4>
                 <div className="flex items-center space-x-3 text-xs text-slate-600 mt-1">
                   <span>Current DB Stock: <strong className="text-slate-900 font-mono">{calibratingItem.stock} units</strong></span>
-                  <span>&bull;</span>
-                  <span>Dimensions: <strong className="text-slate-900">{calibratingItem.dimensions || "Standard"}</strong></span>
+                  {calibratingItem.dimensions && (
+                    <>
+                      <span>&bull;</span>
+                      <span>Dimensions: <strong className="text-slate-900">{calibratingItem.dimensions}</strong></span>
+                    </>
+                  )}
                 </div>
               </div>
             </div>

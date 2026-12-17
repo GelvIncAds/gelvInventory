@@ -869,8 +869,12 @@ async function startServer() {
           title: productName,
           category: safeCategory as AdItem["category"],
           location: rawRow.location ? String(rawRow.location).trim() : "Sucat Door 11 (Main HQ)",
-          dimensions: rawRow.dimensions ? String(rawRow.dimensions).trim() : "Standard Specs",
-          thickness: rawRow.thickness ? String(rawRow.thickness).trim() : "Standard Thickness",
+          ...(rawRow.dimensions && String(rawRow.dimensions).trim()
+            ? { dimensions: String(rawRow.dimensions).trim() }
+            : {}),
+          ...(rawRow.thickness && String(rawRow.thickness).trim()
+            ? { thickness: String(rawRow.thickness).trim() }
+            : {}),
           unit: rawRow.unit ? String(rawRow.unit).trim() : "rolls",
           dailyImpressions: 100000,
           dailyPrice: typeof rawRow.dailyPrice === "number" && Number.isFinite(rawRow.dailyPrice) ? rawRow.dailyPrice : 0,
@@ -966,8 +970,8 @@ async function startServer() {
       category,
       location: location ? String(location).trim() : undefined,
       city: city ? String(city).trim() : undefined,
-      dimensions: dimensions || "Standard Specs",
-      thickness: thickness || "Standard Thickness",
+      ...(dimensions && String(dimensions).trim() ? { dimensions: String(dimensions).trim() } : {}),
+      ...(thickness && String(thickness).trim() ? { thickness: String(thickness).trim() } : {}),
       unit: unit ? String(unit).trim() : undefined,
       dailyImpressions: Number(dailyImpressions) || 100000,
       dailyPrice: dailyPrice !== undefined ? Number(dailyPrice) : 0,

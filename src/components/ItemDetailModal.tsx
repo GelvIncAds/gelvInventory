@@ -108,10 +108,12 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
               <p className="text-sm text-slate-700 leading-relaxed">{item.description}</p>
               
               <div className="pt-2 flex flex-wrap gap-3 text-xs font-medium text-slate-600">
-                <div className="bg-slate-100 px-3 py-1.5 rounded-lg flex items-center space-x-1.5">
-                  <Ruler className="w-4 h-4 text-blue-600" />
-                  <span><strong className="text-slate-900">Dimensions:</strong> {item.dimensions}</span>
-                </div>
+                {item.dimensions && (
+                  <div className="bg-slate-100 px-3 py-1.5 rounded-lg flex items-center space-x-1.5">
+                    <Ruler className="w-4 h-4 text-blue-600" />
+                    <span><strong className="text-slate-900">Dimensions:</strong> {item.dimensions}</span>
+                  </div>
+                )}
                 {item.thickness && (
                   <div className="bg-indigo-50 border border-indigo-100 px-3 py-1.5 rounded-lg flex items-center space-x-1.5 text-indigo-900">
                     <Layers className="w-4 h-4 text-indigo-600" />
@@ -125,17 +127,19 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
               </div>
             </div>
 
-            {/* Material Size (Feet) & Stock Status card */}
+            {/* Material Category / Specs & Stock Status card */}
             <div className="bg-slate-900 text-white rounded-2xl p-4 flex flex-col justify-between space-y-3 shadow-lg">
               <div>
                 <div className="flex items-center space-x-1.5 text-xs text-slate-400 font-medium mb-1">
                   <Ruler className="w-3.5 h-3.5 text-blue-400" />
-                  <span>Material Size (Feet)</span>
+                  <span>{item.dimensions ? "Material Size (Feet)" : "Substrate Category"}</span>
                 </div>
                 <span className="text-xl sm:text-2xl font-extrabold text-blue-400 block leading-tight">
-                  {item.dimensions}
+                  {item.dimensions || item.category}
                 </span>
-                <span className="text-[10px] text-slate-400 block mt-1">Physical Substrate Specifications</span>
+                <span className="text-[10px] text-slate-400 block mt-1">
+                  {item.dimensions ? "Physical Substrate Specifications" : (item.brand || "GELV Inventory Item")}
+                </span>
               </div>
 
               <div className="border-t border-slate-800 pt-3">

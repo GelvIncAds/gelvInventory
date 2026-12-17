@@ -26,7 +26,7 @@ export interface AdItem {
   category: AdCategory;
   location?: string;
   city?: string;
-  dimensions: string;
+  dimensions?: string;
   thickness?: string;
   dailyImpressions: number;
   dailyPrice?: number;
