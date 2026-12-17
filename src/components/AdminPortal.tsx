@@ -1367,6 +1367,19 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               </tbody>
             </table>
           </div>
+
+          {/* Floating Bottom-Right Action Button */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveAdminTab("add");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            className="fixed bottom-6 right-6 z-40 px-5 py-3.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs sm:text-sm rounded-2xl shadow-2xl border border-amber-300/70 flex items-center space-x-2 transition-all hover:scale-105 active:scale-95"
+          >
+            <Plus className="w-4 h-4 stroke-[2.5]" />
+            <span>Add a stock manually</span>
+          </button>
         </div>
       )}
 
@@ -2989,7 +3002,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
       {/* FLOATING ACTION TOAST FEEDBACK */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-950 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-800 flex items-center space-x-3 animate-in fade-in slide-in-from-bottom-5 duration-200 max-w-md">
+        <div
+          className={`fixed ${
+            activeAdminTab === "stock" ? "bottom-24" : "bottom-6"
+          } right-6 z-50 bg-slate-950 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-800 flex items-center space-x-3 animate-in fade-in slide-in-from-bottom-5 duration-200 max-w-md`}
+        >
           <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
             <CheckCircle2 className="w-5 h-5" />
           </div>
