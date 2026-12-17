@@ -926,7 +926,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
       {/* Main Tab Content: ENHANCED DIRECT DATABASE STOCK & RECALIBRATION EDITOR */}
       {activeAdminTab === "stock" && (
-        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-6">
+        <div className="bg-white text-slate-900 rounded-3xl border border-slate-200 p-6 shadow-sm space-y-6">
           {/* Header */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5">
             <div>
@@ -1031,7 +1031,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 placeholder="Search material, SKU, brand, category..."
                 value={stockSearchQuery}
                 onChange={(e) => setStockSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+                className="w-full pl-9 pr-3 py-2 bg-white text-black placeholder:text-slate-400 border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
               />
               {stockSearchQuery && (
                 <button
@@ -1049,7 +1049,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               <select
                 value={stockCategoryFilter}
                 onChange={(e) => setStockCategoryFilter(e.target.value)}
-                className="py-2 px-3 bg-white border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500"
+                className="py-2 px-3 bg-white text-black border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500"
               >
                 <option value="All">All Categories</option>
                 <option value="Tarpaulin">Tarpaulin</option>
@@ -1067,7 +1067,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               <select
                 value={stockStatusFilter}
                 onChange={(e) => setStockStatusFilter(e.target.value as any)}
-                className="py-2 px-3 bg-white border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500"
+                className="py-2 px-3 bg-white text-black border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500"
               >
                 <option value="All">All Stock Levels</option>
                 <option value="Critical">Critical Condition / Sold Out</option>
@@ -1080,7 +1080,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               <select
                 value={stockSortBy}
                 onChange={(e) => setStockSortBy(e.target.value as any)}
-                className="py-2 px-3 bg-white border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500"
+                className="py-2 px-3 bg-white text-black border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500"
               >
                 <option value="stock-asc">Stock: Low &rarr; High</option>
                 <option value="stock-desc">Stock: High &rarr; Low</option>
@@ -1278,7 +1278,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                                 min="0"
                                 value={currentVal}
                                 onChange={(e) => handleStockInputChange(item.id, parseInt(e.target.value) || 0)}
-                                className="w-14 py-1 px-1 text-center font-extrabold text-xs border rounded-lg border-slate-300 focus:border-amber-500 outline-none bg-white font-mono"
+                                className="w-14 py-1 px-1 text-center font-extrabold text-xs border rounded-lg border-slate-300 focus:border-amber-500 outline-none bg-white text-black font-mono"
                               />
 
                               <button
@@ -1371,7 +1371,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
       {/* Add New Material Tab */}
       {activeAdminTab === "add" && (
-        <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm max-w-3xl mx-auto space-y-6">
+        <div className="bg-white text-slate-900 rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm max-w-3xl mx-auto space-y-6">
           <div>
             <h2 className="text-xl font-bold text-slate-900">Add New Material to Database</h2>
             <p className="text-xs text-slate-500">Insert a new printing media substrate, dimensions, and live stock units directly into the database.</p>
@@ -1392,7 +1392,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   value={newSku}
                   onChange={(e) => setNewSku(e.target.value)}
                   placeholder="e.g. TARP-13OZ-10X164"
-                  className="w-full p-2.5 border rounded-xl font-mono text-xs uppercase tracking-wider font-bold outline-none focus:ring-2 focus:ring-amber-500 bg-slate-50/50 focus:bg-white placeholder:normal-case placeholder:font-normal placeholder:tracking-normal"
+                  className="w-full p-2.5 border border-slate-300 rounded-xl font-mono text-xs uppercase tracking-wider font-bold text-black placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-amber-500 bg-slate-50/50 focus:bg-white placeholder:normal-case placeholder:font-normal placeholder:tracking-normal"
                 />
               </div>
 
@@ -1409,7 +1409,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   value={newBrand}
                   onChange={(e) => setNewBrand(e.target.value)}
                   placeholder="e.g. 3M, Avery, Starflex, Roland"
-                  className="w-full p-2.5 border rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500 bg-slate-50/50 focus:bg-white"
+                  className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-amber-500 bg-slate-50/50 focus:bg-white"
                 />
               </div>
 
@@ -1418,7 +1418,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 <select
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value as AdCategory)}
-                  className="w-full p-2.5 border rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500 bg-white"
+                  className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black outline-none focus:ring-2 focus:ring-amber-500 bg-white"
                 >
                   <option value="Tarpaulin">Tarpaulin</option>
                   <option value="Panaflex">Panaflex</option>
@@ -1440,7 +1440,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder="e.g. Heavy-Duty Outdoor Tarpaulin (15oz)"
-                  className="w-full p-2.5 border rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
 
@@ -1452,7 +1452,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   value={newDimensions}
                   onChange={(e) => setNewDimensions(e.target.value)}
                   placeholder="e.g. 10ft x 20ft or 3.2m x 50m Roll"
-                  className="w-full p-2.5 border rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
 
@@ -1464,7 +1464,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   value={newThickness}
                   onChange={(e) => setNewThickness(e.target.value)}
                   placeholder="e.g. 13oz, 15oz, 300gsm, 80 microns, 0.5mm"
-                  className="w-full p-2.5 border rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
 
@@ -1477,7 +1477,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   value={newStock}
                   onChange={(e) => setNewStock(e.target.value)}
                   placeholder="10"
-                  className="w-full p-2.5 border rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
 
@@ -1490,7 +1490,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   value={newLowThreshold}
                   onChange={(e) => setNewLowThreshold(e.target.value)}
                   placeholder="5"
-                  className="w-full p-2.5 border rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
 
@@ -1503,7 +1503,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   value={newCriticalThreshold}
                   onChange={(e) => setNewCriticalThreshold(e.target.value)}
                   placeholder="2"
-                  className="w-full p-2.5 border rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
 
@@ -1514,7 +1514,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   value={newImageUrl}
                   onChange={(e) => setNewImageUrl(e.target.value)}
                   placeholder="https://images.unsplash.com/..."
-                  className="w-full p-2.5 border rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
             </div>
@@ -1526,7 +1526,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 value={newDescription}
                 onChange={(e) => setNewDescription(e.target.value)}
                 placeholder="High-tensile heavy-duty flex tarpaulin printed with solvent weather-proof UV inks..."
-                className="w-full p-2.5 border rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500"
+                className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500"
               />
             </div>
 
@@ -2315,7 +2315,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           <select
                             value={notifyShippingStatus}
                             onChange={(e: any) => setNotifyShippingStatus(e.target.value)}
-                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="w-full px-3 py-2 bg-white text-black border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
                           >
                             <option value="Preparing for Dispatch">📦 Preparing for Dispatch (HQ Warehouse)</option>
                             <option value="Shipped Out & En Route">🚚 Shipped Out &amp; En Route</option>
@@ -2332,7 +2332,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                             type="date"
                             value={notifyETA}
                             onChange={(e) => setNotifyETA(e.target.value)}
-                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="w-full px-3 py-2 bg-white text-black border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
                           />
                         </div>
 
@@ -2343,13 +2343,13 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           <select
                             value={notifyCourier}
                             onChange={(e) => setNotifyCourier(e.target.value)}
-                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="w-full px-3 py-2 bg-white text-black border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
                           >
                             <option value="GELV Logistics Fleet (Van #1 - Paranaque)">GELV Logistics Fleet (Van #1 - Paranaque)</option>
                             <option value="GELV Logistics Fleet (Van #4 - Rizal/East)">GELV Logistics Fleet (Van #4 - Rizal/East)</option>
                             <option value="Lalamove 4-Wheel MPV Fleet">Lalamove 4-Wheel MPV Fleet</option>
                             <option value="Grab Express High-Capacity Delivery">Grab Express High-Capacity Delivery</option>
-                            <option value="J&T Express Commercial Cargo">J&T Express Commercial Cargo</option>
+                            <option value="J&T Express Commercial Cargo">J&amp;T Express Commercial Cargo</option>
                             <option value="Branch Designated Courier Pickup">Branch Designated Courier Pickup</option>
                             <option value="Other">Other / Custom Logistics</option>
                           </select>
@@ -2364,7 +2364,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                             value={notifyTracking}
                             onChange={(e) => setNotifyTracking(e.target.value)}
                             placeholder="e.g. TRK-GELV-88210"
-                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono font-bold focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="w-full px-3 py-2 bg-white text-black placeholder:text-slate-400 border border-slate-300 rounded-xl text-xs font-mono font-bold focus:ring-2 focus:ring-blue-500 outline-none"
                           />
                         </div>
                       </div>
@@ -2379,7 +2379,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                             value={notifyCustomCourier}
                             onChange={(e) => setNotifyCustomCourier(e.target.value)}
                             placeholder="e.g. Independent Transport Lead - Mario (0917-123-4567)"
-                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="w-full px-3 py-2 bg-white text-black placeholder:text-slate-400 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 outline-none"
                           />
                         </div>
                       )}
@@ -2430,7 +2430,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         type="text"
                         value={notifySubject}
                         onChange={(e) => setNotifySubject(e.target.value)}
-                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                        className="w-full px-3 py-2 bg-white text-black placeholder:text-slate-400 border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
                         required
                       />
                     </div>
@@ -2443,7 +2443,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         rows={4}
                         value={notifyMessage}
                         onChange={(e) => setNotifyMessage(e.target.value)}
-                        className="w-full p-3 bg-white border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 outline-none leading-relaxed"
+                        className="w-full p-3 bg-white text-black placeholder:text-slate-400 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 outline-none leading-relaxed"
                         required
                       />
                     </div>
@@ -2641,7 +2641,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         min="1"
                         value={addQty}
                         onChange={(e) => setAddQty(Math.max(1, parseInt(e.target.value) || 1))}
-                        className="w-24 p-2.5 text-center font-extrabold text-base border-2 rounded-xl border-emerald-300 focus:border-emerald-500 outline-none text-emerald-800"
+                        className="w-24 p-2.5 text-center font-extrabold text-base border-2 rounded-xl border-emerald-300 focus:border-emerald-500 outline-none bg-white text-black"
                       />
                       <div className="flex flex-wrap gap-1.5 flex-1">
                         {[1, 2, 5, 10, 20, 50, 100].map((preset) => (
@@ -2718,7 +2718,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         max={calibratingItem.stock}
                         value={removeQty}
                         onChange={(e) => setRemoveQty(Math.max(1, parseInt(e.target.value) || 1))}
-                        className="w-24 p-2.5 text-center font-extrabold text-base border-2 rounded-xl border-rose-300 focus:border-rose-500 outline-none text-rose-800"
+                        className="w-24 p-2.5 text-center font-extrabold text-base border-2 rounded-xl border-rose-300 focus:border-rose-500 outline-none bg-white text-black"
                       />
                       <div className="flex flex-wrap gap-1.5 flex-1">
                         {[1, 2, 5, 10, 20, 50].map((preset) => (
@@ -2794,7 +2794,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         min="0"
                         value={recalibrateValue}
                         onChange={(e) => setRecalibrateValue(Math.max(0, parseInt(e.target.value) || 0))}
-                        className="w-28 p-2.5 text-center font-extrabold text-lg border-2 rounded-xl border-amber-400 focus:border-amber-500 outline-none text-slate-900 font-mono"
+                        className="w-28 p-2.5 text-center font-extrabold text-lg border-2 rounded-xl border-amber-400 focus:border-amber-500 outline-none bg-white text-black font-mono"
                       />
                       <div className="flex flex-wrap gap-1.5 flex-1">
                         <button
@@ -2881,7 +2881,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                       min="0"
                       value={calibratingLowThreshold}
                       onChange={(e) => setCalibratingLowThreshold(Math.max(0, parseInt(e.target.value) || 0))}
-                      className="w-full p-2 border border-amber-300 rounded-xl font-mono font-bold text-slate-900 bg-white outline-none focus:ring-2 focus:ring-amber-500"
+                      className="w-full p-2 border border-amber-300 rounded-xl font-mono font-bold text-black bg-white outline-none focus:ring-2 focus:ring-amber-500"
                     />
                   </div>
                   <div>
@@ -2896,7 +2896,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           Math.min(calibratingLowThreshold, Math.max(0, parseInt(e.target.value) || 0))
                         )
                       }
-                      className="w-full p-2 border border-rose-300 rounded-xl font-mono font-bold text-slate-900 bg-white outline-none focus:ring-2 focus:ring-rose-500"
+                      className="w-full p-2 border border-rose-300 rounded-xl font-mono font-bold text-black bg-white outline-none focus:ring-2 focus:ring-rose-500"
                     />
                   </div>
                 </div>
@@ -2910,7 +2910,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   placeholder="e.g. Verified by Warehouse Admin on Bay 3, PO #8821"
                   value={customReason}
                   onChange={(e) => setCustomReason(e.target.value)}
-                  className="w-full p-2.5 border border-slate-200 rounded-xl text-xs font-medium outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full p-2.5 border border-slate-300 rounded-xl text-xs font-medium bg-white text-black placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
 
