@@ -1470,6 +1470,58 @@ function apiDownloadBranchRequestPdf(sessionCtx, requestId) {
   }
 }
 
+function apiSendBranchRequestEmail(sessionCtx, emailPayload) {
+  const ctx = resolveSessionContext_(sessionCtx);
+  const reqId = emailPayload && emailPayload.requestId ? String(emailPayload.requestId) : '';
+  const list = readSheetObjects_('BranchRequests').map(hydrateBranchRequest_);
+  const req = list.find(function (r) { return r.id === reqId; });
+  if (!req) {
+    return { success: false, error: 'Requisition not found.' };
+  }
+  if (!ctx.isAdmin) {
+    const codeMatch = ctx.branchCode && req.branchCode.toLowerCase() === ctx.branchCode.toLowerCase();
+    const nameMatch = ctx.branchName && req.branchName.toLowerCase() === ctx.branchName.toLowerCase();
+    const emailMatch = ctx.email && req.requesterEmail && req.requesterEmail.toLowerCase() === ctx.email.toLowerCase();
+    if (!codeMatch && !nameMatch && !emailMatch) {
+      return { success: false, error: 'Unauthorized to email this branch requisition.' };
+    }
+  }
+
+  const toEmail = String((emailPayload && emailPayload.to) || HQ_TARGET_EMAIL).trim();
+  if (!toEmail || toEmail.indexOf('@') === -1) {
+    return { success: false, error: 'A valid recipient email address is required.' };
+  }
+  const ccEmail = emailPayload && emailPayload.cc ? String(emailPayload.cc).trim() : '';
+  const subject = String((emailPayload && emailPayload.subject) || ('[GELV Requisition ' + req.id + '] ' + req.branchName + ' (' + (req.priority || 'Normal') + ')')).trim();
+  const body = String((emailPayload && emailPayload.body) || ('Requisition ' + req.id + ' from ' + req.branchName)).trim();
+
+  try {
+    const pdfBlob = buildBranchRequisitionPdfBlob_(req);
+    const mailOptions = {
+      to: toEmail,
+      replyTo: req.requesterEmail || toEmail,
+      subject: subject,
+      body: body,
+      attachments: [pdfBlob]
+    };
+    if (ccEmail && ccEmail.indexOf('@') !== -1) {
+      mailOptions.cc = ccEmail;
+    }
+    MailApp.sendEmail(mailOptions);
+    return {
+      success: true,
+      to: toEmail,
+      pdfFileName: pdfBlob.getName(),
+      message: 'Requisition ' + req.id + ' with PDF sent to ' + toEmail + '.'
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: 'Gmail/MailApp send failed: ' + (err && err.message ? err.message : err)
+    };
+  }
+}
+
 function apiAdminUpdateBranchRequest(sessionCtx, requestId, updates) {
   const ctx = assertAdminSubStrain_(sessionCtx, false);
   const list = readSheetObjects_('BranchRequests').map(hydrateBranchRequest_);

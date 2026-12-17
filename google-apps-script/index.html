@@ -131,6 +131,8 @@
       inStockOnly: false,
       requestTab: 'form',
       requestCart: [],
+      lastSubmittedReq: null,
+      gmailSentIds: {},
       empSearch: '',
       empBranchFilter: 'All',
       empStatusFilter: 'All',
@@ -671,7 +673,7 @@
           <div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs">
             <div>
               <div class="font-bold text-white">${escapeHtml(c.itemTitle)}</div>
-              <div class="text-slate-400">${escapeHtml(c.category)} &bull; Qty: <strong class="text-blue-300">${c.requestedQuantity} ${escapeHtml(c.unit || 'rolls')}</strong></div>
+              <div class="text-slate-400">${escapeHtml(c.category)}${c.brand ? ` &bull; ${escapeHtml(c.brand)}` : ''}${c.sku ? ` &bull; <span class="font-mono">${escapeHtml(c.sku)}</span>` : ''} &bull; Qty: <strong class="text-blue-300">${c.requestedQuantity}</strong></div>
             </div>
             <button type="button" onclick="removeCartItem(${idx})" class="text-rose-400 hover:text-rose-300 font-bold">Remove</button>
           </div>
@@ -682,36 +684,63 @@
             canViewAll ? 'No branch requisitions found.' : 'Sign in with your branch account or submit a requisition to view your branch tracker.'
           }</div>`
         : state.branchRequests.map((r) => `
-          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 space-y-2 text-xs">
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 space-y-2.5 text-xs">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center space-x-2">
                 <span class="font-mono font-black text-blue-400">${escapeHtml(r.id)}</span>
                 <span class="font-bold text-white">${escapeHtml(r.branchName)} (${escapeHtml(r.branchCode)})</span>
-                <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-semibold">${escapeHtml(r.priority)}</span>
+                <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-semibold">${escapeHtml(r.priority || 'Normal')}</span>
               </div>
-              <span class="px-2.5 py-1 rounded-lg font-bold ${
-                r.status === 'Approved & Dispatched' || r.status === 'Completed'
-                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                  : r.status === 'Declined'
-                  ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
-                  : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-              }">${escapeHtml(r.status)}</span>
+              <div class="flex items-center space-x-2">
+                ${state.gmailSentIds[r.id] ? `<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold">Sent via Gmail</span>` : ''}
+                <span class="px-2.5 py-1 rounded-lg font-bold ${
+                  r.status === 'Approved & Dispatched' || r.status === 'Completed'
+                    ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                    : r.status === 'Declined'
+                    ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                    : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                }">${escapeHtml(r.status)}</span>
+              </div>
             </div>
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <div class="text-slate-400">Requester: <strong class="text-slate-200">${escapeHtml(r.requesterName)}</strong> (${escapeHtml(r.requesterEmail)}) &bull; Required By: ${escapeHtml(r.requiredByDate)}</div>
-              <button type="button" onclick="downloadGasReqPdf('${escapeHtml(r.id)}')" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-blue-300 font-bold border border-slate-700 transition-colors">Download PDF</button>
-            </div>
+            <div class="text-slate-400">Requester: <strong class="text-slate-200">${escapeHtml(r.requesterName)}</strong> (${escapeHtml(r.requesterEmail)}) &bull; Required By: ${escapeHtml(r.requiredByDate)}</div>
             <div class="text-slate-300">${escapeHtml(r.purpose)}</div>
             ${r.trackingNumber ? `<div class="text-emerald-300 font-mono">Waybill: ${escapeHtml(r.trackingNumber)} (${escapeHtml(r.courierName || '')})</div>` : ''}
+            <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-800/80">
+              <button type="button" onclick="openGasGmailConfirmModal('${escapeHtml(r.id)}')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold transition-colors">Send via Gmail (PDF)</button>
+              <button type="button" onclick="downloadGasReqPdf('${escapeHtml(r.id)}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-blue-300 font-bold border border-slate-700 transition-colors">Download PDF</button>
+            </div>
           </div>
         `).join('');
+
+      const lastReq = state.lastSubmittedReq;
+      const successCardHtml = lastReq ? `
+        <div class="bg-emerald-950/50 border border-emerald-500/40 rounded-3xl p-6 space-y-4 text-xs">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 class="text-base font-black text-emerald-200">Requisition Submitted &amp; PDF Generated!</h2>
+              <p class="text-emerald-300/90 mt-0.5">Ref: <span class="font-mono font-bold">${escapeHtml(lastReq.id)}</span> &bull; Priority: ${escapeHtml(lastReq.priority || 'Normal')}</p>
+            </div>
+            <button type="button" onclick="state.lastSubmittedReq=null;renderBranchRequestPortal(document.getElementById('main-content'))" class="text-emerald-300 hover:text-white underline font-bold">Dismiss</button>
+          </div>
+          <div class="bg-slate-950/70 border border-emerald-500/20 rounded-2xl p-4 space-y-1 text-slate-200">
+            <div>Branch: <strong>${escapeHtml(lastReq.branchName)} (${escapeHtml(lastReq.branchCode)})</strong></div>
+            <div>Requester: ${escapeHtml(lastReq.requesterName)} (${escapeHtml(lastReq.requesterEmail)}) &bull; Items: <strong>${(lastReq.items || []).length}</strong></div>
+            <div>Email Status: <strong class="${state.gmailSentIds[lastReq.id] ? 'text-emerald-300' : 'text-amber-300'}">${state.gmailSentIds[lastReq.id] ? 'Sent with PDF to jade.gelv8@gmail.com' : 'Ready to confirm & send to jade.gelv8@gmail.com'}</strong></div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="downloadGasReqPdf('${escapeHtml(lastReq.id)}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">Download PDF Slip</button>
+            <button type="button" onclick="openGasGmailConfirmModal('${escapeHtml(lastReq.id)}')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold">${state.gmailSentIds[lastReq.id] ? 'Resend via Gmail (jade.gelv8@gmail.com)' : 'Send via Gmail (jade.gelv8@gmail.com)'}</button>
+            <button type="button" onclick="setRequestSubTab('history')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold border border-slate-700">View in Tracker</button>
+          </div>
+        </div>
+      ` : '';
 
       container.innerHTML = `
         <div class="space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-4 bg-slate-900 border border-slate-800 rounded-3xl p-6">
             <div>
               <h1 class="text-xl sm:text-2xl font-black text-white">Branch Supply Requisition Portal</h1>
-              <p class="text-xs text-slate-400 mt-1">Dispatches automated requisitions directly to HQ (<span class="text-blue-400 font-mono">jade.gelv8@gmail.com</span>)</p>
+              <p class="text-xs text-slate-400 mt-1">Generates PDF slips &amp; sends requisitions directly to HQ (<span class="text-blue-400 font-mono">jade.gelv8@gmail.com</span>)</p>
             </div>
             <div class="flex space-x-2 text-xs">
               <button onclick="setRequestSubTab('form')" class="px-4 py-2 rounded-xl font-bold ${state.requestTab === 'form' ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300'}">New Requisition</button>
@@ -720,8 +749,9 @@
           </div>
 
           ${state.requestTab === 'form' ? `
+            ${successCardHtml}
             <form onsubmit="submitBranchRequest(event)" class="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-5 text-xs">
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div>
                   <label class="block text-slate-300 font-bold mb-1.5">Requesting Branch *</label>
                   <select id="req-branch" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white">${branchOptions}</select>
@@ -731,10 +761,18 @@
                   <input id="req-date" type="date" required value="${new Date(Date.now() + 5 * 86400000).toISOString().split('T')[0]}" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white" />
                 </div>
                 <div>
+                  <label class="block text-slate-300 font-bold mb-1.5">Priority *</label>
+                  <select id="req-priority" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white font-semibold">
+                    <option value="Normal">Normal</option>
+                    <option value="High Priority">High Priority</option>
+                    <option value="Emergency Restock">Emergency Restock</option>
+                  </select>
+                </div>
+                <div>
                   <label class="block text-slate-300 font-bold mb-1.5">Requester Name *</label>
                   <input id="req-name" type="text" required value="${escapeHtml(state.user ? state.user.name : '')}" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white" />
                 </div>
-                <div>
+                <div class="sm:col-span-2">
                   <label class="block text-slate-300 font-bold mb-1.5">Requester Email *</label>
                   <input id="req-email" type="email" required value="${escapeHtml(state.user ? state.user.email : '')}" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white" />
                 </div>
@@ -746,11 +784,13 @@
 
               <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-4 space-y-3">
                 <div class="font-bold text-slate-200">Add Requisition Line Item</div>
-                <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                <div class="grid grid-cols-1 sm:grid-cols-6 gap-2">
                   <select id="req-custom-cat" class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-white">
                     ${VALID_CATEGORIES.filter((c) => c !== 'All').map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
                   </select>
                   <input id="req-custom-title" type="text" placeholder="Material title (or pick from DB)" class="sm:col-span-2 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-white" />
+                  <input id="req-custom-brand" type="text" placeholder="Brand (optional)" class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-white" />
+                  <input id="req-custom-sku" type="text" placeholder="SKU (optional)" class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-white font-mono uppercase" />
                   <div class="flex space-x-2">
                     <input id="req-custom-qty" type="number" min="1" value="2" class="w-20 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-white" />
                     <button type="button" onclick="addCartItem()" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl px-3 py-2">Add</button>
@@ -766,7 +806,7 @@
               </div>
 
               <div class="flex justify-end">
-                <button type="submit" class="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold shadow-lg">Submit Requisition to HQ</button>
+                <button type="submit" class="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold shadow-lg">Submit Requisition &amp; Generate PDF</button>
               </div>
             </form>
           ` : `
@@ -792,6 +832,8 @@
     function addCartItem() {
       const cat = document.getElementById('req-custom-cat').value;
       const title = document.getElementById('req-custom-title').value.trim();
+      const brand = (document.getElementById('req-custom-brand') ? document.getElementById('req-custom-brand').value : '').trim();
+      const sku = (document.getElementById('req-custom-sku') ? document.getElementById('req-custom-sku').value : '').trim().toUpperCase();
       const qty = Number(document.getElementById('req-custom-qty').value || 1);
       if (!title) {
         showToast('Enter a material name before adding.', true);
@@ -801,6 +843,8 @@
         itemId: 'custom-' + Date.now(),
         itemTitle: title,
         category: cat,
+        brand: brand,
+        sku: sku,
         requestedQuantity: qty,
         unit: 'rolls',
         isCustom: true
@@ -816,6 +860,8 @@
         itemId: item.id,
         itemTitle: item.title,
         category: item.category,
+        brand: item.brand || '',
+        sku: item.sku || '',
         requestedQuantity: Number(document.getElementById('req-custom-qty').value || 1),
         unit: item.unit || 'rolls'
       });
@@ -866,6 +912,109 @@
       }
     }
 
+    function buildGasReqEmailBody(req) {
+      const itemsText = (req.items || []).map((it, idx) =>
+        (idx + 1) + '. ' + it.itemTitle + ' [' + (it.category || 'General') + '] — Qty: ' + it.requestedQuantity
+      ).join('\n');
+      return 'GELV INC ADVERTISING — BRANCH SUPPLY REQUISITION\n\n' +
+        'Requisition ID: ' + req.id + '\n' +
+        'Branch: ' + req.branchName + ' (' + (req.branchCode || '') + ')\n' +
+        'Priority: ' + (req.priority || 'Normal') + '\n' +
+        'Requester: ' + req.requesterName + ' <' + req.requesterEmail + '> (' + (req.requesterRole || 'Branch Staff') + ')\n' +
+        'Required By: ' + (req.requiredByDate || 'N/A') + '\n' +
+        'Purpose: ' + (req.purpose || 'Branch inventory replenishment') + '\n\n' +
+        'Requested Items:\n' + itemsText + '\n\n' +
+        'Attached PDF: GELV_Branch_Requisition_' + req.id + '.pdf';
+    }
+
+    function openGasGmailConfirmModal(reqId) {
+      const req = (state.lastSubmittedReq && state.lastSubmittedReq.id === reqId)
+        ? state.lastSubmittedReq
+        : state.branchRequests.find((r) => r.id === reqId);
+      if (!req) {
+        showToast('Requisition details not found.', true);
+        return;
+      }
+      const subject = '[GELV Requisition ' + req.id + '] ' + req.branchName + ' (' + (req.priority || 'Normal') + ')';
+      const body = buildGasReqEmailBody(req);
+      const cc = req.requesterEmail && req.requesterEmail.toLowerCase() !== 'jade.gelv8@gmail.com' ? req.requesterEmail : '';
+      const mailtoHref = 'mailto:jade.gelv8@gmail.com?subject=' + encodeURIComponent(subject) +
+        (cc ? '&cc=' + encodeURIComponent(cc) : '') +
+        '&body=' + encodeURIComponent(body);
+
+      document.getElementById('modal-root').innerHTML = `
+        <div class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <form onsubmit="submitGasGmailSend(event, '${escapeHtml(req.id)}')" class="bg-white text-slate-900 rounded-3xl w-full max-w-xl p-6 space-y-4 shadow-2xl text-xs">
+            <div class="flex items-start justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 class="text-base font-black text-slate-900">Confirm &amp; Send Requisition via Gmail</h3>
+                <p class="text-slate-500">With your confirmation, this emails the requisition and attached PDF to HQ.</p>
+              </div>
+              <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-800 text-lg font-bold">&times;</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">To (HQ Gmail)</label>
+                <input id="gm-to" type="email" required value="jade.gelv8@gmail.com" class="w-full p-2.5 border border-slate-300 rounded-xl text-black bg-white" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">CC (Optional)</label>
+                <input id="gm-cc" type="email" value="${escapeHtml(cc)}" placeholder="branch@gelvinc.com" class="w-full p-2.5 border border-slate-300 rounded-xl text-black bg-white" />
+              </div>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Subject</label>
+              <input id="gm-subj" type="text" required value="${escapeHtml(subject)}" class="w-full p-2.5 border border-slate-300 rounded-xl font-semibold text-black bg-white" />
+            </div>
+            <div class="flex items-center justify-between p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold">
+              <span>Attached: GELV_Branch_Requisition_${escapeHtml(req.id)}.pdf</span>
+              <button type="button" onclick="downloadGasReqPdf('${escapeHtml(req.id)}')" class="underline text-emerald-700">Save Copy</button>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Message Body</label>
+              <textarea id="gm-body" rows="6" class="w-full p-2.5 border border-slate-300 rounded-xl font-mono text-[11px] text-black bg-slate-50">${escapeHtml(body)}</textarea>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              <a href="${escapeHtml(mailtoHref)}" class="text-[11px] font-bold text-slate-500 hover:text-blue-600 underline">Open in default mail app instead</a>
+              <div class="flex items-center space-x-2">
+                <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-bold">Cancel</button>
+                <button id="gm-submit-btn" type="submit" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold">Confirm &amp; Send to Gmail</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+
+    async function submitGasGmailSend(e, reqId) {
+      e.preventDefault();
+      const btn = document.getElementById('gm-submit-btn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Sending...';
+      }
+      try {
+        const res = await gasCall('apiSendBranchRequestEmail', getSessionCtx(), {
+          requestId: reqId,
+          to: document.getElementById('gm-to').value.trim(),
+          cc: document.getElementById('gm-cc').value.trim(),
+          subject: document.getElementById('gm-subj').value.trim(),
+          body: document.getElementById('gm-body').value
+        });
+        if (!res.success) throw new Error(res.error || 'Email send failed.');
+        state.gmailSentIds[reqId] = true;
+        closeModal();
+        showToast(res.message);
+        await renderBranchRequestPortal(document.getElementById('main-content'));
+      } catch (err) {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Confirm & Send to Gmail';
+        }
+        showToast(err.message, true);
+      }
+    }
+
     async function submitBranchRequest(e) {
       e.preventDefault();
       if (state.requestCart.length === 0) {
@@ -878,6 +1027,7 @@
         const res = await gasCall('apiCreateBranchRequest', {
           branchName: branchSel.value,
           branchCode: branchCode,
+          priority: document.getElementById('req-priority') ? document.getElementById('req-priority').value : 'Normal',
           requesterName: document.getElementById('req-name').value.trim(),
           requesterEmail: document.getElementById('req-email').value.trim(),
           requesterRole: state.user ? state.user.role : 'Branch Staff',
@@ -889,10 +1039,17 @@
         if (res.pdfBase64) {
           downloadBase64Pdf(res.pdfBase64, res.pdfFileName);
         }
+        if (res.emailSent && res.data && res.data.id) {
+          state.gmailSentIds[res.data.id] = true;
+        }
+        state.lastSubmittedReq = res.data || null;
         state.requestCart = [];
-        state.requestTab = 'history';
+        state.requestTab = 'form';
         showToast(res.message, res.emailSent === false);
         await renderBranchRequestPortal(document.getElementById('main-content'));
+        if (res.data && res.data.id && res.emailSent === false) {
+          openGasGmailConfirmModal(res.data.id);
+        }
       } catch (err) {
         showToast(err.message, true);
       }
@@ -1282,7 +1439,6 @@
             <td class="p-3.5">
               <div class="flex items-center space-x-2">
                 <span class="font-black text-base text-slate-900 font-mono">${i.stock}</span>
-                <span class="text-[11px] text-slate-500 font-semibold">${escapeHtml(i.unit || 'units')}</span>
               </div>
               <div class="mt-1">${condBadge}</div>
               <div class="text-[10px] text-slate-500 font-mono mt-0.5">Low &le; ${cond.lowThreshold} &bull; Crit &le; ${cond.criticalThreshold}</div>
