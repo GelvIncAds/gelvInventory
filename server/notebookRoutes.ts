@@ -5,6 +5,7 @@ import { GoogleGenAI } from "@google/genai";
 import type {
   AdItem,
   BranchRequest,
+  EmployeeAccount,
   NotebookSource,
   NotebookWorkspace,
   StockAuditLog,
@@ -32,6 +33,7 @@ export interface NotebookRouteDeps {
   getInventory: () => AdItem[];
   getBranchRequests: () => BranchRequest[];
   getAuditLogs: () => StockAuditLog[];
+  getEmployees: () => EmployeeAccount[];
 }
 
 function createDefaultNotebook(): NotebookWorkspace {
@@ -74,6 +76,14 @@ function createDefaultNotebook(): NotebookWorkspace {
         enabled: false,
         addedAt: now,
       },
+      {
+        id: "src-live-employees",
+        title: "Employee Accounts & Roles Directory",
+        type: "portal_employees",
+        content: "Sanitized summary of employee accounts, branches, roles, and statuses (passwords and tokens excluded).",
+        enabled: true,
+        addedAt: now,
+      },
     ],
     messages: [],
     notes: [],
@@ -83,13 +93,35 @@ function createDefaultNotebook(): NotebookWorkspace {
   };
 }
 
+function ensurePortalEmployeeSource(list: NotebookWorkspace[]): NotebookWorkspace[] {
+  const now = new Date().toISOString();
+  return list.map((nb) => {
+    const hasEmp = (nb.sources || []).some((s) => s.type === "portal_employees");
+    if (hasEmp) return nb;
+    return {
+      ...nb,
+      sources: [
+        ...(nb.sources || []),
+        {
+          id: `src-live-employees-${nb.id}`,
+          title: "Employee Accounts & Roles Directory",
+          type: "portal_employees",
+          content: "Sanitized summary of employee accounts, branches, roles, and statuses (passwords and tokens excluded).",
+          enabled: true,
+          addedAt: now,
+        },
+      ],
+    };
+  });
+}
+
 function loadNotebooks(): NotebookWorkspace[] {
   try {
     if (fs.existsSync(NOTEBOOKS_FILE)) {
       const raw = fs.readFileSync(NOTEBOOKS_FILE, "utf-8");
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
+        return ensurePortalEmployeeSource(parsed);
       }
     }
   } catch (err) {
@@ -174,6 +206,51 @@ function buildLiveBranchesSourceText(): string {
   ].join("\n");
 }
 
+function buildLiveEmployeesSourceText(employees: EmployeeAccount[]): string {
+  if (!employees.length) return "No employee accounts currently recorded.";
+  const byStatus = new Map<string, number>();
+  const byRole = new Map<string, number>();
+  const byBranch = new Map<string, number>();
+  let activeTempClearanceCount = 0;
+  const nowMs = Date.now();
+
+  for (const emp of employees) {
+    const st = emp.status || "Active";
+    byStatus.set(st, (byStatus.get(st) || 0) + 1);
+    const role = emp.role || "Unassigned";
+    byRole.set(role, (byRole.get(role) || 0) + 1);
+    const branch = emp.branchName || emp.branchCode || "HQ";
+    byBranch.set(branch, (byBranch.get(branch) || 0) + 1);
+    if (
+      emp.temporaryAdminClearance?.active &&
+      !emp.temporaryAdminClearance.revokedAt &&
+      new Date(emp.temporaryAdminClearance.expiresAt).getTime() > nowMs
+    ) {
+      activeTempClearanceCount++;
+    }
+  }
+
+  // Strictly omit sensitive credentials (tempPassword, resetRecoveryToken)
+  const lines = employees.slice(0, 120).map((emp) => {
+    const hasTemp =
+      emp.temporaryAdminClearance?.active &&
+      !emp.temporaryAdminClearance.revokedAt &&
+      new Date(emp.temporaryAdminClearance.expiresAt).getTime() > nowMs;
+    return `- ${emp.name} (${emp.email}) | Role: ${emp.role || "N/A"} | Branch: ${emp.branchName} (${emp.branchCode}) | Status: ${emp.status} | Provider: ${emp.authProvider}${hasTemp ? " | Active Temp Admin Clearance" : ""} | Last Login: ${emp.lastLogin || "Never"}`;
+  });
+
+  return [
+    `LIVE EMPLOYEE MANAGEMENT SUMMARY (${employees.length} accounts total)`,
+    `By Status: ${Array.from(byStatus.entries()).map(([k, v]) => `${k}: ${v}`).join(", ")}`,
+    `By Role: ${Array.from(byRole.entries()).map(([k, v]) => `${k}: ${v}`).join(", ")}`,
+    `By Branch: ${Array.from(byBranch.entries()).map(([k, v]) => `${k}: ${v}`).join(", ")}`,
+    `Active Temporary Admin Clearances: ${activeTempClearanceCount}`,
+    "",
+    "EMPLOYEE ROSTER (credentials excluded):",
+    ...lines,
+  ].join("\n");
+}
+
 function assembleSourceContext(
   sources: NotebookSource[],
   deps: NotebookRouteDeps
@@ -192,6 +269,8 @@ function assembleSourceContext(
       body = buildLiveLogsSourceText(deps.getAuditLogs());
     } else if (src.type === "portal_branches") {
       body = buildLiveBranchesSourceText();
+    } else if (src.type === "portal_employees") {
+      body = buildLiveEmployeesSourceText(deps.getEmployees());
     } else {
       body = String(src.content || "").slice(0, 20000);
     }
@@ -350,11 +429,11 @@ export function createNotebookRouter(deps: NotebookRouteDeps): express.Router {
       .join("\n");
 
     const systemInstruction = [
-      "You are the grounded research assistant inside the GELV INC Advertising NotebookLM workspace.",
-      "Answer strictly from the provided SOURCES. Do not invent stock counts, SKUs, dates, or policies not supported by the sources.",
-      "When citing a fact, include inline bracketed citations like [Source: Exact Source Title].",
+      "You are the grounded reporting & research assistant inside the GELV INC Advertising NotebookLM workspace.",
+      "Answer strictly from the provided SOURCES. Do not invent stock counts, SKUs, employee records, dates, or policies not supported by the sources.",
+      "Never expose passwords, temporary passwords, or recovery tokens.",
+      "When the user asks about employee management, inventory stocks, or branch requisitions (especially for a report, summary, overview, status, or breakdown), produce a well-structured Report with these sections: Title, Executive Summary, Key Metrics, Detailed Breakdown (bullet list or concise table rows), Risks / Action Items, and inline [Source: Exact Source Title] citations.",
       "If the sources do not contain the answer, clearly state what is missing.",
-      "Use clean, crisp formatting with short paragraphs or bullet points and exact numbers.",
     ].join(" ");
 
     const promptInput = [
@@ -430,6 +509,26 @@ export function createNotebookRouter(deps: NotebookRouteDeps): express.Router {
         title: "Restock & Procurement Action Plan",
         instruction:
           "Create a prioritized Restock & Procurement Action Plan grouped by Immediate (Critical/Sold-Out), Short-Term (Needs Ordering), and Operational Checks (branch requests, duplicate-SKU audit notes). Include exact SKU codes and counts.",
+      },
+      employee_report: {
+        title: "Employee Management Report",
+        instruction:
+          "Generate a formal Employee Management Report grounded strictly in the sources with: 1) Executive Summary, 2) Account Status Breakdown (Active, Locked, Suspended, Pending Verification), 3) Role & Branch Headcount Distribution, 4) Active Temporary Admin Clearances & Sign-In Activity, 5) Recommended HR/Admin Actions. Do not include any passwords or recovery tokens. Cite [Source: ...] inline.",
+      },
+      inventory_report: {
+        title: "Inventory Stocks Report",
+        instruction:
+          "Generate a formal Inventory Stocks Report grounded strictly in the sources with: 1) Executive Summary & KPI Totals, 2) Stock Health Breakdown (Healthy, Needs Ordering, Critical/Sold-Out), 3) Category Distribution, 4) Urgent Restock List with exact SKUs & thresholds, 5) Duplicate-SKU Audit Notes & Action Items. Cite [Source: ...] inline.",
+      },
+      requisitions_report: {
+        title: "Branch Requisitions Report",
+        instruction:
+          "Generate a formal Branch Requisitions Report grounded strictly in the sources with: 1) Executive Summary, 2) Status & Priority Breakdown, 3) Branch-by-Branch Activity, 4) Most Requested Materials & Pending HQ Approvals, 5) Fulfillment Risks & Next Steps. Cite [Source: ...] inline.",
+      },
+      operations_report: {
+        title: "Combined Operations Report",
+        instruction:
+          "Generate a comprehensive Combined Operations Report covering Employee Management, Inventory Stocks, and Branch Requisitions with: 1) Executive Overview, 2) Employee Management Highlights, 3) Inventory Stocks & Critical Alerts, 4) Branch Requisitions & Fulfillment Status, 5) Cross-Team Priority Action Plan. Cite [Source: ...] inline.",
       },
     };
 

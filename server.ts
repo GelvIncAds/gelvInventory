@@ -2421,6 +2421,7 @@ async function startServer() {
       getInventory: () => inventoryDb,
       getBranchRequests: () => branchRequestsDb,
       getAuditLogs: () => auditLogs,
+      getEmployees: () => employeesDb,
     })
   );
 

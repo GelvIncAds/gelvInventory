@@ -1,5 +1,5 @@
 {
-  "provisionId": "PROV-954609",
+  "provisionId": "PROV-646670",
   "employeeId": "EMP-001",
   "uid": "uid-emp-001",
   "name": "Jade Sumalinog",
@@ -16,8 +16,8 @@
   "tempPassword": "Tokikaze@1",
   "recoveryNote": "HQ Admin account for GELV INC Advertising location.",
   "createdAt": "2025-01-10T08:00:00.000Z",
-  "provisionedAt": "2026-12-16T04:55:54.609Z",
-  "provisionedBy": "User Session Sync",
+  "provisionedAt": "2026-12-21T03:27:26.670Z",
+  "provisionedBy": "System Bootstrapping & Directory Initialization",
   "lastLogin": "2026-12-16T04:55:54.609Z",
   "lastPasswordReset": "2026-08-21T17:23:00.000Z",
   "resetRecoveryToken": "RCV-5AOEYD-0842",
@@ -26,6 +26,6 @@
     "organization": "GELV INC Advertising",
     "system": "Enterprise Employee Provisioning Engine",
     "version": "2026.1",
-    "exportTimestamp": "2026-12-16T04:55:54.609Z"
+    "exportTimestamp": "2026-12-21T03:27:26.670Z"
   }
 }

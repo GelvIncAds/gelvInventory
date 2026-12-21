@@ -197,7 +197,7 @@ export interface InventoryStats {
 export interface NotebookSource {
   id: string;
   title: string;
-  type: 'portal_inventory' | 'portal_requests' | 'portal_logs' | 'portal_branches' | 'note' | 'file';
+  type: 'portal_inventory' | 'portal_requests' | 'portal_logs' | 'portal_branches' | 'portal_employees' | 'note' | 'file';
   content: string;
   enabled: boolean;
   addedAt: string;
@@ -214,7 +214,16 @@ export interface NotebookChatMessage {
 export interface NotebookStudioNote {
   id: string;
   title: string;
-  mode: 'briefing' | 'faq' | 'restock_plan' | 'audio_overview' | 'saved_answer';
+  mode:
+    | 'briefing'
+    | 'faq'
+    | 'restock_plan'
+    | 'employee_report'
+    | 'inventory_report'
+    | 'requisitions_report'
+    | 'operations_report'
+    | 'audio_overview'
+    | 'saved_answer';
   content: string;
   audioBase64?: string;
   audioMimeType?: string;

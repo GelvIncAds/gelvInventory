@@ -1,12 +1,20 @@
 import { collection, deleteDoc, doc, getDocs, limit, query, setDoc } from "firebase/firestore";
 import { auth, db } from "../lib/firebase";
-import type { AdItem, BranchRequest, NotebookSource, NotebookWorkspace, StockAuditLog } from "../types";
+import type {
+  AdItem,
+  BranchRequest,
+  EmployeeAccount,
+  NotebookSource,
+  NotebookWorkspace,
+  StockAuditLog,
+} from "../types";
 import { safeParseJsonResponse } from "./employeeStore";
 import {
   answerFromLocalSources,
   generateStaticAudioScript,
   generateStaticStudioArtifact,
   resolveLiveSourceText,
+  type NotebookReportMode,
   type StaticAudioTurn,
   type StaticPortalContext,
 } from "./staticNotebookEngine";
@@ -63,6 +71,14 @@ function createStarterNotebook(): NotebookWorkspace {
         addedAt: now,
       },
       {
+        id: "src-live-employees",
+        title: "Employee Accounts & Roles Directory",
+        type: "portal_employees",
+        content: "Sanitized live feed of employee roles, branches, statuses, and clearances (passwords omitted).",
+        enabled: true,
+        addedAt: now,
+      },
+      {
         id: "src-live-branches",
         title: "Official Branch Directory",
         type: "portal_branches",
@@ -79,13 +95,36 @@ function createStarterNotebook(): NotebookWorkspace {
   };
 }
 
+function ensurePortalEmployeeSource(nb: NotebookWorkspace): NotebookWorkspace {
+  const sources = Array.isArray(nb.sources) ? nb.sources : [];
+  if (sources.some((s) => s.type === "portal_employees")) {
+    return nb;
+  }
+  return {
+    ...nb,
+    sources: [
+      ...sources,
+      {
+        id: `src-live-employees-${nb.id}`,
+        title: "Employee Accounts & Roles Directory",
+        type: "portal_employees",
+        content: "Sanitized live feed of employee roles, branches, statuses, and clearances (passwords omitted).",
+        enabled: true,
+        addedAt: new Date().toISOString(),
+      },
+    ],
+  };
+}
+
 function readLocalNotebooks(): NotebookWorkspace[] {
   if (typeof window === "undefined") return [createStarterNotebook()];
   try {
     const raw = localStorage.getItem(NOTEBOOKS_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.map(ensurePortalEmployeeSource);
+      }
     }
   } catch {
     // ignore storage errors
@@ -136,8 +175,9 @@ export async function fetchNotebooks(): Promise<{
     const res = await fetch(notebookUrl(`?_t=${Date.now()}`), { cache: "no-store" });
     const parsed = await safeParseJsonResponse(res);
     if (res.ok && parsed.isJson && parsed.data?.success && Array.isArray(parsed.data.data)) {
-      saveLocalNotebooks(parsed.data.data);
-      return { notebooks: parsed.data.data, backendMode: "live" };
+      const normalized = parsed.data.data.map(ensurePortalEmployeeSource);
+      saveLocalNotebooks(normalized);
+      return { notebooks: normalized, backendMode: "live" };
     }
   } catch {
     // Static hosting / offline fallback
@@ -147,7 +187,7 @@ export async function fetchNotebooks(): Promise<{
     try {
       const snap = await getDocs(query(collection(db, "notebooks"), limit(50)));
       if (!snap.empty) {
-        const list = snap.docs.map((d) => d.data() as NotebookWorkspace);
+        const list = snap.docs.map((d) => ensurePortalEmployeeSource(d.data() as NotebookWorkspace));
         saveLocalNotebooks(list);
         return { notebooks: list, backendMode: "static" };
       }
@@ -206,6 +246,14 @@ export async function createNotebookWorkspace(
         title: "Branch Requisitions & Dispatch Log",
         type: "portal_requests",
         content: "Automatically synced from live branch material requisitions.",
+        enabled: true,
+        addedAt: now,
+      },
+      {
+        id: `src-emp-${Date.now()}`,
+        title: "Employee Accounts & Roles Directory",
+        type: "portal_employees",
+        content: "Sanitized live feed of employee roles, branches, statuses, and clearances (passwords omitted).",
         enabled: true,
         addedAt: now,
       },
@@ -317,12 +365,12 @@ export async function askNotebook(payload: {
 }
 
 export async function generateNotebookStudio(payload: {
-  mode: "briefing" | "faq" | "restock_plan";
+  mode: NotebookReportMode;
   sources: NotebookSource[];
   staticContext: StaticPortalContext;
 }): Promise<{
   title: string;
-  mode: "briefing" | "faq" | "restock_plan";
+  mode: NotebookReportMode;
   content: string;
   citations: string[];
   engineMode: "live" | "static";
@@ -410,9 +458,10 @@ export function buildNotebookMarkdownBundle(
   notebook: NotebookWorkspace,
   items: AdItem[],
   branchRequests: BranchRequest[] = [],
-  auditLogs: StockAuditLog[] = []
+  auditLogs: StockAuditLog[] = [],
+  employees: EmployeeAccount[] = []
 ): string {
-  const ctx: StaticPortalContext = { items, branchRequests, auditLogs };
+  const ctx: StaticPortalContext = { items, branchRequests, auditLogs, employees };
   const lines: string[] = [
     `# ${notebook.title}`,
     `Exported from GELV INC Advertising Portal on ${new Date().toISOString()}`,

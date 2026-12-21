@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { jsPDF } from "jspdf";
 import type {
   AdItem,
   BranchRequest,
+  EmployeeAccount,
   GoogleUser,
   NotebookChatMessage,
   NotebookSource,
@@ -21,6 +23,8 @@ import {
   saveNotebookWorkspace,
 } from "../utils/notebookStore";
 import { fetchBranchRequestsWithFallback } from "../utils/branchRequestStore";
+import { fetchEmployeeDirectory, readLocalEmployees } from "../utils/employeeStore";
+import type { NotebookReportMode } from "../utils/staticNotebookEngine";
 import {
   BookOpen,
   Check,
@@ -39,11 +43,14 @@ import {
   Square,
   Trash2,
   Upload,
+  Users,
   X,
   AlertCircle,
+  BarChart3,
   BookmarkPlus,
   ClipboardList,
   HelpCircle,
+  Package,
 } from "lucide-react";
 
 interface NotebookLMViewProps {
@@ -52,10 +59,10 @@ interface NotebookLMViewProps {
 }
 
 const SUGGESTED_PROMPTS = [
-  "Which SKUs are currently critical or sold out and need urgent restocking?",
-  "Summarize recent branch requisitions and pending HQ approvals.",
-  "Were any duplicate SKU entries auto-deleted in the audit log?",
-  "Give me a quick overview of total active stock by material category.",
+  "Generate an employee management report with roles, statuses, and branch headcount.",
+  "Generate an inventory stocks report highlighting critical and low-stock SKUs.",
+  "Generate a branch requisitions report with pending HQ approvals and priorities.",
+  "Generate a combined operations report covering employees, inventory, and requisitions.",
 ];
 
 function renderSourceIcon(type: NotebookSource["type"]) {
@@ -64,6 +71,8 @@ function renderSourceIcon(type: NotebookSource["type"]) {
       return <ClipboardList className="w-3.5 h-3.5 text-emerald-400 shrink-0" />;
     case "portal_requests":
       return <ListChecks className="w-3.5 h-3.5 text-amber-400 shrink-0" />;
+    case "portal_employees":
+      return <Users className="w-3.5 h-3.5 text-cyan-400 shrink-0" />;
     case "portal_logs":
       return <FileText className="w-3.5 h-3.5 text-blue-400 shrink-0" />;
     case "portal_branches":
@@ -100,6 +109,7 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
   const [backendMode, setBackendMode] = useState<"live" | "static">("live");
   const [branchRequests, setBranchRequests] = useState<BranchRequest[]>([]);
   const [auditLogs, setAuditLogs] = useState<StockAuditLog[]>([]);
+  const [employees, setEmployees] = useState<EmployeeAccount[]>([]);
   const [speakingNoteId, setSpeakingNoteId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -107,7 +117,7 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
     (async () => {
       setIsLoadingList(true);
       try {
-        const [{ notebooks: list, backendMode: mode }, reqs, logs] = await Promise.all([
+        const [{ notebooks: list, backendMode: mode }, reqs, logs, emps] = await Promise.all([
           fetchNotebooks(),
           fetchBranchRequestsWithFallback({
             canViewAllRequisitions: true,
@@ -117,12 +127,16 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
             userBranchName: user?.branchName,
           }).catch(() => [] as BranchRequest[]),
           fetchAuditLogsForNotebook().catch(() => [] as StockAuditLog[]),
+          fetchEmployeeDirectory(
+            user?.email ? { "x-user-email": user.email } : {}
+          ).catch(() => readLocalEmployees()),
         ]);
         if (!cancelled) {
           setNotebooks(list);
           setBackendMode(mode);
           setBranchRequests(reqs);
           setAuditLogs(logs);
+          setEmployees(emps);
           if (list.length > 0) {
             setActiveId(list[0].id);
           }
@@ -142,8 +156,8 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
   }, [user?.email, user?.role, user?.branchCode, user?.branchName]);
 
   const staticContext = useMemo(
-    () => ({ items, branchRequests, auditLogs }),
-    [items, branchRequests, auditLogs]
+    () => ({ items, branchRequests, auditLogs, employees }),
+    [items, branchRequests, auditLogs, employees]
   );
 
   const activeNotebook = useMemo(
@@ -339,7 +353,7 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
     await persistNotebookUpdate({ ...activeNotebook, messages: [] });
   };
 
-  const handleGenerateStudio = async (mode: "briefing" | "faq" | "restock_plan") => {
+  const handleGenerateStudio = async (mode: NotebookReportMode) => {
     if (!activeNotebook || generatingMode) return;
     setErrorBanner(null);
     setGeneratingMode(mode);
@@ -470,7 +484,13 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
 
   const handleExportBundle = () => {
     if (!activeNotebook) return;
-    const markdown = buildNotebookMarkdownBundle(activeNotebook, items, branchRequests, auditLogs);
+    const markdown = buildNotebookMarkdownBundle(
+      activeNotebook,
+      items,
+      branchRequests,
+      auditLogs,
+      employees
+    );
     const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -485,9 +505,64 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
 
   const handleCopyBundle = async () => {
     if (!activeNotebook) return;
-    const markdown = buildNotebookMarkdownBundle(activeNotebook, items, branchRequests, auditLogs);
+    const markdown = buildNotebookMarkdownBundle(
+      activeNotebook,
+      items,
+      branchRequests,
+      auditLogs,
+      employees
+    );
     await handleCopyText("bundle", markdown);
     showTransientNotice("Copied NotebookLM source bundle to clipboard");
+  };
+
+  const handleDownloadNotePdf = (note: NotebookStudioNote) => {
+    try {
+      const pdf = new jsPDF({ unit: "pt", format: "a4" });
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const margin = 42;
+      const contentWidth = pageWidth - margin * 2;
+      let y = margin;
+
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(14);
+      pdf.text(note.title, margin, y);
+      y += 18;
+
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(9);
+      pdf.setTextColor(100, 116, 139);
+      pdf.text(
+        `GELV INC Advertising • Generated ${new Date(note.createdAt).toLocaleString()}`,
+        margin,
+        y
+      );
+      y += 18;
+
+      pdf.setDrawColor(203, 213, 225);
+      pdf.line(margin, y - 6, pageWidth - margin, y - 6);
+
+      pdf.setTextColor(30, 41, 59);
+      pdf.setFontSize(10);
+
+      const cleaned = note.content.replace(/^#{1,3}\s+/gm, "");
+      const lines = pdf.splitTextToSize(cleaned, contentWidth) as string[];
+      for (const line of lines) {
+        if (y > pageHeight - margin) {
+          pdf.addPage();
+          y = margin;
+        }
+        pdf.text(line, margin, y);
+        y += 14;
+      }
+
+      const fileName = `${note.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.pdf`;
+      pdf.save(fileName);
+      showTransientNotice(`Downloaded ${fileName}`);
+    } catch {
+      setErrorBanner("Could not generate PDF for this report.");
+    }
   };
 
   const handleDownloadTranscript = (note: NotebookStudioNote) => {
@@ -854,58 +929,122 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                disabled={Boolean(generatingMode)}
-                onClick={() => void handleGenerateStudio("briefing")}
-                className="p-3 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-blue-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
-              >
-                <div className="flex items-center space-x-1.5 text-blue-400">
-                  {generatingMode === "briefing" ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
-                  <span className="text-xs font-bold text-white">Briefing Doc</span>
-                </div>
-                <p className="text-[10px] text-slate-400">Executive summary &amp; risks</p>
-              </button>
+            <div className="space-y-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Operations Reports
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={Boolean(generatingMode)}
+                  onClick={() => void handleGenerateStudio("employee_report")}
+                  className="p-2.5 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-cyan-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
+                >
+                  <div className="flex items-center space-x-1.5 text-cyan-400">
+                    {generatingMode === "employee_report" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Users className="w-3.5 h-3.5" />}
+                    <span className="text-xs font-bold text-white">Employee Report</span>
+                  </div>
+                  <p className="text-[10px] text-slate-400">Roles, statuses &amp; branches</p>
+                </button>
 
-              <button
-                type="button"
-                disabled={Boolean(generatingMode)}
-                onClick={() => void handleGenerateStudio("faq")}
-                className="p-3 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
-              >
-                <div className="flex items-center space-x-1.5 text-emerald-400">
-                  {generatingMode === "faq" ? <Loader2 className="w-4 h-4 animate-spin" /> : <HelpCircle className="w-4 h-4" />}
-                  <span className="text-xs font-bold text-white">FAQ Guide</span>
-                </div>
-                <p className="text-[10px] text-slate-400">Operations Q&amp;A sheet</p>
-              </button>
+                <button
+                  type="button"
+                  disabled={Boolean(generatingMode)}
+                  onClick={() => void handleGenerateStudio("inventory_report")}
+                  className="p-2.5 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
+                >
+                  <div className="flex items-center space-x-1.5 text-emerald-400">
+                    {generatingMode === "inventory_report" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Package className="w-3.5 h-3.5" />}
+                    <span className="text-xs font-bold text-white">Inventory Report</span>
+                  </div>
+                  <p className="text-[10px] text-slate-400">Critical &amp; low-stock SKUs</p>
+                </button>
 
-              <button
-                type="button"
-                disabled={Boolean(generatingMode)}
-                onClick={() => void handleGenerateStudio("restock_plan")}
-                className="p-3 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-amber-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
-              >
-                <div className="flex items-center space-x-1.5 text-amber-400">
-                  {generatingMode === "restock_plan" ? <Loader2 className="w-4 h-4 animate-spin" /> : <ListChecks className="w-4 h-4" />}
-                  <span className="text-xs font-bold text-white">Restock Plan</span>
-                </div>
-                <p className="text-[10px] text-slate-400">Prioritized SKU actions</p>
-              </button>
+                <button
+                  type="button"
+                  disabled={Boolean(generatingMode)}
+                  onClick={() => void handleGenerateStudio("requisitions_report")}
+                  className="p-2.5 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-amber-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
+                >
+                  <div className="flex items-center space-x-1.5 text-amber-400">
+                    {generatingMode === "requisitions_report" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ListChecks className="w-3.5 h-3.5" />}
+                    <span className="text-xs font-bold text-white">Requisitions Report</span>
+                  </div>
+                  <p className="text-[10px] text-slate-400">HQ queue &amp; priorities</p>
+                </button>
 
-              <button
-                type="button"
-                disabled={Boolean(generatingMode)}
-                onClick={() => void handleGenerateAudioOverview()}
-                className="p-3 rounded-2xl bg-indigo-600/15 hover:bg-indigo-600/25 border border-indigo-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
-              >
-                <div className="flex items-center space-x-1.5 text-indigo-300">
-                  {generatingMode === "audio_overview" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Headphones className="w-4 h-4" />}
-                  <span className="text-xs font-bold text-white">Audio Overview</span>
-                </div>
-                <p className="text-[10px] text-indigo-200/80">2-host spoken podcast</p>
-              </button>
+                <button
+                  type="button"
+                  disabled={Boolean(generatingMode)}
+                  onClick={() => void handleGenerateStudio("operations_report")}
+                  className="p-2.5 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-indigo-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
+                >
+                  <div className="flex items-center space-x-1.5 text-indigo-400">
+                    {generatingMode === "operations_report" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BarChart3 className="w-3.5 h-3.5" />}
+                    <span className="text-xs font-bold text-white">Full Ops Report</span>
+                  </div>
+                  <p className="text-[10px] text-slate-400">Combined HQ snapshot</p>
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Guides &amp; Audio
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={Boolean(generatingMode)}
+                  onClick={() => void handleGenerateStudio("briefing")}
+                  className="p-2.5 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-blue-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
+                >
+                  <div className="flex items-center space-x-1.5 text-blue-400">
+                    {generatingMode === "briefing" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
+                    <span className="text-xs font-bold text-white">Briefing Doc</span>
+                  </div>
+                  <p className="text-[10px] text-slate-400">Executive summary &amp; risks</p>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={Boolean(generatingMode)}
+                  onClick={() => void handleGenerateStudio("faq")}
+                  className="p-2.5 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
+                >
+                  <div className="flex items-center space-x-1.5 text-emerald-400">
+                    {generatingMode === "faq" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <HelpCircle className="w-3.5 h-3.5" />}
+                    <span className="text-xs font-bold text-white">FAQ Guide</span>
+                  </div>
+                  <p className="text-[10px] text-slate-400">Operations Q&amp;A sheet</p>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={Boolean(generatingMode)}
+                  onClick={() => void handleGenerateStudio("restock_plan")}
+                  className="p-2.5 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-amber-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
+                >
+                  <div className="flex items-center space-x-1.5 text-amber-400">
+                    {generatingMode === "restock_plan" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ListChecks className="w-3.5 h-3.5" />}
+                    <span className="text-xs font-bold text-white">Restock Plan</span>
+                  </div>
+                  <p className="text-[10px] text-slate-400">Prioritized SKU actions</p>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={Boolean(generatingMode)}
+                  onClick={() => void handleGenerateAudioOverview()}
+                  className="p-2.5 rounded-2xl bg-indigo-600/15 hover:bg-indigo-600/25 border border-indigo-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
+                >
+                  <div className="flex items-center space-x-1.5 text-indigo-300">
+                    {generatingMode === "audio_overview" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Headphones className="w-3.5 h-3.5" />}
+                    <span className="text-xs font-bold text-white">Audio Overview</span>
+                  </div>
+                  <p className="text-[10px] text-indigo-200/80">2-host spoken podcast</p>
+                </button>
+              </div>
             </div>
 
             <div className="border-t border-slate-800 pt-3.5 space-y-2.5">
@@ -915,7 +1054,7 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
 
               {activeNotebook.notes.length === 0 ? (
                 <div className="p-5 rounded-2xl bg-slate-950/60 border border-slate-800 text-center text-[11px] text-slate-500">
-                  Generated briefings, FAQs, Audio Overviews, and saved answers appear here.
+                  Generated reports, briefings, FAQs, Audio Overviews, and saved answers appear here.
                 </div>
               ) : (
                 <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
@@ -937,6 +1076,17 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                             </span>
                           </div>
                           <div className="flex items-center space-x-1 shrink-0">
+                            {!isAudio && (
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadNotePdf(note)}
+                                className="px-1.5 py-0.5 rounded-md bg-slate-900 hover:bg-indigo-600/30 border border-slate-700 hover:border-indigo-500/40 text-[10px] font-semibold text-slate-300 hover:text-white flex items-center space-x-1"
+                                title="Download report as PDF"
+                              >
+                                <Download className="w-3 h-3" />
+                                <span>.pdf</span>
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => handleCopyText(note.id, note.content)}
