@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express from "express";
 import path from "path";
 import fs from "fs";
@@ -6,6 +7,7 @@ import { INITIAL_INVENTORY } from "./src/data/initialInventory";
 import { INITIAL_EMPLOYEES } from "./src/data/initialEmployees";
 import { AdItem, StockAuditLog, Inquiry, InventoryStats, BranchRequest, EmployeeAccount, TemporaryAdminClearance } from "./src/types";
 import { computeItemStatusFromStock, getCriticalStockThreshold, getItemStockCondition, getLowStockThreshold, getStockConditionEnum } from "./src/utils/stockThresholds";
+import { createNotebookRouter } from "./server/notebookRoutes";
 
 const DATA_DIR = path.join(process.cwd(), ".data");
 const INVENTORY_FILE = path.join(DATA_DIR, "inventory.json");
@@ -2411,6 +2413,16 @@ async function startServer() {
       res.status(500).json({ success: false, error: err.message || "Failed to read Google Apps Script files" });
     }
   });
+
+  // === NOTEBOOKLM WORKSPACE ROUTES (SERVER-SIDE GEMINI + TTS) ===
+  app.use(
+    "/api/notebooks",
+    createNotebookRouter({
+      getInventory: () => inventoryDb,
+      getBranchRequests: () => branchRequestsDb,
+      getAuditLogs: () => auditLogs,
+    })
+  );
 
   // === LIVE SYNC VERSION ENDPOINT ===
   const serverStartIso = new Date().toISOString();

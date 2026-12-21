@@ -10,6 +10,7 @@ import { GoogleAuthModal } from "./components/GoogleAuthModal";
 import { AdminPasscodeModal } from "./components/AdminPasscodeModal";
 import { UserProfileView } from "./components/UserProfileView";
 import { SiteSettingsView } from "./components/SiteSettingsView";
+import { NotebookLMView } from "./components/NotebookLMView";
 import { hasAdminDbAccess } from "./utils/roleAccess";
 import { buildAdminSubStrainHeaders } from "./admin/adminApiClient";
 import { isAdminSubStrainPath, getAdminTabFromPath, withBasePath, AdminSubStrainTab } from "./admin/adminRoutes";
@@ -31,7 +32,7 @@ const AdminSubStrainRoot = React.lazy(() => import("./admin/AdminSubStrainRoot")
 function MainApp() {
   const { user, isAdmin, authSuccessMessage, setAuthSuccessMessage, redirectToProfileTrigger } = useAuth();
   
-  const [activeTab, setActiveTab] = useState<"catalog" | "requests" | "admin" | "profile" | "settings">(() => {
+  const [activeTab, setActiveTab] = useState<"catalog" | "requests" | "notebook" | "admin" | "profile" | "settings">(() => {
     if (typeof window !== "undefined" && isAdminSubStrainPath(window.location.pathname)) {
       return "admin";
     }
@@ -347,6 +348,10 @@ function MainApp() {
             user={user}
             onRefreshInventory={() => fetchInventory(true)}
           />
+        )}
+
+        {activeTab === "notebook" && (
+          <NotebookLMView items={items} user={user} />
         )}
 
         {activeTab === "admin" && canUseAdminDb && (

@@ -1,0 +1,1025 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import type {
+  AdItem,
+  GoogleUser,
+  NotebookChatMessage,
+  NotebookSource,
+  NotebookStudioNote,
+  NotebookWorkspace,
+} from "../types";
+import {
+  askNotebook,
+  buildNotebookMarkdownBundle,
+  createNotebookWorkspace,
+  deleteNotebookWorkspace,
+  fetchNotebooks,
+  generateNotebookAudioOverview,
+  generateNotebookStudio,
+  saveNotebookWorkspace,
+} from "../utils/notebookStore";
+import {
+  BookOpen,
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  FileText,
+  Headphones,
+  ListChecks,
+  Loader2,
+  MessageSquare,
+  Plus,
+  Send,
+  Sparkles,
+  Trash2,
+  Upload,
+  X,
+  AlertCircle,
+  BookmarkPlus,
+  ClipboardList,
+  HelpCircle,
+} from "lucide-react";
+
+interface NotebookLMViewProps {
+  items: AdItem[];
+  user: GoogleUser | null;
+}
+
+const SUGGESTED_PROMPTS = [
+  "Which SKUs are currently critical or sold out and need urgent restocking?",
+  "Summarize recent branch requisitions and pending HQ approvals.",
+  "Were any duplicate SKU entries auto-deleted in the audit log?",
+  "Give me a quick overview of total active stock by material category.",
+];
+
+function renderSourceIcon(type: NotebookSource["type"]) {
+  switch (type) {
+    case "portal_inventory":
+      return <ClipboardList className="w-3.5 h-3.5 text-emerald-400 shrink-0" />;
+    case "portal_requests":
+      return <ListChecks className="w-3.5 h-3.5 text-amber-400 shrink-0" />;
+    case "portal_logs":
+      return <FileText className="w-3.5 h-3.5 text-blue-400 shrink-0" />;
+    case "portal_branches":
+      return <BookOpen className="w-3.5 h-3.5 text-indigo-400 shrink-0" />;
+    default:
+      return <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />;
+  }
+}
+
+export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) => {
+  const [notebooks, setNotebooks] = useState<NotebookWorkspace[]>([]);
+  const [activeId, setActiveId] = useState<string>("");
+  const [isLoadingList, setIsLoadingList] = useState<boolean>(true);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
+
+  // Add Source / New Notebook modals
+  const [showAddSource, setShowAddSource] = useState<boolean>(false);
+  const [newSourceTitle, setNewSourceTitle] = useState<string>("");
+  const [newSourceContent, setNewSourceContent] = useState<string>("");
+  const [showNewNotebook, setShowNewNotebook] = useState<boolean>(false);
+  const [newNotebookTitle, setNewNotebookTitle] = useState<string>("");
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Chat state
+  const [question, setQuestion] = useState<string>("");
+  const [isAsking, setIsAsking] = useState<boolean>(false);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+
+  // Studio state
+  const [generatingMode, setGeneratingMode] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [expandedTranscriptId, setExpandedTranscriptId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setIsLoadingList(true);
+      try {
+        const list = await fetchNotebooks();
+        if (!cancelled) {
+          setNotebooks(list);
+          if (list.length > 0) {
+            setActiveId(list[0].id);
+          }
+        }
+      } catch (err: any) {
+        if (!cancelled) setErrorBanner(err?.message || "Could not load notebooks.");
+      } finally {
+        if (!cancelled) setIsLoadingList(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const activeNotebook = useMemo(
+    () => notebooks.find((n) => n.id === activeId) || notebooks[0] || null,
+    [notebooks, activeId]
+  );
+
+  const enabledSourcesCount = useMemo(
+    () => (activeNotebook ? activeNotebook.sources.filter((s) => s.enabled).length : 0),
+    [activeNotebook]
+  );
+
+  const showTransientNotice = (msg: string) => {
+    setStatusNotice(msg);
+    setTimeout(() => {
+      setStatusNotice((prev) => (prev === msg ? null : prev));
+    }, 3200);
+  };
+
+  const persistNotebookUpdate = async (updated: NotebookWorkspace) => {
+    setNotebooks((prev) => prev.map((n) => (n.id === updated.id ? updated : n)));
+    await saveNotebookWorkspace(updated);
+  };
+
+  const handleToggleSource = async (sourceId: string) => {
+    if (!activeNotebook) return;
+    const nextSources = activeNotebook.sources.map((s) =>
+      s.id === sourceId ? { ...s, enabled: !s.enabled } : s
+    );
+    await persistNotebookUpdate({ ...activeNotebook, sources: nextSources });
+  };
+
+  const handleRemoveSource = async (sourceId: string) => {
+    if (!activeNotebook) return;
+    const nextSources = activeNotebook.sources.filter((s) => s.id !== sourceId);
+    await persistNotebookUpdate({ ...activeNotebook, sources: nextSources });
+  };
+
+  const handleAddNoteSource = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeNotebook || !newSourceTitle.trim() || !newSourceContent.trim()) return;
+    const src: NotebookSource = {
+      id: `src-${Date.now()}`,
+      title: newSourceTitle.trim().slice(0, 100),
+      type: "note",
+      content: newSourceContent.trim().slice(0, 20000),
+      enabled: true,
+      addedAt: new Date().toISOString(),
+    };
+    await persistNotebookUpdate({
+      ...activeNotebook,
+      sources: [...activeNotebook.sources, src],
+    });
+    setNewSourceTitle("");
+    setNewSourceContent("");
+    setShowAddSource(false);
+    showTransientNotice(`Added source "${src.title}"`);
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !activeNotebook) return;
+    try {
+      const text = await file.text();
+      const src: NotebookSource = {
+        id: `src-file-${Date.now()}`,
+        title: file.name,
+        type: "file",
+        content: text.slice(0, 20000),
+        enabled: true,
+        addedAt: new Date().toISOString(),
+      };
+      await persistNotebookUpdate({
+        ...activeNotebook,
+        sources: [...activeNotebook.sources, src],
+      });
+      showTransientNotice(`Imported "${file.name}" into sources`);
+    } catch {
+      setErrorBanner("Could not read uploaded file. Please use a plain text, CSV, Markdown, or JSON file.");
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleCreateNotebook = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newNotebookTitle.trim()) return;
+    setErrorBanner(null);
+    try {
+      const created = await createNotebookWorkspace(
+        newNotebookTitle.trim(),
+        "",
+        user ? `${user.name} (${user.email})` : "Portal User"
+      );
+      setNotebooks((prev) => [created, ...prev]);
+      setActiveId(created.id);
+      setNewNotebookTitle("");
+      setShowNewNotebook(false);
+      showTransientNotice(`Created notebook "${created.title}"`);
+    } catch (err: any) {
+      setErrorBanner(err?.message || "Failed to create notebook.");
+    }
+  };
+
+  const handleDeleteNotebook = async () => {
+    if (!activeNotebook || notebooks.length <= 1) return;
+    setErrorBanner(null);
+    try {
+      await deleteNotebookWorkspace(activeNotebook.id);
+      const remaining = notebooks.filter((n) => n.id !== activeNotebook.id);
+      setNotebooks(remaining);
+      setActiveId(remaining[0]?.id || "");
+      showTransientNotice("Notebook removed");
+    } catch (err: any) {
+      setErrorBanner(err?.message || "Failed to delete notebook.");
+    }
+  };
+
+  const handleAsk = async (promptOverride?: string) => {
+    if (!activeNotebook || isAsking) return;
+    const text = (promptOverride ?? question).trim();
+    if (!text) return;
+
+    setErrorBanner(null);
+    setIsAsking(true);
+    setQuestion("");
+
+    const userMsg: NotebookChatMessage = {
+      id: `msg-u-${Date.now()}`,
+      role: "user",
+      content: text,
+      createdAt: new Date().toISOString(),
+    };
+
+    const withUser = {
+      ...activeNotebook,
+      messages: [...activeNotebook.messages, userMsg],
+    };
+    setNotebooks((prev) => prev.map((n) => (n.id === withUser.id ? withUser : n)));
+
+    try {
+      const result = await askNotebook({
+        question: text,
+        sources: activeNotebook.sources,
+        history: activeNotebook.messages.slice(-6).map((m) => ({
+          role: m.role,
+          content: m.content,
+        })),
+      });
+
+      const assistantMsg: NotebookChatMessage = {
+        id: `msg-a-${Date.now()}`,
+        role: "assistant",
+        content: result.answer,
+        citations: result.citations,
+        createdAt: new Date().toISOString(),
+      };
+
+      const finalized = {
+        ...withUser,
+        messages: [...withUser.messages, assistantMsg],
+      };
+      await persistNotebookUpdate(finalized);
+      setTimeout(() => chatEndRef.current?.scrollIntoView({ behavior: "smooth" }), 80);
+    } catch (err: any) {
+      setErrorBanner(err?.message || "Failed to query NotebookLM assistant.");
+      await persistNotebookUpdate(withUser);
+    } finally {
+      setIsAsking(false);
+    }
+  };
+
+  const handleSaveMessageToNote = async (msg: NotebookChatMessage) => {
+    if (!activeNotebook) return;
+    const note: NotebookStudioNote = {
+      id: `note-${Date.now()}`,
+      title: `Saved Answer (${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})`,
+      mode: "saved_answer",
+      content: msg.content,
+      createdAt: new Date().toISOString(),
+    };
+    await persistNotebookUpdate({
+      ...activeNotebook,
+      notes: [note, ...activeNotebook.notes],
+    });
+    showTransientNotice("Saved response to Studio Notes");
+  };
+
+  const handleClearChat = async () => {
+    if (!activeNotebook) return;
+    await persistNotebookUpdate({ ...activeNotebook, messages: [] });
+  };
+
+  const handleGenerateStudio = async (mode: "briefing" | "faq" | "restock_plan") => {
+    if (!activeNotebook || generatingMode) return;
+    setErrorBanner(null);
+    setGeneratingMode(mode);
+    try {
+      const res = await generateNotebookStudio({
+        mode,
+        sources: activeNotebook.sources,
+      });
+      const note: NotebookStudioNote = {
+        id: `note-${Date.now()}`,
+        title: res.title,
+        mode: res.mode,
+        content: res.content,
+        createdAt: new Date().toISOString(),
+      };
+      await persistNotebookUpdate({
+        ...activeNotebook,
+        notes: [note, ...activeNotebook.notes],
+      });
+      showTransientNotice(`Generated ${res.title}`);
+    } catch (err: any) {
+      setErrorBanner(err?.message || "Failed to generate Studio guide.");
+    } finally {
+      setGeneratingMode(null);
+    }
+  };
+
+  const handleGenerateAudioOverview = async () => {
+    if (!activeNotebook || generatingMode) return;
+    setErrorBanner(null);
+    setGeneratingMode("audio_overview");
+    try {
+      const res = await generateNotebookAudioOverview({
+        sources: activeNotebook.sources,
+      });
+      const note: NotebookStudioNote = {
+        id: `audio-${Date.now()}`,
+        title: res.title || "Audio Overview",
+        mode: "audio_overview",
+        content: res.script,
+        audioBase64: res.audioBase64,
+        audioMimeType: res.audioMimeType || "audio/wav",
+        createdAt: new Date().toISOString(),
+      };
+      // Keep audio in active React state so user can play & download it immediately
+      setNotebooks((prev) =>
+        prev.map((n) =>
+          n.id === activeNotebook.id ? { ...n, notes: [note, ...n.notes] } : n
+        )
+      );
+      setExpandedTranscriptId(note.id);
+      await saveNotebookWorkspace({
+        ...activeNotebook,
+        notes: [note, ...activeNotebook.notes],
+      });
+      showTransientNotice("Audio Overview ready to play");
+    } catch (err: any) {
+      setErrorBanner(err?.message || "Failed to generate Audio Overview.");
+    } finally {
+      setGeneratingMode(null);
+    }
+  };
+
+  const handleDeleteNote = async (noteId: string) => {
+    if (!activeNotebook) return;
+    const nextNotes = activeNotebook.notes.filter((n) => n.id !== noteId);
+    await persistNotebookUpdate({ ...activeNotebook, notes: nextNotes });
+  };
+
+  const handleCopyText = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 2000);
+    } catch {
+      setErrorBanner("Clipboard copy failed. Please copy manually.");
+    }
+  };
+
+  const handleExportBundle = () => {
+    if (!activeNotebook) return;
+    const markdown = buildNotebookMarkdownBundle(activeNotebook, items);
+    const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${activeNotebook.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-notebooklm-sources.md`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showTransientNotice("Downloaded Markdown bundle for Google NotebookLM");
+  };
+
+  const handleCopyBundle = async () => {
+    if (!activeNotebook) return;
+    const markdown = buildNotebookMarkdownBundle(activeNotebook, items);
+    await handleCopyText("bundle", markdown);
+    showTransientNotice("Copied NotebookLM source bundle to clipboard");
+  };
+
+  if (isLoadingList) {
+    return (
+      <div className="bg-slate-900 border border-slate-800 rounded-3xl p-12 text-center space-y-3">
+        <Loader2 className="w-7 h-7 animate-spin text-indigo-400 mx-auto" />
+        <p className="text-sm font-semibold text-slate-300">Loading NotebookLM workspace...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      {/* Top Bar */}
+      <div className="bg-slate-900 border border-slate-800 rounded-3xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-start sm:items-center space-x-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 to-blue-500 flex items-center justify-center text-white shadow-lg shadow-indigo-600/25 shrink-0">
+            <BookOpen className="w-6 h-6" />
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-lg sm:text-xl font-black text-white tracking-tight">
+                NotebookLM Workspace
+              </h1>
+              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                Source-Grounded
+              </span>
+            </div>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Ask grounded questions across live inventory, branch requisitions, audit logs, and custom docs — or export directly to Google NotebookLM.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleCopyBundle}
+            className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold flex items-center space-x-1.5 transition-colors"
+            title="Copy all enabled sources to paste into Google NotebookLM"
+          >
+            {copiedId === "bundle" ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+            <span>{copiedId === "bundle" ? "Copied" : "Copy Sources"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportBundle}
+            className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold flex items-center space-x-1.5 transition-colors"
+            title="Download Markdown file ready to upload to Google NotebookLM"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Export .md</span>
+          </button>
+
+          <a
+            href="https://notebooklm.google.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs font-bold flex items-center space-x-1.5 shadow-md shadow-indigo-600/20 transition-all"
+          >
+            <span>Open NotebookLM</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        </div>
+      </div>
+
+      {/* Status / Error Feedback */}
+      {errorBanner && (
+        <div className="bg-rose-500/10 border border-rose-500/30 rounded-2xl px-4 py-3 flex items-start justify-between gap-3 text-xs text-rose-200">
+          <div className="flex items-start space-x-2">
+            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+            <span>{errorBanner}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setErrorBanner(null)}
+            className="text-rose-300 hover:text-white"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {statusNotice && (
+        <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl px-4 py-2.5 flex items-center space-x-2 text-xs font-semibold text-emerald-300">
+          <Check className="w-4 h-4" />
+          <span>{statusNotice}</span>
+        </div>
+      )}
+
+      {/* 3-Column NotebookLM Workspace */}
+      {activeNotebook && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* LEFT: Sources */}
+          <section className="lg:col-span-3 bg-slate-900 border border-slate-800 rounded-3xl p-4 space-y-4">
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                  Notebook
+                </h2>
+                <div className="flex items-center space-x-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowNewNotebook(true)}
+                    className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
+                    title="New notebook"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                  {notebooks.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={handleDeleteNotebook}
+                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 transition-colors"
+                      title="Delete notebook"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <select
+                value={activeNotebook.id}
+                onChange={(e) => setActiveId(e.target.value)}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs font-semibold text-white outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                {notebooks.map((nb) => (
+                  <option key={nb.id} value={nb.id}>
+                    {nb.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="border-t border-slate-800 pt-3.5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                  Sources ({enabledSourcesCount}/{activeNotebook.sources.length})
+                </h3>
+                <div className="flex items-center space-x-1.5">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".txt,.md,.csv,.json"
+                    onChange={handleFileUpload}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
+                    title="Upload .txt, .md, .csv, or .json source"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddSource(true)}
+                    className="px-2 py-1 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 text-[11px] font-bold flex items-center space-x-1 transition-colors"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Add Note</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
+                {activeNotebook.sources.map((src) => {
+                  const isPortal = src.type.startsWith("portal_");
+                  return (
+                    <div
+                      key={src.id}
+                      className={`p-2.5 rounded-xl border transition-colors flex items-start gap-2.5 ${
+                        src.enabled
+                          ? "bg-slate-950/90 border-indigo-500/40"
+                          : "bg-slate-950/40 border-slate-800 opacity-65"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={src.enabled}
+                        onChange={() => handleToggleSource(src.id)}
+                        className="mt-0.5 accent-indigo-500 cursor-pointer shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center space-x-1.5">
+                          {renderSourceIcon(src.type)}
+                          <span className="text-xs font-semibold text-slate-100 truncate">
+                            {src.title}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-2">
+                          {isPortal ? "Live portal feed" : src.content}
+                        </p>
+                      </div>
+                      {!isPortal && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSource(src.id)}
+                          className="text-slate-500 hover:text-rose-400 p-0.5"
+                          title="Remove source"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* CENTER: Grounded Chat */}
+          <section className="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-3xl flex flex-col min-h-[540px] max-h-[700px]">
+            <div className="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between shrink-0">
+              <div className="flex items-center space-x-2">
+                <MessageSquare className="w-4 h-4 text-indigo-400" />
+                <h2 className="text-sm font-bold text-white">{activeNotebook.title}</h2>
+              </div>
+              {activeNotebook.messages.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearChat}
+                  className="text-[11px] font-semibold text-slate-400 hover:text-rose-300 transition-colors"
+                >
+                  Clear chat
+                </button>
+              )}
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              {activeNotebook.messages.length === 0 ? (
+                <div className="h-full flex flex-col justify-center items-center text-center py-8 space-y-5">
+                  <div className="w-12 h-12 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+                    <Sparkles className="w-6 h-6" />
+                  </div>
+                  <div className="space-y-1 max-w-sm">
+                    <h3 className="text-base font-bold text-white">
+                      Ask your live sources anything
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      Responses stay grounded in the {enabledSourcesCount} active source{enabledSourcesCount === 1 ? "" : "s"} selected on the left, with inline citations.
+                    </p>
+                  </div>
+                  <div className="w-full grid grid-cols-1 gap-2 text-left">
+                    {SUGGESTED_PROMPTS.map((prompt) => (
+                      <button
+                        key={prompt}
+                        type="button"
+                        onClick={() => void handleAsk(prompt)}
+                        className="px-3.5 py-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-indigo-500/40 text-xs text-slate-200 transition-colors text-left"
+                      >
+                        {prompt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                activeNotebook.messages.map((msg) => (
+                  <div
+                    key={msg.id}
+                    className={`flex flex-col ${
+                      msg.role === "user" ? "items-end" : "items-start"
+                    }`}
+                  >
+                    <div
+                      className={`max-w-[92%] rounded-2xl px-4 py-3 text-xs leading-relaxed whitespace-pre-wrap ${
+                        msg.role === "user"
+                          ? "bg-indigo-600 text-white font-medium"
+                          : "bg-slate-950 border border-slate-800 text-slate-200"
+                      }`}
+                    >
+                      {msg.content}
+                    </div>
+
+                    {msg.role === "assistant" && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] text-slate-400">
+                        {msg.citations && msg.citations.length > 0 && (
+                          <span className="truncate max-w-[260px]">
+                            Sources: {msg.citations.join(", ")}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleCopyText(msg.id, msg.content)}
+                          className="hover:text-white flex items-center space-x-1"
+                        >
+                          {copiedId === msg.id ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                          <span>Copy</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleSaveMessageToNote(msg)}
+                          className="hover:text-indigo-300 flex items-center space-x-1"
+                        >
+                          <BookmarkPlus className="w-3 h-3" />
+                          <span>Save to note</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+
+              {isAsking && (
+                <div className="flex items-center space-x-2 text-xs text-indigo-300 bg-slate-950 border border-slate-800 rounded-2xl px-4 py-3 w-fit">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Analyzing enabled sources...</span>
+                </div>
+              )}
+              <div ref={chatEndRef} />
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleAsk();
+              }}
+              className="p-3.5 border-t border-slate-800 shrink-0"
+            >
+              <div className="flex items-center space-x-2 bg-slate-950 border border-slate-800 focus-within:border-indigo-500 rounded-2xl px-3 py-2">
+                <input
+                  type="text"
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  disabled={isAsking}
+                  placeholder={`Ask about your ${enabledSourcesCount} active source${enabledSourcesCount === 1 ? "" : "s"}...`}
+                  className="flex-1 bg-transparent text-xs text-white placeholder-slate-500 outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={isAsking || !question.trim()}
+                  className="p-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white transition-colors"
+                  title="Ask"
+                >
+                  <Send className="w-4 h-4" />
+                </button>
+              </div>
+            </form>
+          </section>
+
+          {/* RIGHT: Studio & Saved Notes */}
+          <section className="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-3xl p-4 space-y-4">
+            <div>
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                Studio Guides &amp; Audio Overview
+              </h2>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Generate NotebookLM artifacts directly from your selected sources.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={Boolean(generatingMode)}
+                onClick={() => void handleGenerateStudio("briefing")}
+                className="p-3 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-blue-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
+              >
+                <div className="flex items-center space-x-1.5 text-blue-400">
+                  {generatingMode === "briefing" ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+                  <span className="text-xs font-bold text-white">Briefing Doc</span>
+                </div>
+                <p className="text-[10px] text-slate-400">Executive summary &amp; risks</p>
+              </button>
+
+              <button
+                type="button"
+                disabled={Boolean(generatingMode)}
+                onClick={() => void handleGenerateStudio("faq")}
+                className="p-3 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
+              >
+                <div className="flex items-center space-x-1.5 text-emerald-400">
+                  {generatingMode === "faq" ? <Loader2 className="w-4 h-4 animate-spin" /> : <HelpCircle className="w-4 h-4" />}
+                  <span className="text-xs font-bold text-white">FAQ Guide</span>
+                </div>
+                <p className="text-[10px] text-slate-400">Operations Q&amp;A sheet</p>
+              </button>
+
+              <button
+                type="button"
+                disabled={Boolean(generatingMode)}
+                onClick={() => void handleGenerateStudio("restock_plan")}
+                className="p-3 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-amber-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
+              >
+                <div className="flex items-center space-x-1.5 text-amber-400">
+                  {generatingMode === "restock_plan" ? <Loader2 className="w-4 h-4 animate-spin" /> : <ListChecks className="w-4 h-4" />}
+                  <span className="text-xs font-bold text-white">Restock Plan</span>
+                </div>
+                <p className="text-[10px] text-slate-400">Prioritized SKU actions</p>
+              </button>
+
+              <button
+                type="button"
+                disabled={Boolean(generatingMode)}
+                onClick={() => void handleGenerateAudioOverview()}
+                className="p-3 rounded-2xl bg-indigo-600/15 hover:bg-indigo-600/25 border border-indigo-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
+              >
+                <div className="flex items-center space-x-1.5 text-indigo-300">
+                  {generatingMode === "audio_overview" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Headphones className="w-4 h-4" />}
+                  <span className="text-xs font-bold text-white">Audio Overview</span>
+                </div>
+                <p className="text-[10px] text-indigo-200/80">2-host spoken podcast</p>
+              </button>
+            </div>
+
+            <div className="border-t border-slate-800 pt-3.5 space-y-2.5">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                Notes &amp; Artifacts ({activeNotebook.notes.length})
+              </h3>
+
+              {activeNotebook.notes.length === 0 ? (
+                <div className="p-5 rounded-2xl bg-slate-950/60 border border-slate-800 text-center text-[11px] text-slate-500">
+                  Generated briefings, FAQs, Audio Overviews, and saved answers appear here.
+                </div>
+              ) : (
+                <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
+                  {activeNotebook.notes.map((note) => {
+                    const isAudio = note.mode === "audio_overview";
+                    const showScript = !isAudio || expandedTranscriptId === note.id;
+                    return (
+                      <article
+                        key={note.id}
+                        className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-2.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h4 className="text-xs font-bold text-white truncate">
+                              {note.title}
+                            </h4>
+                            <span className="text-[10px] text-slate-500">
+                              {new Date(note.createdAt).toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="flex items-center space-x-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleCopyText(note.id, note.content)}
+                              className="p-1 text-slate-400 hover:text-white"
+                              title="Copy note"
+                            >
+                              {copiedId === note.id ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteNote(note.id)}
+                              className="p-1 text-slate-500 hover:text-rose-400"
+                              title="Delete note"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {isAudio && note.audioBase64 && (
+                          <div className="space-y-2">
+                            <audio
+                              controls
+                              className="w-full h-9"
+                              src={`data:${note.audioMimeType || "audio/wav"};base64,${note.audioBase64}`}
+                            />
+                            <div className="flex items-center justify-between text-[11px]">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedTranscriptId((prev) =>
+                                    prev === note.id ? null : note.id
+                                  )
+                                }
+                                className="text-indigo-300 hover:text-indigo-200 font-semibold"
+                              >
+                                {showScript ? "Hide transcript" : "Show transcript"}
+                              </button>
+                              <a
+                                download={`${note.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.wav`}
+                                href={`data:${note.audioMimeType || "audio/wav"};base64,${note.audioBase64}`}
+                                className="text-slate-300 hover:text-white flex items-center space-x-1 font-semibold"
+                              >
+                                <Download className="w-3 h-3" />
+                                <span>Download .wav</span>
+                              </a>
+                            </div>
+                          </div>
+                        )}
+
+                        {showScript && (
+                          <p className="text-[11px] leading-relaxed text-slate-300 whitespace-pre-wrap max-h-52 overflow-y-auto pr-1">
+                            {note.content}
+                          </p>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* Add Note Source Modal */}
+      {showAddSource && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={handleAddNoteSource}
+            className="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-3xl p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-white">Add Source Note</h3>
+              <button
+                type="button"
+                onClick={() => setShowAddSource(false)}
+                className="text-slate-400 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Source Title
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newSourceTitle}
+                  onChange={(e) => setNewSourceTitle(e.target.value)}
+                  placeholder="e.g. Supplier Lead Times Q1"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Source Content
+                </label>
+                <textarea
+                  required
+                  rows={6}
+                  value={newSourceContent}
+                  onChange={(e) => setNewSourceContent(e.target.value)}
+                  placeholder="Paste supplier memos, SOPs, pricing sheets, or branch notes..."
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end space-x-2">
+              <button
+                type="button"
+                onClick={() => setShowAddSource(false)}
+                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
+              >
+                Add Source
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* New Notebook Modal */}
+      {showNewNotebook && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={handleCreateNotebook}
+            className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-3xl p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-white">Create Notebook</h3>
+              <button
+                type="button"
+                onClick={() => setShowNewNotebook(false)}
+                className="text-slate-400 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                Notebook Title
+              </label>
+              <input
+                type="text"
+                required
+                value={newNotebookTitle}
+                onChange={(e) => setNewNotebookTitle(e.target.value)}
+                placeholder="e.g. Q1 Tarpaulin Procurement Review"
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+            <div className="flex justify-end space-x-2">
+              <button
+                type="button"
+                onClick={() => setShowNewNotebook(false)}
+                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
+              >
+                Create
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+};

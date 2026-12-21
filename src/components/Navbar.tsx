@@ -12,12 +12,13 @@ import {
   LogIn,
   ChevronDown,
   User,
-  Settings
+  Settings,
+  BookOpen
 } from "lucide-react";
 
 interface NavbarProps {
-  activeTab: "catalog" | "requests" | "admin" | "profile" | "settings";
-  setActiveTab: (tab: "catalog" | "requests" | "admin" | "profile" | "settings") => void;
+  activeTab: "catalog" | "requests" | "notebook" | "admin" | "profile" | "settings";
+  setActiveTab: (tab: "catalog" | "requests" | "notebook" | "admin" | "profile" | "settings") => void;
   totalAvailableStock: number;
   isSyncing: boolean;
 }
@@ -110,6 +111,18 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Building2 className="w-4 h-4 text-amber-400" />
               <span>Branch Request Portal</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab("notebook")}
+              className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all ${
+                activeTab === "notebook"
+                  ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/30"
+                  : "text-slate-300 hover:text-white hover:bg-slate-800"
+              }`}
+            >
+              <BookOpen className="w-4 h-4 text-indigo-400" />
+              <span>NotebookLM</span>
             </button>
 
             {/* Admin DB Portal Tab - ONLY Visible for Authenticated Admin / Manager / CEO roles */}
@@ -289,6 +302,16 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             <Building2 className="w-4 h-4 text-amber-400" />
             <span>Request HQ</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab("notebook")}
+            className={`flex items-center space-x-1.5 py-1.5 px-3 rounded-lg ${
+              activeTab === "notebook" ? "text-indigo-300 font-bold bg-slate-800" : "text-slate-400"
+            }`}
+          >
+            <BookOpen className="w-4 h-4 text-indigo-400" />
+            <span>NotebookLM</span>
           </button>
 
           {canUseAdminDb && (
