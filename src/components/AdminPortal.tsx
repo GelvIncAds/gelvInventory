@@ -643,7 +643,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       await fetchAuditLogs();
       showToast("New material successfully saved to database!");
     } catch (err: any) {
-      alert("Error adding material: " + err.message);
+      if (err?.duplicateSku || String(err?.message || "").toLowerCase().includes("already exists")) {
+        showToast(err.message || "New entry deleted: SKU already exists in inventory.", "info");
+        setNewSku("");
+      } else {
+        showToast("Error adding material: " + (err?.message || "Unknown error"), "info");
+      }
     } finally {
       setIsAdding(false);
     }
@@ -1417,6 +1422,17 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   placeholder="e.g. TARP-13OZ-10X164"
                   className="w-full p-2.5 border border-slate-300 rounded-xl font-mono text-xs uppercase tracking-wider font-bold text-black placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-amber-500 bg-slate-50/50 focus:bg-white placeholder:normal-case placeholder:font-normal placeholder:tracking-normal"
                 />
+                {(() => {
+                  const typedSku = newSku.trim().toUpperCase();
+                  if (!typedSku) return null;
+                  const match = items.find((i) => (i.sku || "").trim().toUpperCase() === typedSku);
+                  if (!match) return null;
+                  return (
+                    <p className="mt-1 text-[11px] font-semibold text-amber-700">
+                      SKU already exists ({match.title}) — saving will auto-delete this duplicate entry.
+                    </p>
+                  );
+                })()}
               </div>
 
               <div>
@@ -3003,8 +3019,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         onImportSuccess={async (result, fileName) => {
           onRefresh();
           await fetchAuditLogs();
+          const dupMsg =
+            result.duplicatesRemoved > 0
+              ? `, ${result.duplicatesRemoved} duplicate SKU entr${result.duplicatesRemoved === 1 ? "y" : "ies"} auto-deleted`
+              : "";
           showToast(
-            `CSV '${fileName}' imported: ${result.updated} updated, ${result.created} added (${result.needsOrdering} needs ordering, ${result.critical} critical).`
+            `CSV '${fileName}' imported: ${result.updated} updated, ${result.created} added${dupMsg} (${result.needsOrdering} needs ordering, ${result.critical} critical).`
           );
         }}
       />

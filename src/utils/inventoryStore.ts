@@ -222,15 +222,66 @@ export async function fetchInventoryCatalog(filters?: {
         }
       }
 
-      const merged = Array.from(byId.values());
-      saveLocalInventorySnapshot(merged);
-      return filterInventoryList(merged, filters);
+      const { cleaned } = deduplicateInventoryBySku(Array.from(byId.values()));
+      saveLocalInventorySnapshot(cleaned);
+      return filterInventoryList(cleaned, filters);
     }
   } catch {
     // ignore Firestore read error and use localStorage snapshot
   }
 
   return filterInventoryList(getLocalInventorySnapshot(), filters);
+}
+
+export function normalizeSku(sku?: string | null): string {
+  return typeof sku === "string" ? sku.trim().toUpperCase() : "";
+}
+
+export function findItemByNormalizedSku(
+  items: AdItem[],
+  sku?: string | null,
+  excludeId?: string
+): AdItem | undefined {
+  const norm = normalizeSku(sku);
+  if (!norm) return undefined;
+  return items.find((item) => item.id !== excludeId && normalizeSku(item.sku) === norm);
+}
+
+export function deduplicateInventoryBySku(items: AdItem[]): {
+  cleaned: AdItem[];
+  removed: AdItem[];
+} {
+  const indexed = items.map((item, idx) => {
+    const parsedTime = item.lastUpdated ? new Date(item.lastUpdated).getTime() : NaN;
+    return { item, idx, time: Number.isFinite(parsedTime) ? parsedTime : 0 };
+  });
+
+  // Oldest-first so existing entries are kept and newer duplicate-SKU entries are dropped
+  indexed.sort((a, b) => {
+    if (a.time !== b.time) return a.time - b.time;
+    return b.idx - a.idx;
+  });
+
+  const seenSkus = new Set<string>();
+  const keptIds = new Set<string>();
+  const removed: AdItem[] = [];
+
+  for (const entry of indexed) {
+    const norm = normalizeSku(entry.item.sku);
+    if (norm) {
+      if (seenSkus.has(norm)) {
+        removed.push(entry.item);
+        continue;
+      }
+      seenSkus.add(norm);
+    }
+    keptIds.add(entry.item.id);
+  }
+
+  return {
+    cleaned: items.filter((item) => keptIds.has(item.id)),
+    removed,
+  };
 }
 
 export function subscribeToInventoryLive(options: {
@@ -265,9 +316,9 @@ export function subscribeToInventoryLive(options: {
           }
         }
 
-        const merged = Array.from(byId.values());
-        saveLocalInventorySnapshot(merged);
-        options.onUpdate(merged);
+        const { cleaned } = deduplicateInventoryBySku(Array.from(byId.values()));
+        saveLocalInventorySnapshot(cleaned);
+        options.onUpdate(cleaned);
       },
       (error) => {
         if (options.onError) {
@@ -357,11 +408,17 @@ export async function addItemWithFallback(
   newItemData: Partial<AdItem>,
   headers: Record<string, string>
 ): Promise<AdItem> {
+  const normalizedIncomingSku = normalizeSku(newItemData.sku);
+  const sanitizedPayload = {
+    ...newItemData,
+    sku: normalizedIncomingSku || undefined,
+  };
+
   try {
     const res = await fetch("/api/admin/inventory", {
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify(newItemData),
+      body: JSON.stringify(sanitizedPayload),
     });
     const parsed = await safeParseJsonResponse(res);
     if (!parsed.isJson) throw new Error("Static response fallback");
@@ -369,29 +426,53 @@ export async function addItemWithFallback(
     if (json?.success && json.data) {
       const list = getLocalInventorySnapshot();
       list.unshift(json.data);
-      saveLocalInventorySnapshot(list);
+      const { cleaned } = deduplicateInventoryBySku(list);
+      saveLocalInventorySnapshot(cleaned);
       await syncItemToFirestore(json.data);
       return json.data;
     }
+    if (json?.duplicateSku) {
+      const dupErr: any = new Error(
+        json.error || `New entry deleted: SKU '${normalizedIncomingSku}' already exists.`
+      );
+      dupErr.duplicateSku = true;
+      throw dupErr;
+    }
     if (json?.error) throw new Error(json.error);
   } catch (err: any) {
+    if (err?.duplicateSku) {
+      throw err;
+    }
     if (err?.message && !err.message.toLowerCase().includes("static") && !err.message.toLowerCase().includes("fetch") && !err.message.toLowerCase().includes("html")) {
       throw err;
     }
   }
 
-  const stock = typeof newItemData.stock === "number" ? newItemData.stock : 1;
-  const lowThreshold = getLowStockThreshold({ lowStockThreshold: newItemData.lowStockThreshold });
+  // Static / Firestore fallback: auto-delete new entry if SKU already exists
+  const existingSnapshot = getLocalInventorySnapshot();
+  const duplicateLocal = normalizedIncomingSku
+    ? findItemByNormalizedSku(existingSnapshot, normalizedIncomingSku)
+    : undefined;
+  if (duplicateLocal && normalizedIncomingSku) {
+    const dupErr: any = new Error(
+      `New entry deleted: SKU '${normalizedIncomingSku}' already exists for '${duplicateLocal.title}'.`
+    );
+    dupErr.duplicateSku = true;
+    throw dupErr;
+  }
+
+  const stock = typeof sanitizedPayload.stock === "number" ? sanitizedPayload.stock : 1;
+  const lowThreshold = getLowStockThreshold({ lowStockThreshold: sanitizedPayload.lowStockThreshold });
   const criticalThreshold = getCriticalStockThreshold({
     lowStockThreshold: lowThreshold,
-    criticalStockThreshold: newItemData.criticalStockThreshold,
+    criticalStockThreshold: sanitizedPayload.criticalStockThreshold,
   });
 
   const created: AdItem = {
     id: `ad-${Date.now()}`,
-    sku: newItemData.sku ? String(newItemData.sku).trim().toUpperCase() : undefined,
-    brand: newItemData.brand ? String(newItemData.brand).trim() : undefined,
-    title: newItemData.title || "Untitled Material",
+    sku: normalizedIncomingSku || undefined,
+    brand: sanitizedPayload.brand ? String(sanitizedPayload.brand).trim() : undefined,
+    title: sanitizedPayload.title || "Untitled Material",
     category: (newItemData.category as AdCategory) || "Miscellaneous",
     location: newItemData.location || "Sucat Door 11 (Main HQ)",
     city: newItemData.city,
@@ -449,8 +530,16 @@ export async function updateCatalogItemWithFallback(
       await syncItemToFirestore(json.data);
       return json.data;
     }
+    if (json?.duplicateSku) {
+      const dupErr: any = new Error(json.error || "Cannot assign a SKU that already exists.");
+      dupErr.duplicateSku = true;
+      throw dupErr;
+    }
     if (json?.error) throw new Error(json.error);
   } catch (err: any) {
+    if (err?.duplicateSku) {
+      throw err;
+    }
     if (err?.message && !err.message.toLowerCase().includes("static") && !err.message.toLowerCase().includes("fetch") && !err.message.toLowerCase().includes("html")) {
       throw err;
     }
@@ -461,6 +550,18 @@ export async function updateCatalogItemWithFallback(
   if (idx === -1) throw new Error("Inventory item not found");
 
   const existing = list[idx];
+  if (payload.sku !== undefined) {
+    const nextNormSku = normalizeSku(payload.sku);
+    const conflict = nextNormSku ? findItemByNormalizedSku(list, nextNormSku, existing.id) : undefined;
+    if (conflict && nextNormSku) {
+      const dupErr: any = new Error(
+        `Cannot assign SKU '${nextNormSku}' — it already exists for '${conflict.title}'.`
+      );
+      dupErr.duplicateSku = true;
+      throw dupErr;
+    }
+    payload = { ...payload, sku: nextNormSku || undefined };
+  }
   const updatedStock = payload.stock !== undefined ? Number(payload.stock) : existing.stock;
   const lowThreshold =
     payload.lowStockThreshold !== undefined
@@ -524,6 +625,8 @@ export async function deleteItemWithFallback(
 export interface BulkCsvImportResult {
   updated: number;
   created: number;
+  duplicatesRemoved: number;
+  removedDuplicateSkus: string[];
   needsOrdering: number;
   critical: number;
   items: AdItem[];
@@ -549,7 +652,8 @@ export async function bulkCsvImportWithFallback(
     const json = parsed.data;
     if (json?.success && json.summary) {
       if (Array.isArray(json.allItems)) {
-        saveLocalInventorySnapshot(json.allItems);
+        const { cleaned } = deduplicateInventoryBySku(json.allItems);
+        saveLocalInventorySnapshot(cleaned);
       }
       if (Array.isArray(json.data)) {
         await Promise.all(json.data.map((item: AdItem) => syncItemToFirestore(item)));
@@ -557,6 +661,10 @@ export async function bulkCsvImportWithFallback(
       return {
         updated: json.summary.updated || 0,
         created: json.summary.created || 0,
+        duplicatesRemoved: json.summary.duplicatesRemoved || 0,
+        removedDuplicateSkus: Array.isArray(json.summary.removedDuplicateSkus)
+          ? json.summary.removedDuplicateSkus
+          : [],
         needsOrdering: json.summary.needsOrdering || 0,
         critical: json.summary.critical || 0,
         items: json.data || [],
@@ -574,6 +682,8 @@ export async function bulkCsvImportWithFallback(
   const touched: AdItem[] = [];
   let updated = 0;
   let created = 0;
+  let duplicatesRemoved = 0;
+  const removedDuplicateSkus: string[] = [];
   let needsOrdering = 0;
   let critical = 0;
   const now = new Date().toISOString();
@@ -582,9 +692,17 @@ export async function bulkCsvImportWithFallback(
     const row = payload.rows[idx];
     if (row.error) continue;
 
+    const normSku = normalizeSku(row.sku) || undefined;
+    const dupBySku = normSku ? findItemByNormalizedSku(list, normSku) : undefined;
+    if (row.isNewItem && normSku && dupBySku) {
+      duplicatesRemoved++;
+      removedDuplicateSkus.push(normSku);
+      continue;
+    }
+
     const matchIndex = list.findIndex((item) => {
       if (row.matchedItemId && item.id === row.matchedItemId) return true;
-      if (row.sku && item.sku && item.sku.trim().toLowerCase() === row.sku.trim().toLowerCase()) return true;
+      if (normSku && normalizeSku(item.sku) === normSku) return true;
       return item.title.trim().toLowerCase() === row.productName.trim().toLowerCase();
     });
 
@@ -633,9 +751,14 @@ export async function bulkCsvImportWithFallback(
       touched.push(nextItem);
       updated++;
     } else if (payload.createMissing) {
+      if (normSku && findItemByNormalizedSku(list, normSku)) {
+        duplicatesRemoved++;
+        removedDuplicateSkus.push(normSku);
+        continue;
+      }
       const newItem: AdItem = {
         id: `ad-csv-${Date.now()}-${idx}`,
-        sku: row.sku,
+        sku: normSku,
         brand: row.brand,
         title: row.productName,
         category: row.category || "Miscellaneous",
@@ -664,12 +787,20 @@ export async function bulkCsvImportWithFallback(
     }
   }
 
-  saveLocalInventorySnapshot(list);
+  const dedup = deduplicateInventoryBySku(list);
+  duplicatesRemoved += dedup.removed.length;
+  for (const d of dedup.removed) {
+    const s = normalizeSku(d.sku);
+    if (s) removedDuplicateSkus.push(s);
+  }
+  saveLocalInventorySnapshot(dedup.cleaned);
   await Promise.all(touched.map((item) => syncItemToFirestore(item)));
 
   return {
     updated,
     created,
+    duplicatesRemoved,
+    removedDuplicateSkus,
     needsOrdering,
     critical,
     items: touched,

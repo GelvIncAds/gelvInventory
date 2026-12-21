@@ -2329,7 +2329,10 @@
         });
         if (!res.success) throw new Error(res.error);
         closeModal();
-        showToast('CSV imported: ' + res.updated + ' updated, ' + res.created + ' added.');
+        const dupNote = res.duplicatesRemoved > 0
+          ? ', ' + res.duplicatesRemoved + ' duplicate SKU ' + (res.duplicatesRemoved === 1 ? 'entry' : 'entries') + ' auto-deleted'
+          : '';
+        showToast('CSV imported: ' + res.updated + ' updated, ' + res.created + ' added' + dupNote + '.');
         await refreshCatalog();
         await renderAdminSubStrain(document.getElementById('main-content'));
       } catch (err) {

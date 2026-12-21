@@ -394,7 +394,79 @@ function saveData() {
   }
 }
 
+function normalizeSku(sku?: string | null): string {
+  return typeof sku === "string" ? sku.trim().toUpperCase() : "";
+}
+
+function findItemByNormalizedSku(
+  items: AdItem[],
+  sku?: string | null,
+  excludeId?: string
+): AdItem | undefined {
+  const norm = normalizeSku(sku);
+  if (!norm) return undefined;
+  return items.find((item) => item.id !== excludeId && normalizeSku(item.sku) === norm);
+}
+
+/**
+ * Keeps the earliest entry for each non-empty normalized SKU and removes newer duplicates.
+ * New items are unshifted to index 0, so ties keep the item with the larger original index.
+ */
+function purgeDuplicateSkuEntries(items: AdItem[]): { cleaned: AdItem[]; removed: AdItem[] } {
+  const indexed = items.map((item, idx) => {
+    const parsedTime = item.lastUpdated ? new Date(item.lastUpdated).getTime() : NaN;
+    return { item, idx, time: Number.isFinite(parsedTime) ? parsedTime : 0 };
+  });
+
+  // Sort oldest-first so existing entries are kept and newer entries are purged
+  indexed.sort((a, b) => {
+    if (a.time !== b.time) return a.time - b.time;
+    return b.idx - a.idx;
+  });
+
+  const seenSkus = new Set<string>();
+  const keptIds = new Set<string>();
+  const removed: AdItem[] = [];
+
+  for (const entry of indexed) {
+    const norm = normalizeSku(entry.item.sku);
+    if (norm) {
+      if (seenSkus.has(norm)) {
+        removed.push(entry.item);
+        continue;
+      }
+      seenSkus.add(norm);
+    }
+    keptIds.add(entry.item.id);
+  }
+
+  return {
+    cleaned: items.filter((item) => keptIds.has(item.id)),
+    removed,
+  };
+}
+
 loadData();
+
+// Startup quirk: purge any newer duplicate-SKU entries already present on disk
+const startupDedup = purgeDuplicateSkuEntries(inventoryDb);
+if (startupDedup.removed.length > 0) {
+  inventoryDb = startupDedup.cleaned;
+  const nowIso = new Date().toISOString();
+  startupDedup.removed.forEach((dup, idx) => {
+    auditLogs.unshift({
+      id: `log-dedup-sku-${Date.now()}-${idx}`,
+      itemId: dup.id,
+      itemTitle: `${dup.title} (Auto-Deleted Duplicate SKU)`,
+      previousStock: dup.stock,
+      newStock: 0,
+      updatedBy: "System Duplicate-SKU Guard",
+      timestamp: nowIso,
+      reason: `Auto-deleted newer entry because SKU '${normalizeSku(dup.sku)}' already exists`,
+    });
+  });
+  saveData();
+}
 
 async function startServer() {
   const app = express();
@@ -757,6 +829,8 @@ async function startServer() {
     const now = new Date().toISOString();
     let updatedCount = 0;
     let createdCount = 0;
+    let duplicatesRemovedCount = 0;
+    const removedDuplicateSkus: string[] = [];
     let needsOrderingCount = 0;
     let criticalCount = 0;
 
@@ -768,15 +842,35 @@ async function startServer() {
       if (!Number.isFinite(stockNum) || stockNum < 0) return;
       const newStock = Math.floor(stockNum);
 
-      const rawSku = typeof rawRow.sku === "string" && rawRow.sku.trim() ? rawRow.sku.trim().toUpperCase() : undefined;
+      const rawSku = normalizeSku(rawRow.sku) || undefined;
 
+      const matchedBySku = rawSku ? findItemByNormalizedSku(inventoryDb, rawSku) : undefined;
       const matchedIndex = inventoryDb.findIndex((item) => {
         if (rawRow.matchedItemId && item.id === rawRow.matchedItemId) return true;
-        if (rawSku && item.sku && item.sku.trim().toLowerCase() === rawSku.toLowerCase()) return true;
+        if (rawSku && normalizeSku(item.sku) === rawSku) return true;
         return item.title.trim().toLowerCase() === productName.toLowerCase();
       });
 
       const existing = matchedIndex !== -1 ? inventoryDb[matchedIndex] : undefined;
+
+      // Quirk: if a CSV row explicitly tries to create a NEW entry with an existing SKU, auto-delete it
+      const isNewRowWithExistingSku =
+        rawRow.isNewItem === true && Boolean(rawSku) && Boolean(matchedBySku);
+      if (isNewRowWithExistingSku && rawSku && matchedBySku) {
+        duplicatesRemovedCount++;
+        removedDuplicateSkus.push(rawSku);
+        auditLogs.unshift({
+          id: `log-csv-dup-${Date.now()}-${idx}`,
+          itemId: `discarded-${Date.now()}-${idx}`,
+          itemTitle: `${productName} (Auto-Deleted Duplicate SKU)`,
+          previousStock: 0,
+          newStock: 0,
+          updatedBy,
+          timestamp: now,
+          reason: `Auto-deleted new CSV entry — SKU '${rawSku}' already exists for '${matchedBySku.title}'`,
+        });
+        return;
+      }
 
       const lowThresh =
         typeof rawRow.lowStockThreshold === "number" && Number.isFinite(rawRow.lowStockThreshold) && rawRow.lowStockThreshold >= 0
@@ -861,6 +955,22 @@ async function startServer() {
           reason: `CSV Stock Import (${sourceFileName}) • Low Threshold: ≤${lowThresh} • Condition: ${condInfo.label}`,
         });
       } else if (createMissing) {
+        const dupExisting = rawSku ? findItemByNormalizedSku(inventoryDb, rawSku) : undefined;
+        if (dupExisting && rawSku) {
+          duplicatesRemovedCount++;
+          removedDuplicateSkus.push(rawSku);
+          auditLogs.unshift({
+            id: `log-csv-dup-${Date.now()}-${idx}`,
+            itemId: `discarded-${Date.now()}-${idx}`,
+            itemTitle: `${productName} (Auto-Deleted Duplicate SKU)`,
+            previousStock: 0,
+            newStock: 0,
+            updatedBy,
+            timestamp: now,
+            reason: `Auto-deleted new CSV entry — SKU '${rawSku}' already exists for '${dupExisting.title}'`,
+          });
+          return;
+        }
         const safeCategory = VALID_CATEGORIES.includes(rawRow.category) ? rawRow.category : "Miscellaneous";
         const newItem: AdItem = {
           id: `ad-csv-${Date.now()}-${idx}-${Math.floor(Math.random() * 1000)}`,
@@ -907,14 +1017,31 @@ async function startServer() {
       }
     });
 
+    const dedupResult = purgeDuplicateSkuEntries(inventoryDb);
+    if (dedupResult.removed.length > 0) {
+      inventoryDb = dedupResult.cleaned;
+      duplicatesRemovedCount += dedupResult.removed.length;
+      dedupResult.removed.forEach((dup) => {
+        const dupSku = normalizeSku(dup.sku);
+        if (dupSku) removedDuplicateSkus.push(dupSku);
+      });
+    }
+
     saveData();
+
+    const dupNote =
+      duplicatesRemovedCount > 0
+        ? `, ${duplicatesRemovedCount} duplicate SKU entr${duplicatesRemovedCount === 1 ? "y" : "ies"} auto-deleted`
+        : "";
 
     res.json({
       success: true,
-      message: `CSV import applied: ${updatedCount} updated, ${createdCount} added (${needsOrderingCount} needs ordering, ${criticalCount} critical).`,
+      message: `CSV import applied: ${updatedCount} updated, ${createdCount} added${dupNote} (${needsOrderingCount} needs ordering, ${criticalCount} critical).`,
       summary: {
         updated: updatedCount,
         created: createdCount,
+        duplicatesRemoved: duplicatesRemovedCount,
+        removedDuplicateSkus,
         needsOrdering: needsOrderingCount,
         critical: criticalCount,
       },
@@ -950,6 +1077,35 @@ async function startServer() {
 
     if (!title || !category) {
       return res.status(400).json({ success: false, error: "Missing required fields: title, category" });
+    }
+
+    const normalizedIncomingSku = normalizeSku(sku);
+    const existingWithSku = normalizedIncomingSku
+      ? findItemByNormalizedSku(inventoryDb, normalizedIncomingSku)
+      : undefined;
+    if (existingWithSku && normalizedIncomingSku) {
+      auditLogs.unshift({
+        id: `log-dup-sku-${Date.now()}`,
+        itemId: `discarded-${Date.now()}`,
+        itemTitle: `${title} (Auto-Deleted Duplicate SKU)`,
+        previousStock: 0,
+        newStock: 0,
+        updatedBy: "System Duplicate-SKU Guard",
+        timestamp: new Date().toISOString(),
+        reason: `Auto-deleted new entry '${title}' — SKU '${normalizedIncomingSku}' already exists for '${existingWithSku.title}'`,
+      });
+      saveData();
+      return res.status(409).json({
+        success: false,
+        duplicateSku: true,
+        deletedDuplicate: true,
+        existingItem: {
+          id: existingWithSku.id,
+          title: existingWithSku.title,
+          sku: existingWithSku.sku,
+        },
+        error: `New entry deleted: SKU '${normalizedIncomingSku}' already exists for '${existingWithSku.title}'.`,
+      });
     }
 
     const newItemStock = typeof stock === "number" ? stock : 1;
@@ -1019,6 +1175,20 @@ async function startServer() {
     }
 
     const existing = inventoryDb[itemIndex];
+    if (req.body.sku !== undefined) {
+      const nextNormSku = normalizeSku(req.body.sku);
+      const conflict = nextNormSku
+        ? findItemByNormalizedSku(inventoryDb, nextNormSku, existing.id)
+        : undefined;
+      if (conflict && nextNormSku) {
+        return res.status(409).json({
+          success: false,
+          duplicateSku: true,
+          error: `Cannot assign SKU '${nextNormSku}' — it already exists for '${conflict.title}'.`,
+        });
+      }
+      req.body.sku = nextNormSku || undefined;
+    }
     const updatedStock = req.body.stock !== undefined ? Number(req.body.stock) : existing.stock;
     const lowThresh =
       typeof req.body.lowStockThreshold === "number" && Number.isFinite(req.body.lowStockThreshold) && req.body.lowStockThreshold >= 0

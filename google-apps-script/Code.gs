@@ -1004,12 +1004,33 @@ function apiAdminAddItem(sessionCtx, newItemData) {
   }
 
   const items = readSheetObjects_('Inventory').map(hydrateInventoryItem_);
+  const normSku = newItemData.sku ? String(newItemData.sku).trim().toUpperCase() : '';
+  if (normSku) {
+    const dupExisting = items.find(function (i) {
+      return i.sku && String(i.sku).trim().toUpperCase() === normSku;
+    });
+    if (dupExisting) {
+      appendAuditLog_({
+        itemId: 'discarded-' + Date.now(),
+        itemTitle: String(newItemData.title).trim() + ' (Auto-Deleted Duplicate SKU)',
+        previousStock: 0,
+        newStock: 0,
+        updatedBy: ctx.email || 'System Duplicate-SKU Guard',
+        reason: "Auto-deleted new entry — SKU '" + normSku + "' already exists for '" + dupExisting.title + "'"
+      });
+      return {
+        success: false,
+        duplicateSku: true,
+        error: "New entry deleted: SKU '" + normSku + "' already exists for '" + dupExisting.title + "'."
+      };
+    }
+  }
   const stockNum = Math.max(0, Number(newItemData.stock || 0));
   const lowThresh = getLowThreshold_(newItemData);
   const critThresh = getCriticalThreshold_(newItemData, lowThresh);
   const item = {
     id: 'item-' + Date.now(),
-    sku: newItemData.sku ? String(newItemData.sku).trim().toUpperCase() : '',
+    sku: normSku,
     brand: newItemData.brand ? String(newItemData.brand).trim() : '',
     title: String(newItemData.title).trim(),
     category: newItemData.category,
@@ -1100,6 +1121,7 @@ function apiAdminBulkCsvImport(sessionCtx, payload) {
   const now = new Date().toISOString();
   let updated = 0;
   let created = 0;
+  let duplicatesRemoved = 0;
   let needsOrdering = 0;
   let critical = 0;
 
@@ -1151,6 +1173,21 @@ function apiAdminBulkCsvImport(sessionCtx, payload) {
         reason: 'CSV Stock Import (' + sourceFileName + ') • Low <= ' + lowThresh
       });
     } else if (createMissing) {
+      const dupInBatch = rawSku
+        ? items.find(function (i) { return (i.sku || '').trim().toUpperCase() === rawSku; })
+        : null;
+      if (dupInBatch) {
+        duplicatesRemoved++;
+        appendAuditLog_({
+          itemId: 'discarded-csv-' + Date.now() + '-' + idx,
+          itemTitle: productName + ' (Auto-Deleted Duplicate SKU)',
+          previousStock: 0,
+          newStock: 0,
+          updatedBy: ctx.email || 'System Duplicate-SKU Guard',
+          reason: "Auto-deleted new CSV entry — SKU '" + rawSku + "' already exists for '" + dupInBatch.title + "'"
+        });
+        return;
+      }
       const cat = (row.category && VALID_CATEGORIES.indexOf(row.category) !== -1) ? row.category : 'Miscellaneous';
       const newItem = {
         id: 'item-csv-' + Date.now() + '-' + idx,
@@ -1195,6 +1232,7 @@ function apiAdminBulkCsvImport(sessionCtx, payload) {
     success: true,
     updated: updated,
     created: created,
+    duplicatesRemoved: duplicatesRemoved,
     needsOrdering: needsOrdering,
     critical: critical
   };
