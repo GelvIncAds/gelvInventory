@@ -228,6 +228,15 @@ function extractGeminiError(err: any): { status: number; message: string } {
 
 export function createNotebookRouter(deps: NotebookRouteDeps): express.Router {
   const router = express.Router();
+  router.use((req, res, next) => {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, x-user-email, x-user-role, x-admin-auth");
+    if (req.method === "OPTIONS") {
+      return res.status(204).end();
+    }
+    next();
+  });
   router.use(express.json({ limit: "2mb" }));
 
   let notebooks: NotebookWorkspace[] = loadNotebooks();

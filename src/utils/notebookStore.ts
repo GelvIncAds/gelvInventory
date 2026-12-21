@@ -1,10 +1,34 @@
 import { collection, deleteDoc, doc, getDocs, limit, query, setDoc } from "firebase/firestore";
 import { auth, db } from "../lib/firebase";
-import type { AdItem, NotebookSource, NotebookWorkspace } from "../types";
-import { getItemStockCondition } from "./stockThresholds";
+import type { AdItem, BranchRequest, NotebookSource, NotebookWorkspace, StockAuditLog } from "../types";
 import { safeParseJsonResponse } from "./employeeStore";
+import {
+  answerFromLocalSources,
+  generateStaticAudioScript,
+  generateStaticStudioArtifact,
+  resolveLiveSourceText,
+  type StaticAudioTurn,
+  type StaticPortalContext,
+} from "./staticNotebookEngine";
 
 const NOTEBOOKS_STORAGE_KEY = "gelv_notebooklm_workspaces";
+
+export function getNotebookApiBase(): string {
+  const configured = (import.meta.env.VITE_API_BASE_URL || "").trim();
+  return configured ? configured.replace(/\/+$/, "") : "";
+}
+
+function notebookUrl(subPath: string): string {
+  const base = getNotebookApiBase();
+  return `${base}/api/notebooks${subPath}`;
+}
+
+function isStaticFallbackError(res: Response | null, parsed: { isJson: boolean; data?: any } | null): boolean {
+  if (!res) return true;
+  if (!parsed?.isJson) return true;
+  if (res.status === 404 && !parsed.data?.error) return true;
+  return false;
+}
 
 function createStarterNotebook(): NotebookWorkspace {
   const now = new Date().toISOString();
@@ -104,16 +128,19 @@ async function syncNotebookToFirestore(nb: NotebookWorkspace): Promise<void> {
   }
 }
 
-export async function fetchNotebooks(): Promise<NotebookWorkspace[]> {
+export async function fetchNotebooks(): Promise<{
+  notebooks: NotebookWorkspace[];
+  backendMode: "live" | "static";
+}> {
   try {
-    const res = await fetch(`/api/notebooks?_t=${Date.now()}`, { cache: "no-store" });
+    const res = await fetch(notebookUrl(`?_t=${Date.now()}`), { cache: "no-store" });
     const parsed = await safeParseJsonResponse(res);
-    if (parsed.isJson && parsed.data?.success && Array.isArray(parsed.data.data)) {
+    if (res.ok && parsed.isJson && parsed.data?.success && Array.isArray(parsed.data.data)) {
       saveLocalNotebooks(parsed.data.data);
-      return parsed.data.data;
+      return { notebooks: parsed.data.data, backendMode: "live" };
     }
   } catch {
-    // fall through to Firestore / localStorage
+    // Static hosting / offline fallback
   }
 
   if (auth.currentUser) {
@@ -122,14 +149,14 @@ export async function fetchNotebooks(): Promise<NotebookWorkspace[]> {
       if (!snap.empty) {
         const list = snap.docs.map((d) => d.data() as NotebookWorkspace);
         saveLocalNotebooks(list);
-        return list;
+        return { notebooks: list, backendMode: "static" };
       }
     } catch {
       // ignore Firestore read error
     }
   }
 
-  return readLocalNotebooks();
+  return { notebooks: readLocalNotebooks(), backendMode: "static" };
 }
 
 export async function createNotebookWorkspace(
@@ -138,22 +165,24 @@ export async function createNotebookWorkspace(
   createdBy?: string
 ): Promise<NotebookWorkspace> {
   try {
-    const res = await fetch("/api/notebooks", {
+    const res = await fetch(notebookUrl(""), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title, description, createdBy }),
     });
     const parsed = await safeParseJsonResponse(res);
-    if (parsed.isJson && parsed.data?.success && parsed.data.data) {
-      const list = readLocalNotebooks();
-      list.unshift(parsed.data.data);
-      saveLocalNotebooks(list);
-      await syncNotebookToFirestore(parsed.data.data);
-      return parsed.data.data;
+    if (!isStaticFallbackError(res, parsed)) {
+      if (res.ok && parsed.data?.success && parsed.data.data) {
+        const list = readLocalNotebooks();
+        list.unshift(parsed.data.data);
+        saveLocalNotebooks(list);
+        await syncNotebookToFirestore(parsed.data.data);
+        return parsed.data.data;
+      }
+      if (parsed.data?.error) throw new Error(parsed.data.error);
     }
-    if (parsed.isJson && parsed.data?.error) throw new Error(parsed.data.error);
   } catch (err: any) {
-    if (err?.message && !err.message.toLowerCase().includes("fetch")) {
+    if (err?.message && !err.message.toLowerCase().includes("fetch") && !err.message.toLowerCase().includes("network")) {
       throw err;
     }
   }
@@ -169,6 +198,14 @@ export async function createNotebookWorkspace(
         title: "Live Inventory Catalog & Thresholds",
         type: "portal_inventory",
         content: "Automatically synced from the live GELV INC inventory catalog.",
+        enabled: true,
+        addedAt: now,
+      },
+      {
+        id: `src-req-${Date.now()}`,
+        title: "Branch Requisitions & Dispatch Log",
+        type: "portal_requests",
+        content: "Automatically synced from live branch material requisitions.",
         enabled: true,
         addedAt: now,
       },
@@ -196,28 +233,40 @@ export async function saveNotebookWorkspace(nb: NotebookWorkspace): Promise<Note
   void syncNotebookToFirestore(next);
 
   try {
-    const res = await fetch(`/api/notebooks/${next.id}`, {
+    const res = await fetch(notebookUrl(`/${next.id}`), {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(stripLargeAudioForFirestore(next)),
     });
     const parsed = await safeParseJsonResponse(res);
-    if (parsed.isJson && parsed.data?.success && parsed.data.data) {
+    if (res.ok && parsed.isJson && parsed.data?.success && parsed.data.data) {
       return { ...next, updatedAt: parsed.data.data.updatedAt || next.updatedAt };
     }
   } catch {
-    // keep local/Firestore copy
+    // keep local/Firestore copy on static hosting
   }
   return next;
 }
 
 export async function deleteNotebookWorkspace(notebookId: string): Promise<void> {
-  const res = await fetch(`/api/notebooks/${notebookId}`, { method: "DELETE" });
-  const parsed = await safeParseJsonResponse(res);
-  if (parsed.isJson && !parsed.data?.success) {
-    throw new Error(parsed.data?.error || "Failed to delete notebook.");
+  const list = readLocalNotebooks();
+  if (list.length <= 1) {
+    throw new Error("At least one notebook workspace must remain.");
   }
-  const next = readLocalNotebooks().filter((x) => x.id !== notebookId);
+
+  try {
+    const res = await fetch(notebookUrl(`/${notebookId}`), { method: "DELETE" });
+    const parsed = await safeParseJsonResponse(res);
+    if (!isStaticFallbackError(res, parsed) && parsed.data && !parsed.data.success) {
+      throw new Error(parsed.data.error || "Failed to delete notebook.");
+    }
+  } catch (err: any) {
+    if (err?.message && !err.message.toLowerCase().includes("fetch") && !err.message.toLowerCase().includes("network")) {
+      throw err;
+    }
+  }
+
+  const next = list.filter((x) => x.id !== notebookId);
   saveLocalNotebooks(next);
   if (auth.currentUser) {
     try {
@@ -232,69 +281,138 @@ export async function askNotebook(payload: {
   question: string;
   sources: NotebookSource[];
   history: Array<{ role: string; content: string }>;
-}): Promise<{ answer: string; citations: string[] }> {
-  const res = await fetch("/api/notebooks/ask", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  const parsed = await safeParseJsonResponse(res);
-  if (!parsed.isJson) {
-    throw new Error("NotebookLM backend endpoint is unavailable in static preview.");
+  staticContext: StaticPortalContext;
+}): Promise<{ answer: string; citations: string[]; mode: "live" | "static" }> {
+  try {
+    const res = await fetch(notebookUrl("/ask"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        question: payload.question,
+        sources: payload.sources,
+        history: payload.history,
+      }),
+    });
+    const parsed = await safeParseJsonResponse(res);
+    if (!isStaticFallbackError(res, parsed)) {
+      if (!res.ok || !parsed.data?.success) {
+        const apiErr: any = new Error(parsed.data?.error || "Failed to get answer.");
+        apiErr.isApiResponseError = true;
+        throw apiErr;
+      }
+      return {
+        answer: parsed.data.answer,
+        citations: Array.isArray(parsed.data.citations) ? parsed.data.citations : [],
+        mode: "live",
+      };
+    }
+  } catch (err: any) {
+    if (err?.isApiResponseError) {
+      throw err;
+    }
   }
-  if (!parsed.data?.success) {
-    throw new Error(parsed.data?.error || "Failed to get answer.");
-  }
-  return {
-    answer: parsed.data.answer,
-    citations: Array.isArray(parsed.data.citations) ? parsed.data.citations : [],
-  };
+
+  const local = answerFromLocalSources(payload.question, payload.sources, payload.staticContext);
+  return { ...local, mode: "static" };
 }
 
 export async function generateNotebookStudio(payload: {
   mode: "briefing" | "faq" | "restock_plan";
   sources: NotebookSource[];
-}): Promise<{ title: string; mode: "briefing" | "faq" | "restock_plan"; content: string; citations: string[] }> {
-  const res = await fetch("/api/notebooks/studio", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  const parsed = await safeParseJsonResponse(res);
-  if (!parsed.isJson) {
-    throw new Error("NotebookLM backend endpoint is unavailable in static preview.");
+  staticContext: StaticPortalContext;
+}): Promise<{
+  title: string;
+  mode: "briefing" | "faq" | "restock_plan";
+  content: string;
+  citations: string[];
+  engineMode: "live" | "static";
+}> {
+  try {
+    const res = await fetch(notebookUrl("/studio"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: payload.mode, sources: payload.sources }),
+    });
+    const parsed = await safeParseJsonResponse(res);
+    if (!isStaticFallbackError(res, parsed)) {
+      if (!res.ok || !parsed.data?.success) {
+        const apiErr: any = new Error(parsed.data?.error || "Failed to generate Studio guide.");
+        apiErr.isApiResponseError = true;
+        throw apiErr;
+      }
+      return { ...parsed.data, engineMode: "live" };
+    }
+  } catch (err: any) {
+    if (err?.isApiResponseError) {
+      throw err;
+    }
   }
-  if (!parsed.data?.success) {
-    throw new Error(parsed.data?.error || "Failed to generate Studio guide.");
-  }
-  return parsed.data;
+
+  const local = generateStaticStudioArtifact(payload.mode, payload.sources, payload.staticContext);
+  return { ...local, engineMode: "static" };
 }
 
 export async function generateNotebookAudioOverview(payload: {
   sources: NotebookSource[];
-}): Promise<{ title: string; script: string; audioBase64: string; audioMimeType: string }> {
-  const res = await fetch("/api/notebooks/audio-overview", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  const parsed = await safeParseJsonResponse(res);
-  if (!parsed.isJson) {
-    throw new Error("Audio Overview backend endpoint is unavailable in static preview.");
+  staticContext: StaticPortalContext;
+}): Promise<{
+  title: string;
+  script: string;
+  audioBase64?: string;
+  audioMimeType?: string;
+  turns?: StaticAudioTurn[];
+  engineMode: "live" | "static";
+}> {
+  try {
+    const res = await fetch(notebookUrl("/audio-overview"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sources: payload.sources }),
+    });
+    const parsed = await safeParseJsonResponse(res);
+    if (!isStaticFallbackError(res, parsed)) {
+      if (!res.ok || !parsed.data?.success) {
+        const apiErr: any = new Error(parsed.data?.error || "Failed to generate Audio Overview.");
+        apiErr.isApiResponseError = true;
+        throw apiErr;
+      }
+      return { ...parsed.data, engineMode: "live" };
+    }
+  } catch (err: any) {
+    if (err?.isApiResponseError) {
+      throw err;
+    }
   }
-  if (!parsed.data?.success) {
-    throw new Error(parsed.data?.error || "Failed to generate Audio Overview.");
+
+  const local = generateStaticAudioScript(payload.sources, payload.staticContext);
+  return { ...local, engineMode: "static" };
+}
+
+export async function fetchAuditLogsForNotebook(): Promise<StockAuditLog[]> {
+  const base = getNotebookApiBase();
+  try {
+    const res = await fetch(`${base}/api/admin/logs?_t=${Date.now()}`, { cache: "no-store" });
+    const parsed = await safeParseJsonResponse(res);
+    if (res.ok && parsed.isJson && parsed.data?.success && Array.isArray(parsed.data.data)) {
+      return parsed.data.data;
+    }
+  } catch {
+    // ignore on static hosting
   }
-  return parsed.data;
+  return [];
 }
 
 /**
- * Generates a Markdown source bundle formatted specifically for direct upload or paste into Google NotebookLM.
+ * Generates a complete Markdown source bundle with live portal data formatted
+ * for direct upload or paste into Google NotebookLM.
  */
 export function buildNotebookMarkdownBundle(
   notebook: NotebookWorkspace,
-  items: AdItem[]
+  items: AdItem[],
+  branchRequests: BranchRequest[] = [],
+  auditLogs: StockAuditLog[] = []
 ): string {
+  const ctx: StaticPortalContext = { items, branchRequests, auditLogs };
   const lines: string[] = [
     `# ${notebook.title}`,
     `Exported from GELV INC Advertising Portal on ${new Date().toISOString()}`,
@@ -304,19 +422,7 @@ export function buildNotebookMarkdownBundle(
   const enabled = notebook.sources.filter((s) => s.enabled);
   for (const src of enabled) {
     lines.push(`## Source: ${src.title}`);
-    if (src.type === "portal_inventory") {
-      const totalStock = items.reduce((s, i) => s + Number(i.stock || 0), 0);
-      lines.push(`Total Items: ${items.length} | Total Active Units: ${totalStock}`);
-      lines.push("");
-      for (const item of items) {
-        const cond = getItemStockCondition(item);
-        lines.push(
-          `- **${item.title}** (\`${item.sku || "NO-SKU"}\`) — Category: ${item.category}, Brand: ${item.brand || "N/A"}, Stock: ${item.stock} ${item.unit || "units"} (Low ≤ ${cond.lowThreshold}, Crit ≤ ${cond.criticalThreshold}, Status: ${cond.label}), Location: ${item.location || "HQ"}`
-        );
-      }
-    } else {
-      lines.push(src.content);
-    }
+    lines.push(resolveLiveSourceText(src, ctx));
     lines.push("");
   }
 

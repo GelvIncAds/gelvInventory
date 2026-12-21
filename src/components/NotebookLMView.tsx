@@ -1,22 +1,26 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type {
   AdItem,
+  BranchRequest,
   GoogleUser,
   NotebookChatMessage,
   NotebookSource,
   NotebookStudioNote,
   NotebookWorkspace,
+  StockAuditLog,
 } from "../types";
 import {
   askNotebook,
   buildNotebookMarkdownBundle,
   createNotebookWorkspace,
   deleteNotebookWorkspace,
+  fetchAuditLogsForNotebook,
   fetchNotebooks,
   generateNotebookAudioOverview,
   generateNotebookStudio,
   saveNotebookWorkspace,
 } from "../utils/notebookStore";
+import { fetchBranchRequestsWithFallback } from "../utils/branchRequestStore";
 import {
   BookOpen,
   Check,
@@ -28,9 +32,11 @@ import {
   ListChecks,
   Loader2,
   MessageSquare,
+  Play,
   Plus,
   Send,
   Sparkles,
+  Square,
   Trash2,
   Upload,
   X,
@@ -91,15 +97,32 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
   const [generatingMode, setGeneratingMode] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [expandedTranscriptId, setExpandedTranscriptId] = useState<string | null>(null);
+  const [backendMode, setBackendMode] = useState<"live" | "static">("live");
+  const [branchRequests, setBranchRequests] = useState<BranchRequest[]>([]);
+  const [auditLogs, setAuditLogs] = useState<StockAuditLog[]>([]);
+  const [speakingNoteId, setSpeakingNoteId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       setIsLoadingList(true);
       try {
-        const list = await fetchNotebooks();
+        const [{ notebooks: list, backendMode: mode }, reqs, logs] = await Promise.all([
+          fetchNotebooks(),
+          fetchBranchRequestsWithFallback({
+            canViewAllRequisitions: true,
+            userEmail: user?.email,
+            userRole: user?.role,
+            userBranchCode: user?.branchCode,
+            userBranchName: user?.branchName,
+          }).catch(() => [] as BranchRequest[]),
+          fetchAuditLogsForNotebook().catch(() => [] as StockAuditLog[]),
+        ]);
         if (!cancelled) {
           setNotebooks(list);
+          setBackendMode(mode);
+          setBranchRequests(reqs);
+          setAuditLogs(logs);
           if (list.length > 0) {
             setActiveId(list[0].id);
           }
@@ -112,8 +135,16 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
     })();
     return () => {
       cancelled = true;
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
     };
-  }, []);
+  }, [user?.email, user?.role, user?.branchCode, user?.branchName]);
+
+  const staticContext = useMemo(
+    () => ({ items, branchRequests, auditLogs }),
+    [items, branchRequests, auditLogs]
+  );
 
   const activeNotebook = useMemo(
     () => notebooks.find((n) => n.id === activeId) || notebooks[0] || null,
@@ -261,7 +292,9 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
           role: m.role,
           content: m.content,
         })),
+        staticContext,
       });
+      setBackendMode(result.mode);
 
       const assistantMsg: NotebookChatMessage = {
         id: `msg-a-${Date.now()}`,
@@ -314,7 +347,9 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
       const res = await generateNotebookStudio({
         mode,
         sources: activeNotebook.sources,
+        staticContext,
       });
+      setBackendMode(res.engineMode);
       const note: NotebookStudioNote = {
         id: `note-${Date.now()}`,
         title: res.title,
@@ -341,7 +376,9 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
     try {
       const res = await generateNotebookAudioOverview({
         sources: activeNotebook.sources,
+        staticContext,
       });
+      setBackendMode(res.engineMode);
       const note: NotebookStudioNote = {
         id: `audio-${Date.now()}`,
         title: res.title || "Audio Overview",
@@ -362,12 +399,57 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
         ...activeNotebook,
         notes: [note, ...activeNotebook.notes],
       });
-      showTransientNotice("Audio Overview ready to play");
+      showTransientNotice(
+        res.audioBase64 ? "Audio Overview ready to play" : "Audio Overview script ready (click Play Speech)"
+      );
     } catch (err: any) {
       setErrorBanner(err?.message || "Failed to generate Audio Overview.");
     } finally {
       setGeneratingMode(null);
     }
+  };
+
+  const handleToggleSpeechPlayback = (note: NotebookStudioNote) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      setErrorBanner("Speech playback is not supported in this browser.");
+      return;
+    }
+    const synth = window.speechSynthesis;
+    if (speakingNoteId === note.id) {
+      synth.cancel();
+      setSpeakingNoteId(null);
+      return;
+    }
+    synth.cancel();
+    setSpeakingNoteId(note.id);
+
+    const lines = note.content
+      .split(/\n+/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const voices = synth.getVoices();
+    const enVoices = voices.filter((v) => v.lang.toLowerCase().startsWith("en"));
+
+    let idx = 0;
+    const speakNext = () => {
+      if (idx >= lines.length) {
+        setSpeakingNoteId(null);
+        return;
+      }
+      const raw = lines[idx++];
+      const isHostB = raw.startsWith("Host B:");
+      const spokenText = raw.replace(/^Host [AB]:\s*/i, "");
+      const utter = new SpeechSynthesisUtterance(spokenText);
+      if (enVoices.length > 0) {
+        utter.voice = isHostB && enVoices.length > 1 ? enVoices[1] : enVoices[0];
+      }
+      utter.rate = isHostB ? 1.03 : 0.98;
+      utter.pitch = isHostB ? 1.06 : 0.95;
+      utter.onend = speakNext;
+      utter.onerror = () => setSpeakingNoteId(null);
+      synth.speak(utter);
+    };
+    speakNext();
   };
 
   const handleDeleteNote = async (noteId: string) => {
@@ -388,7 +470,7 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
 
   const handleExportBundle = () => {
     if (!activeNotebook) return;
-    const markdown = buildNotebookMarkdownBundle(activeNotebook, items);
+    const markdown = buildNotebookMarkdownBundle(activeNotebook, items, branchRequests, auditLogs);
     const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -403,9 +485,21 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
 
   const handleCopyBundle = async () => {
     if (!activeNotebook) return;
-    const markdown = buildNotebookMarkdownBundle(activeNotebook, items);
+    const markdown = buildNotebookMarkdownBundle(activeNotebook, items, branchRequests, auditLogs);
     await handleCopyText("bundle", markdown);
     showTransientNotice("Copied NotebookLM source bundle to clipboard");
+  };
+
+  const handleDownloadTranscript = (note: NotebookStudioNote) => {
+    const blob = new Blob([note.content], { type: "text/plain;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${note.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-script.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   };
 
   if (isLoadingList) {
@@ -431,7 +525,7 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                 NotebookLM Workspace
               </h1>
               <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
-                Source-Grounded
+                {backendMode === "static" ? "Static Source Mode" : "Source-Grounded"}
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
@@ -862,13 +956,37 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                           </div>
                         </div>
 
-                        {isAudio && note.audioBase64 && (
+                        {isAudio && (
                           <div className="space-y-2">
-                            <audio
-                              controls
-                              className="w-full h-9"
-                              src={`data:${note.audioMimeType || "audio/wav"};base64,${note.audioBase64}`}
-                            />
+                            {note.audioBase64 ? (
+                              <audio
+                                controls
+                                className="w-full h-9"
+                                src={`data:${note.audioMimeType || "audio/wav"};base64,${note.audioBase64}`}
+                              />
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleToggleSpeechPlayback(note)}
+                                className={`w-full px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 transition-colors ${
+                                  speakingNoteId === note.id
+                                    ? "bg-rose-600/20 text-rose-300 border border-rose-500/40"
+                                    : "bg-indigo-600/20 text-indigo-200 border border-indigo-500/40 hover:bg-indigo-600/30"
+                                }`}
+                              >
+                                {speakingNoteId === note.id ? (
+                                  <>
+                                    <Square className="w-3.5 h-3.5" />
+                                    <span>Stop Browser Speech</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Play className="w-3.5 h-3.5" />
+                                    <span>Play Speech Overview</span>
+                                  </>
+                                )}
+                              </button>
+                            )}
                             <div className="flex items-center justify-between text-[11px]">
                               <button
                                 type="button"
@@ -881,14 +999,25 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                               >
                                 {showScript ? "Hide transcript" : "Show transcript"}
                               </button>
-                              <a
-                                download={`${note.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.wav`}
-                                href={`data:${note.audioMimeType || "audio/wav"};base64,${note.audioBase64}`}
-                                className="text-slate-300 hover:text-white flex items-center space-x-1 font-semibold"
-                              >
-                                <Download className="w-3 h-3" />
-                                <span>Download .wav</span>
-                              </a>
+                              {note.audioBase64 ? (
+                                <a
+                                  download={`${note.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.wav`}
+                                  href={`data:${note.audioMimeType || "audio/wav"};base64,${note.audioBase64}`}
+                                  className="text-slate-300 hover:text-white flex items-center space-x-1 font-semibold"
+                                >
+                                  <Download className="w-3 h-3" />
+                                  <span>Download .wav</span>
+                                </a>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDownloadTranscript(note)}
+                                  className="text-slate-300 hover:text-white flex items-center space-x-1 font-semibold"
+                                >
+                                  <Download className="w-3 h-3" />
+                                  <span>Download .txt</span>
+                                </button>
+                              )}
                             </div>
                           </div>
                         )}
