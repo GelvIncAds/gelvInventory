@@ -7,6 +7,7 @@ import {
   getAdminTabFromPath,
   getAdminPathForTab,
   isAdminSubStrainPath,
+  withBasePath,
 } from "./adminRoutes";
 
 export interface AdminSubStrainPermissions {
@@ -97,10 +98,10 @@ export const AdminSubStrainProvider: React.FC<{
     };
   }, [isAuthorized, user?.email, user?.role, isAdmin]);
 
-  // Sync browser URL path to /admin/<subpath> while inside Admin Sub-Strain
+  // Sync browser URL path to <base>/admin/<subpath> while inside Admin Sub-Strain
   useEffect(() => {
     if (!isAuthorized || typeof window === "undefined") return;
-    const targetPath = getAdminPathForTab(activeSubTab);
+    const targetPath = withBasePath(getAdminPathForTab(activeSubTab));
     if (window.location.pathname !== targetPath) {
       window.history.replaceState({ adminTab: activeSubTab }, "", targetPath);
     }
@@ -121,7 +122,7 @@ export const AdminSubStrainProvider: React.FC<{
   const navigateSubTab = (tab: AdminSubStrainTab) => {
     setActiveSubTab(tab);
     if (typeof window !== "undefined" && isAuthorized) {
-      const targetPath = getAdminPathForTab(tab);
+      const targetPath = withBasePath(getAdminPathForTab(tab));
       if (window.location.pathname !== targetPath) {
         window.history.pushState({ adminTab: tab }, "", targetPath);
       }

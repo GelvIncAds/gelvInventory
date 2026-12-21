@@ -3,14 +3,39 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
     <title>GELV INC Advertising</title>
     <meta name="description" content="Real-time advertising, tarpaulin, and signage inventory showcase and management portal with Google Authentication, standardized branch roles, and admin password controls." />
     <meta property="og:title" content="GELV INC Advertising" />
     <meta property="og:description" content="Real-time advertising, tarpaulin, and signage inventory showcase and management portal with Google Authentication, standardized branch roles, and admin password controls." />
+    <script>
+      (function () {
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var spaTarget = params.get('__spa_redirect');
+          if (spaTarget && spaTarget.charAt(0) === '/' && spaTarget.charAt(1) !== '/') {
+            var basePath = window.location.pathname.replace(/\/+$/, '');
+            var restored = (basePath === '/' ? '' : basePath) + spaTarget;
+            window.history.replaceState(null, '', restored);
+          } else if (params.has('_sync')) {
+            params.delete('_sync');
+            var cleanSearch = params.toString();
+            var cleanUrl =
+              window.location.pathname +
+              (cleanSearch ? '?' + cleanSearch : '') +
+              window.location.hash;
+            window.history.replaceState(null, '', cleanUrl);
+          }
+        } catch (_e) {
+          // ignore URL parsing errors
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

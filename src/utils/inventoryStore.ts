@@ -1,4 +1,4 @@
-import { collection, deleteDoc, doc, getDocs, setDoc } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDocs, limit, onSnapshot, query, setDoc } from "firebase/firestore";
 import { auth, db } from "../lib/firebase";
 import { INITIAL_INVENTORY } from "../data/initialInventory";
 import { AdCategory, AdItem } from "../types";
@@ -125,7 +125,7 @@ async function deleteItemFromFirestore(itemId: string): Promise<void> {
   }
 }
 
-function filterInventoryList(
+export function filterInventoryList(
   list: AdItem[],
   filters?: { search?: string; category?: string; location?: string; inStockOnly?: boolean }
 ): AdItem[] {
@@ -170,8 +170,15 @@ export async function fetchInventoryCatalog(filters?: {
     if (filters?.category && filters.category !== "All") params.append("category", filters.category);
     if (filters?.location && filters.location !== "All") params.append("location", filters.location);
     if (filters?.inStockOnly) params.append("inStockOnly", "true");
+    params.append("_t", String(Date.now()));
 
-    const res = await fetch(`/api/inventory?${params.toString()}`);
+    const res = await fetch(`/api/inventory?${params.toString()}`, {
+      cache: "no-store",
+      headers: {
+        "Cache-Control": "no-cache, no-store, must-revalidate",
+        Pragma: "no-cache",
+      },
+    });
     const parsed = await safeParseJsonResponse(res);
     const json = parsed.isJson ? parsed.data : null;
     if (json?.success && Array.isArray(json.data)) {
@@ -185,7 +192,7 @@ export async function fetchInventoryCatalog(filters?: {
   }
 
   try {
-    const snap = await getDocs(collection(db, "inventory"));
+    const snap = await getDocs(query(collection(db, "inventory"), limit(200)));
     const localItems = getLocalInventorySnapshot();
     const pendingUpserts = readPendingSet(INVENTORY_PENDING_UPSERTS_KEY);
     const pendingDeletes = readPendingSet(INVENTORY_PENDING_DELETES_KEY);
@@ -224,6 +231,56 @@ export async function fetchInventoryCatalog(filters?: {
   }
 
   return filterInventoryList(getLocalInventorySnapshot(), filters);
+}
+
+export function subscribeToInventoryLive(options: {
+  onUpdate: (allItems: AdItem[]) => void;
+  onError?: (error: unknown) => void;
+}): () => void {
+  if (typeof window === "undefined") {
+    return () => {};
+  }
+
+  try {
+    const q = query(collection(db, "inventory"), limit(200));
+    return onSnapshot(
+      q,
+      (snap) => {
+        if (snap.empty) return;
+        const localItems = getLocalInventorySnapshot();
+        const pendingUpserts = readPendingSet(INVENTORY_PENDING_UPSERTS_KEY);
+        const pendingDeletes = readPendingSet(INVENTORY_PENDING_DELETES_KEY);
+
+        const byId = new Map<string, AdItem>();
+        for (const d of snap.docs) {
+          const item = d.data() as AdItem;
+          if (item && item.id && !pendingDeletes.has(item.id)) {
+            byId.set(item.id, item);
+          }
+        }
+
+        for (const localItem of localItems) {
+          if (pendingUpserts.has(localItem.id)) {
+            byId.set(localItem.id, localItem);
+          }
+        }
+
+        const merged = Array.from(byId.values());
+        saveLocalInventorySnapshot(merged);
+        options.onUpdate(merged);
+      },
+      (error) => {
+        if (options.onError) {
+          options.onError(error);
+        }
+      }
+    );
+  } catch (err) {
+    if (options.onError) {
+      options.onError(err);
+    }
+    return () => {};
+  }
 }
 
 export async function updateItemStockWithFallback(

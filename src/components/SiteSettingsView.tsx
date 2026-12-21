@@ -122,17 +122,17 @@ export const SiteSettingsView: React.FC<SiteSettingsViewProps> = ({
             </div>
             <div>
               <h3 className="text-base font-bold text-white">Live Synchronization &amp; Inventory</h3>
-              <p className="text-xs text-slate-400">Configure polling frequency and low-stock alerting</p>
+              <p className="text-xs text-slate-400">Configure real-time live sync and low-stock alerting</p>
             </div>
           </div>
 
           <div className="space-y-4">
-            {/* Auto-Refresh Polling */}
+            {/* Real-Time Live Sync */}
             <div className="flex items-center justify-between p-4 rounded-2xl bg-slate-950/70 border border-slate-800/80">
               <div>
                 <label className="text-sm font-bold text-white block">Auto-Sync Live Inventory</label>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Continuously pull real-time database stock levels across all GELV INC branches (every 5 seconds)
+                  Automatically keep stock levels and site updates in real-time sync across reloads and tabs
                 </p>
               </div>
               <label className="relative inline-flex items-center cursor-pointer">

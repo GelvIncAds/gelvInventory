@@ -12,15 +12,18 @@ import { UserProfileView } from "./components/UserProfileView";
 import { SiteSettingsView } from "./components/SiteSettingsView";
 import { hasAdminDbAccess } from "./utils/roleAccess";
 import { buildAdminSubStrainHeaders } from "./admin/adminApiClient";
-import { isAdminSubStrainPath, getAdminTabFromPath, AdminSubStrainTab } from "./admin/adminRoutes";
+import { isAdminSubStrainPath, getAdminTabFromPath, withBasePath, AdminSubStrainTab } from "./admin/adminRoutes";
 import { AdItem } from "./types";
 import { INITIAL_INVENTORY } from "./data/initialInventory";
 import {
   fetchInventoryCatalog,
+  filterInventoryList,
+  subscribeToInventoryLive,
   updateItemStockWithFallback,
   addItemWithFallback,
   deleteItemWithFallback,
 } from "./utils/inventoryStore";
+import { checkForUpdatedBuild } from "./utils/liveSync";
 import { CheckCircle2, X } from "lucide-react";
 
 const AdminSubStrainRoot = React.lazy(() => import("./admin/AdminSubStrainRoot"));
@@ -92,19 +95,67 @@ function MainApp() {
     }
   }, [searchQuery, selectedCategory, selectedCity, inStockOnly]);
 
+  const filtersRef = useRef({
+    search: searchQuery,
+    category: selectedCategory,
+    location: selectedCity,
+    inStockOnly,
+  });
+  filtersRef.current = {
+    search: searchQuery,
+    category: selectedCategory,
+    location: selectedCity,
+    inStockOnly,
+  };
+
+  const fetchInventoryRef = useRef(fetchInventory);
+  fetchInventoryRef.current = fetchInventory;
+
   // Trigger fetch on filter change
   useEffect(() => {
     fetchInventory(true);
   }, [fetchInventory]);
 
-  // Real-time polling auto-sync (every 5 seconds)
+  // Live build-version check on every reload, focus, visibility return, and reconnect
+  useEffect(() => {
+    void checkForUpdatedBuild();
+
+    const handleLiveResync = () => {
+      void checkForUpdatedBuild();
+      void fetchInventoryRef.current(false);
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        handleLiveResync();
+      }
+    };
+
+    window.addEventListener("focus", handleLiveResync);
+    window.addEventListener("online", handleLiveResync);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      window.removeEventListener("focus", handleLiveResync);
+      window.removeEventListener("online", handleLiveResync);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, []);
+
+  // Real-time Firestore live inventory subscription
   useEffect(() => {
     if (!autoRefresh) return;
-    const timer = setInterval(() => {
-      fetchInventory(false);
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [autoRefresh, fetchInventory]);
+    const unsubscribe = subscribeToInventoryLive({
+      onUpdate: (allItems) => {
+        const filtered = filterInventoryList(allItems, filtersRef.current);
+        setItems(filtered);
+        setSelectedItemModal((prev) => {
+          if (!prev) return null;
+          const updatedSelected = allItems.find((i: AdItem) => i.id === prev.id);
+          return updatedSelected || prev;
+        });
+      },
+    });
+    return () => unsubscribe();
+  }, [autoRefresh]);
 
   const canUseAdminDb = Boolean(isAdmin && (!user || hasAdminDbAccess(user.role, user.temporaryAdminClearance)));
 
@@ -113,7 +164,7 @@ function MainApp() {
     if (!canUseAdminDb && activeTab === "admin") {
       setActiveTab("catalog");
       if (typeof window !== "undefined" && isAdminSubStrainPath(window.location.pathname)) {
-        window.history.replaceState({}, "", "/");
+        window.history.replaceState({}, "", withBasePath("/"));
       }
     }
   }, [canUseAdminDb, activeTab]);
@@ -122,7 +173,7 @@ function MainApp() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (activeTab !== "admin" && isAdminSubStrainPath(window.location.pathname)) {
-      window.history.pushState({}, "", "/");
+      window.history.pushState({}, "", withBasePath("/"));
     }
   }, [activeTab]);
 
@@ -134,7 +185,7 @@ function MainApp() {
         if (canUseAdminDb) {
           setActiveTab("admin");
         } else {
-          window.history.replaceState({}, "", "/");
+          window.history.replaceState({}, "", withBasePath("/"));
           setActiveTab("catalog");
         }
       } else if (activeTab === "admin") {

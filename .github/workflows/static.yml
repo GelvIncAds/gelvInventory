@@ -40,11 +40,16 @@ jobs:
         run: npm ci || npm install
 
       - name: Build static HTML site with Vite
-        run: npx vite build --base="${{ steps.pages.outputs.base_path }}/"
+        run: |
+          BASE_PATH="${{ steps.pages.outputs.base_path }}"
+          BASE_PATH="${BASE_PATH%/}"
+          npx vite build --base="${BASE_PATH}/"
 
       - name: Prepare SPA fallback and disable Jekyll
         run: |
-          cp dist/index.html dist/404.html
+          if [ ! -f dist/404.html ]; then
+            cp dist/index.html dist/404.html
+          fi
           touch dist/.nojekyll
 
       - name: Upload dist artifact

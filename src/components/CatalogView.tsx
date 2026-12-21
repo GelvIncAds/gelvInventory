@@ -182,7 +182,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
               }`}
             >
               <span className={`w-2 h-2 rounded-full ${autoRefresh ? "bg-emerald-500 animate-pulse" : "bg-slate-400"}`}></span>
-              <span className="font-semibold">{autoRefresh ? "Auto Sync On (5s)" : "Auto Sync Off"}</span>
+              <span className="font-semibold">{autoRefresh ? "Live Sync On" : "Live Sync Off"}</span>
             </button>
 
             <button

@@ -2242,6 +2242,35 @@ async function startServer() {
     }
   });
 
+  // === LIVE SYNC VERSION ENDPOINT ===
+  const serverStartIso = new Date().toISOString();
+  app.get("/api/version", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+    try {
+      const versionFilePath = path.join(process.cwd(), "dist", "version.json");
+      if (fs.existsSync(versionFilePath)) {
+        const raw = fs.readFileSync(versionFilePath, "utf-8");
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.buildId === "string") {
+          return res.json(parsed);
+        }
+      }
+    } catch {
+      // fall through to runtime fallback
+    }
+    return res.json({
+      buildId: process.env.NODE_ENV === "production" ? serverStartIso : "dev",
+      builtAt: serverStartIso,
+    });
+  });
+
+  // Guard unmatched /api/* requests with JSON 404 instead of SPA HTML
+  app.use("/api", (_req, res) => {
+    res.status(404).json({ success: false, error: "API route not found" });
+  });
+
   // === VITE / STATIC MIDDLEWARE ===
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
@@ -2251,8 +2280,33 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), "dist");
-    app.use(express.static(distPath));
+    const setNoStoreHeaders = (res: express.Response) => {
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+      res.setHeader("Pragma", "no-cache");
+      res.setHeader("Expires", "0");
+    };
+
+    app.use(
+      express.static(distPath, {
+        index: false,
+        setHeaders: (res, filePath) => {
+          const baseName = path.basename(filePath).toLowerCase();
+          if (baseName === "index.html" || baseName === "version.json" || baseName === "404.html") {
+            setNoStoreHeaders(res);
+          } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+          }
+        },
+      })
+    );
+
+    // Return true 404 for missing static assets instead of HTML fallback
+    app.get("/assets/*", (_req, res) => {
+      res.status(404).end();
+    });
+
     app.get("*", (_req, res) => {
+      setNoStoreHeaders(res);
       res.sendFile(path.join(distPath, "index.html"));
     });
   }

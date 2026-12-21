@@ -30,13 +30,40 @@ export const ADMIN_SUBSTRAIN_ROUTES: AdminRouteConfig[] = [
   { tab: "gas-migration", path: "/admin/gas-migration", title: "Apps Script Migration", minRank: 2 },
 ];
 
+export function getAppBasePath(): string {
+  const base = (import.meta.env.BASE_URL || "/").trim();
+  if (!base || base === "/") return "";
+  const withLeading = base.startsWith("/") ? base : `/${base}`;
+  return withLeading.replace(/\/+$/, "");
+}
+
+export function stripBasePath(pathname: string): string {
+  const base = getAppBasePath();
+  let path = pathname || "/";
+  if (!path.startsWith("/")) path = `/${path}`;
+  if (base && path.toLowerCase().startsWith(base.toLowerCase())) {
+    const rest = path.slice(base.length);
+    if (!rest || rest === "/") return "/";
+    if (rest.startsWith("/")) return rest;
+  }
+  return path;
+}
+
+export function withBasePath(path: string): string {
+  const base = getAppBasePath();
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  if (!base) return normalized;
+  if (normalized === "/") return `${base}/`;
+  return `${base}${normalized}`;
+}
+
 export function isAdminSubStrainPath(pathname: string): boolean {
-  const normalized = pathname.toLowerCase().replace(/\/+$/, "");
+  const normalized = stripBasePath(pathname).toLowerCase().replace(/\/+$/, "");
   return normalized === ADMIN_SUBSTRAIN_BASE || normalized.startsWith(`${ADMIN_SUBSTRAIN_BASE}/`);
 }
 
 export function getAdminTabFromPath(pathname: string): AdminSubStrainTab {
-  const normalized = pathname.toLowerCase().replace(/\/+$/, "");
+  const normalized = stripBasePath(pathname).toLowerCase().replace(/\/+$/, "");
   const matched = ADMIN_SUBSTRAIN_ROUTES.find((r) => r.path === normalized);
   return matched ? matched.tab : "employees";
 }
