@@ -11,6 +11,7 @@ import { AdminPasscodeModal } from "./components/AdminPasscodeModal";
 import { UserProfileView } from "./components/UserProfileView";
 import { SiteSettingsView } from "./components/SiteSettingsView";
 import { NotebookLMView } from "./components/NotebookLMView";
+import { SearchLandingPage } from "./components/SearchLandingPage";
 import { hasAdminDbAccess } from "./utils/roleAccess";
 import { buildAdminSubStrainHeaders } from "./admin/adminApiClient";
 import { isAdminSubStrainPath, getAdminTabFromPath, withBasePath, AdminSubStrainTab } from "./admin/adminRoutes";
@@ -32,11 +33,11 @@ const AdminSubStrainRoot = React.lazy(() => import("./admin/AdminSubStrainRoot")
 function MainApp() {
   const { user, isAdmin, authSuccessMessage, setAuthSuccessMessage, redirectToProfileTrigger } = useAuth();
   
-  const [activeTab, setActiveTab] = useState<"catalog" | "requests" | "notebook" | "admin" | "profile" | "settings">(() => {
+  const [activeTab, setActiveTab] = useState<"landing" | "catalog" | "requests" | "notebook" | "admin" | "profile" | "settings">(() => {
     if (typeof window !== "undefined" && isAdminSubStrainPath(window.location.pathname)) {
       return "admin";
     }
-    return "catalog";
+    return "landing";
   });
   const [initialAdminSubTab] = useState<AdminSubStrainTab>(() => {
     if (typeof window !== "undefined" && isAdminSubStrainPath(window.location.pathname)) {
@@ -46,6 +47,7 @@ function MainApp() {
   });
   const prevUserRef = useRef(user);
   const [items, setItems] = useState<AdItem[]>(() => INITIAL_INVENTORY);
+  const [allItems, setAllItems] = useState<AdItem[]>(() => INITIAL_INVENTORY);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
 
@@ -59,6 +61,7 @@ function MainApp() {
   // Detail Modal
   const [selectedItemModal, setSelectedItemModal] = useState<AdItem | null>(null);
   const [isSubmittingInquiry, setIsSubmittingInquiry] = useState<boolean>(false);
+  const [landingResetKey, setLandingResetKey] = useState<number>(0);
 
   // Auto-dismiss auth success message
   useEffect(() => {
@@ -76,18 +79,32 @@ function MainApp() {
     setIsSyncing(true);
 
     try {
-      const nextItems = await fetchInventoryCatalog({
-        search: searchQuery,
-        category: selectedCategory,
-        location: selectedCity,
-        inStockOnly,
-      });
+      const hasActiveFilters = Boolean(
+        searchQuery.trim() ||
+          (selectedCategory && selectedCategory !== "All") ||
+          (selectedCity && selectedCity !== "All") ||
+          inStockOnly
+      );
+
+      const [nextItems, unfilteredItems] = await Promise.all([
+        fetchInventoryCatalog({
+          search: searchQuery,
+          category: selectedCategory,
+          location: selectedCity,
+          inStockOnly,
+        }),
+        hasActiveFilters
+          ? fetchInventoryCatalog({})
+          : Promise.resolve(null),
+      ]);
+      const fullCatalog = unfilteredItems ?? nextItems;
       setItems(nextItems);
+      setAllItems(fullCatalog);
 
       // Keep modal up to date if open
       setSelectedItemModal((prev) => {
         if (!prev) return null;
-        const updatedSelected = nextItems.find((i: AdItem) => i.id === prev.id);
+        const updatedSelected = fullCatalog.find((i: AdItem) => i.id === prev.id);
         return updatedSelected || prev;
       });
     } finally {
@@ -145,12 +162,13 @@ function MainApp() {
   useEffect(() => {
     if (!autoRefresh) return;
     const unsubscribe = subscribeToInventoryLive({
-      onUpdate: (allItems) => {
-        const filtered = filterInventoryList(allItems, filtersRef.current);
+      onUpdate: (liveAllItems) => {
+        setAllItems(liveAllItems);
+        const filtered = filterInventoryList(liveAllItems, filtersRef.current);
         setItems(filtered);
         setSelectedItemModal((prev) => {
           if (!prev) return null;
-          const updatedSelected = allItems.find((i: AdItem) => i.id === prev.id);
+          const updatedSelected = liveAllItems.find((i: AdItem) => i.id === prev.id);
           return updatedSelected || prev;
         });
       },
@@ -292,7 +310,60 @@ function MainApp() {
     }
   };
 
-  const totalAvailableStock = items.reduce((acc, curr) => acc + (curr.stock || 0), 0);
+  const handleOpenCatalogFromLanding = (initialQuery?: string) => {
+    if (typeof initialQuery === "string") {
+      setSearchQuery(initialQuery);
+    }
+    setActiveTab("catalog");
+  };
+
+  const handleGoLanding = () => {
+    setSelectedItemModal(null);
+    setSearchQuery("");
+    setLandingResetKey((prev) => prev + 1);
+    setActiveTab("landing");
+    if (typeof window !== "undefined" && isAdminSubStrainPath(window.location.pathname)) {
+      window.history.pushState({}, "", withBasePath("/"));
+    }
+  };
+
+  const totalAvailableStock = (activeTab === "landing" ? allItems : items).reduce(
+    (acc, curr) => acc + (curr.stock || 0),
+    0
+  );
+
+  if (activeTab === "landing") {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-blue-600 selection:text-white">
+        <Navbar
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          totalAvailableStock={totalAvailableStock}
+          isSyncing={isSyncing}
+          onGoHome={handleGoLanding}
+        />
+
+        <main className="flex-1 flex flex-col">
+          <SearchLandingPage
+            key={landingResetKey}
+            items={allItems}
+            onSelectItem={(item) => setSelectedItemModal(item)}
+            onOpenCatalog={handleOpenCatalogFromLanding}
+          />
+        </main>
+
+        <ItemDetailModal
+          item={selectedItemModal}
+          onClose={() => setSelectedItemModal(null)}
+          onSubmitInquiry={handleSubmitInquiry}
+          isSubmitting={isSubmittingInquiry}
+        />
+
+        <GoogleAuthModal />
+        <AdminPasscodeModal />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-blue-600 selection:text-white">
@@ -318,6 +389,7 @@ function MainApp() {
         setActiveTab={setActiveTab}
         totalAvailableStock={totalAvailableStock}
         isSyncing={isSyncing}
+        onGoHome={handleGoLanding}
       />
 
       {/* Main Container */}
@@ -351,7 +423,7 @@ function MainApp() {
         )}
 
         {activeTab === "notebook" && (
-          <NotebookLMView items={items} user={user} />
+          <NotebookLMView items={allItems} user={user} />
         )}
 
         {activeTab === "admin" && canUseAdminDb && (

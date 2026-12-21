@@ -17,10 +17,11 @@ import {
 } from "lucide-react";
 
 interface NavbarProps {
-  activeTab: "catalog" | "requests" | "notebook" | "admin" | "profile" | "settings";
-  setActiveTab: (tab: "catalog" | "requests" | "notebook" | "admin" | "profile" | "settings") => void;
+  activeTab: "landing" | "catalog" | "requests" | "notebook" | "admin" | "profile" | "settings";
+  setActiveTab: (tab: "landing" | "catalog" | "requests" | "notebook" | "admin" | "profile" | "settings") => void;
   totalAvailableStock: number;
   isSyncing: boolean;
+  onGoHome?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -28,6 +29,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   setActiveTab,
   totalAvailableStock,
   isSyncing,
+  onGoHome,
 }) => {
   const { 
     user, 
@@ -62,8 +64,10 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Logo & Agency Branding */}
           <div className="flex items-center space-x-3">
             <button
-              onClick={() => setActiveTab("catalog")}
-              className="flex items-center space-x-2 text-left focus:outline-none group"
+              type="button"
+              onClick={() => (onGoHome ? onGoHome() : setActiveTab("landing"))}
+              className="flex items-center space-x-2 text-left focus:outline-none group cursor-pointer"
+              title="Return to landing page"
             >
               <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white shadow-md group-hover:scale-105 transition-transform">
                 <Radio className="w-6 h-6" />
