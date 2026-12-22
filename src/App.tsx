@@ -13,6 +13,7 @@ import { UserProfileView } from "./components/UserProfileView";
 import { SiteSettingsView } from "./components/SiteSettingsView";
 import { NotebookLMView } from "./components/NotebookLMView";
 import { SearchLandingPage } from "./components/SearchLandingPage";
+import { FloatingTeamChat } from "./components/FloatingTeamChat";
 import { hasAdminDbAccess } from "./utils/roleAccess";
 import { buildAdminSubStrainHeaders } from "./admin/adminApiClient";
 import { isAdminSubStrainPath, getAdminTabFromPath, withBasePath, AdminSubStrainTab } from "./admin/adminRoutes";
@@ -375,6 +376,7 @@ function MainApp() {
 
         <GoogleAuthModal />
         <AdminPasscodeModal />
+        <FloatingTeamChat />
       </div>
     );
   }
@@ -504,6 +506,7 @@ function MainApp() {
 
       <GoogleAuthModal />
       <AdminPasscodeModal />
+      <FloatingTeamChat />
     </div>
   );
 }

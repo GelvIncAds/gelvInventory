@@ -60,6 +60,7 @@ export interface GoogleUser {
   email: string;
   picture: string;
   givenName?: string;
+  nickname?: string;
   branchName?: string;
   branchCode?: string;
   role?: string;
@@ -77,6 +78,7 @@ export interface EmployeeAccount {
   id: string;
   uid?: string;
   name: string;
+  nickname?: string;
   email: string;
   branchName: string;
   branchCode: string;
@@ -299,3 +301,34 @@ export interface PrintQueueSheetConfig {
   lastSyncedAt?: string;
   lastSyncedCount?: number;
 }
+
+export interface ChatSenderProfile {
+  email: string;
+  name: string;
+  nickname?: string;
+  picture?: string;
+  branchName?: string;
+  branchCode?: string;
+  role?: string;
+  updatedAt?: string;
+}
+
+export interface TeamChatMessage {
+  id: string;
+  senderUid: string;
+  senderName: string;
+  senderNickname?: string;
+  senderEmail: string;
+  senderPicture?: string;
+  senderBranchName: string;
+  senderBranchCode: string;
+  senderRole: string;
+  text: string;
+  createdAt: string;
+  createdAtMs?: number;
+  editedAt?: string;
+  deletedForEveryone?: boolean;
+  deletedAt?: string;
+  deletedByName?: string;
+}
+

@@ -25,9 +25,13 @@ import { INITIAL_EMPLOYEES } from "../data/initialEmployees";
 import { hasAdminDbAccess, hasActiveTemporaryClearance } from "../utils/roleAccess";
 import {
   findEmployeeInCloudOrLocal,
+  handleFirestoreError,
+  OperationType,
   safeParseJsonResponse,
   testFirestoreConnection,
 } from "../utils/employeeStore";
+import { getDefaultAvatarUrl, isValidAvatarUrl, sanitizeNickname } from "../utils/avatar";
+import { broadcastLocalProfileUpdate } from "../utils/chatStore";
 
 interface AuthContextType {
   user: GoogleUser | null;
@@ -57,6 +61,7 @@ interface AuthContextType {
   verifyAndEnableAdmin: (passcode: string) => boolean;
   disableAdminMode: () => void;
   setUserBranch: (branchName: string, branchCode: string, role?: string) => Promise<void>;
+  updateUserProfile: (updates: { nickname?: string; picture?: string }) => Promise<void>;
   showAdminPasscodeModal: boolean;
   setShowAdminPasscodeModal: (show: boolean) => void;
   authError: string | null;
@@ -270,6 +275,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     branchName?: string;
     branchCode?: string;
     name?: string;
+    nickname?: string;
+    picture?: string;
     status?: string;
     temporaryAdminClearance?: TemporaryAdminClearance | null;
   } | null> => {
@@ -294,6 +301,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         branchName: cloudOrLocal.branchName,
         branchCode: cloudOrLocal.branchCode,
         name: cloudOrLocal.name,
+        nickname: cloudOrLocal.nickname,
+        picture: cloudOrLocal.picture,
         status: cloudOrLocal.status,
         temporaryAdminClearance: cloudOrLocal.temporaryAdminClearance ?? null,
       };
@@ -334,12 +343,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const updatedBranch = emp.branchName || user.branchName;
       const updatedCode = emp.branchCode || user.branchCode;
       const updatedTemp = emp.temporaryAdminClearance ?? null;
+      const updatedNick = emp.nickname !== undefined ? emp.nickname : user.nickname;
+      const updatedPic =
+        emp.picture && isValidAvatarUrl(emp.picture) && !emp.picture.includes("api.dicebear.com")
+          ? emp.picture
+          : user.picture;
       const prevTempStr = JSON.stringify(user.temporaryAdminClearance ?? null);
       const nextTempStr = JSON.stringify(updatedTemp);
       if (
         updatedRole !== user.role ||
         updatedBranch !== user.branchName ||
         updatedCode !== user.branchCode ||
+        (updatedNick || "") !== (user.nickname || "") ||
+        updatedPic !== user.picture ||
         prevTempStr !== nextTempStr
       ) {
         setUser((prev) =>
@@ -349,6 +365,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 role: updatedRole,
                 branchName: updatedBranch,
                 branchCode: updatedCode,
+                nickname: updatedNick || undefined,
+                picture: updatedPic,
                 temporaryAdminClearance: updatedTemp,
               }
             : null
@@ -436,11 +454,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             if (empRecord.role) role = getAuthoritativeRole(userEmail, empRecord.role);
           }
 
+          let savedNickname: string | undefined = empRecord?.nickname || undefined;
+          let savedPicture: string | undefined =
+            empRecord?.picture && isValidAvatarUrl(empRecord.picture) ? empRecord.picture : undefined;
+
           if (userSnap.exists()) {
             const data = userSnap.data();
             if (!empRecord?.branchName && !isUserAdmin && data.branchName) branchName = data.branchName;
             if (!empRecord?.branchCode && !isUserAdmin && data.branchCode) branchCode = data.branchCode;
             if (!empRecord?.role && !isUserAdmin && data.role) role = data.role;
+            if (typeof data.nickname === "string" && data.nickname.trim()) {
+              savedNickname = sanitizeNickname(data.nickname);
+            }
+            if (typeof data.picture === "string" && isValidAvatarUrl(data.picture)) {
+              savedPicture = data.picture;
+            }
             role = getAuthoritativeRole(userEmail, role);
             if (data.role !== role || data.branchName !== branchName || data.branchCode !== branchCode) {
               await setDoc(userDocRef, {
@@ -456,7 +484,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               id: fbUser.uid,
               name: fbUser.displayName || userEmail.split("@")[0],
               email: userEmail,
-              picture: fbUser.photoURL || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(fbUser.displayName || userEmail)}`,
+              picture: savedPicture || fbUser.photoURL || getDefaultAvatarUrl(fbUser.displayName || userEmail),
               branchName,
               branchCode,
               role,
@@ -465,12 +493,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             }, { merge: true });
           }
 
+          const resolvedPicture =
+            savedPicture || fbUser.photoURL || getDefaultAvatarUrl(fbUser.displayName || userEmail);
           const tempClearance = empRecord?.temporaryAdminClearance ?? null;
           const resolvedUser: GoogleUser = {
             id: fbUser.uid,
             name: empRecord?.name || fbUser.displayName || userEmail.split("@")[0],
+            nickname: savedNickname,
             email: userEmail,
-            picture: fbUser.photoURL || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(fbUser.displayName || userEmail)}`,
+            picture: resolvedPicture,
             givenName: fbUser.displayName ? fbUser.displayName.split(" ")[0] : userEmail.split("@")[0],
             branchName,
             branchCode,
@@ -657,6 +688,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (empRecord.role) role = getAuthoritativeRole(normalizedEmail, empRecord.role);
         }
 
+        let savedNickname: string | undefined = empRecord?.nickname || undefined;
+        let savedPicture: string | undefined =
+          empRecord?.picture && isValidAvatarUrl(empRecord.picture) ? empRecord.picture : undefined;
+
         try {
           const userDocRef = doc(db, "users", fbUser.uid);
           const userSnap = await getDoc(userDocRef);
@@ -665,6 +700,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             if (!empRecord?.branchName && !isUserAdmin && data.branchName) branchName = data.branchName;
             if (!empRecord?.branchCode && !isUserAdmin && data.branchCode) branchCode = data.branchCode;
             if (!empRecord?.role && !isUserAdmin && data.role) role = data.role;
+            if (typeof data.nickname === "string" && data.nickname.trim()) {
+              savedNickname = sanitizeNickname(data.nickname);
+            }
+            if (typeof data.picture === "string" && isValidAvatarUrl(data.picture)) {
+              savedPicture = data.picture;
+            }
           }
           role = getAuthoritativeRole(normalizedEmail, role);
           await setDoc(userDocRef, {
@@ -680,8 +721,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signedInUser = {
           id: fbUser.uid,
           name: empRecord?.name || fbUser.displayName || normalizedEmail.split("@")[0],
+          nickname: savedNickname,
           email: normalizedEmail,
-          picture: fbUser.photoURL || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(fbUser.displayName || normalizedEmail)}`,
+          picture: savedPicture || fbUser.photoURL || getDefaultAvatarUrl(fbUser.displayName || normalizedEmail),
           givenName: fbUser.displayName ? fbUser.displayName.split(" ")[0] : normalizedEmail.split("@")[0],
           branchName,
           branchCode,
@@ -813,13 +855,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       );
       const photoURL = fbUser.photoURL || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(fbUser.displayName || userEmail)}`;
 
+      let savedNickname: string | undefined = empRecord?.nickname || undefined;
+      let savedPicture: string | undefined =
+        empRecord?.picture && isValidAvatarUrl(empRecord.picture) && !empRecord.picture.includes("api.dicebear.com")
+          ? empRecord.picture
+          : undefined;
+
       try {
         const userDocRef = doc(db, "users", fbUser.uid);
+        const existingSnap = await getDoc(userDocRef);
+        if (existingSnap.exists()) {
+          const existingData = existingSnap.data();
+          if (typeof existingData.nickname === "string" && existingData.nickname.trim()) {
+            savedNickname = sanitizeNickname(existingData.nickname);
+          }
+          if (typeof existingData.picture === "string" && isValidAvatarUrl(existingData.picture) && !existingData.picture.includes("api.dicebear.com")) {
+            savedPicture = existingData.picture;
+          }
+        }
         await setDoc(userDocRef, {
           id: fbUser.uid,
           name: empRecord?.name || fbUser.displayName || userEmail.split("@")[0],
           email: userEmail,
-          picture: photoURL,
+          ...(savedPicture ? { picture: savedPicture } : { picture: photoURL }),
+          ...(savedNickname ? { nickname: savedNickname } : {}),
           branchName,
           branchCode,
           role,
@@ -828,6 +887,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } catch (err) {
         console.warn("Could not write user to Firestore:", err);
       }
+
+      const effectivePhoto = savedPicture || photoURL;
 
       // Sync with backend Employee Directory (provisions new Google accounts and refreshes lastLogin/picture)
       try {
@@ -840,7 +901,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             branchName,
             branchCode,
             role,
-            picture: photoURL,
+            picture: effectivePhoto,
             authProvider: "google",
           }),
         });
@@ -850,6 +911,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             branchName = syncJson.data.branchName || branchName;
             branchCode = syncJson.data.branchCode || branchCode;
             role = getAuthoritativeRole(userEmail, syncJson.data.role || role);
+            if (!savedNickname && syncJson.data.nickname) {
+              savedNickname = sanitizeNickname(syncJson.data.nickname);
+            }
           }
         }
       } catch (syncErr) {
@@ -860,8 +924,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const signedInGoogleUser: GoogleUser = {
         id: fbUser.uid,
         name: empRecord?.name || fbUser.displayName || userEmail.split("@")[0],
+        nickname: savedNickname,
         email: userEmail,
-        picture: photoURL,
+        picture: effectivePhoto,
         givenName: fbUser.displayName ? fbUser.displayName.split(" ")[0] : userEmail.split("@")[0],
         branchName,
         branchCode,
@@ -902,6 +967,101 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }, { merge: true });
         } catch (e) {
           console.warn("Could not update branch in Firestore:", e);
+        }
+      }
+    }
+  };
+
+  const updateUserProfile = async (updates: { nickname?: string; picture?: string }) => {
+    if (!user) return;
+
+    const hasNickname = Object.prototype.hasOwnProperty.call(updates, "nickname");
+    const hasPicture = Object.prototype.hasOwnProperty.call(updates, "picture");
+
+    const nextNickname = hasNickname
+      ? sanitizeNickname(updates.nickname || "")
+      : user.nickname;
+
+    let nextPicture = user.picture;
+    if (hasPicture) {
+      const raw = (updates.picture || "").trim();
+      if (!raw) {
+        nextPicture = getDefaultAvatarUrl(user.name || user.email);
+      } else if (isValidAvatarUrl(raw)) {
+        nextPicture = raw;
+      } else {
+        throw new Error("Please provide a valid image file or http(s) image URL.");
+      }
+    }
+
+    const updatedUser: GoogleUser = {
+      ...user,
+      nickname: nextNickname || undefined,
+      picture: nextPicture,
+    };
+
+    setUser(updatedUser);
+
+    const now = new Date().toISOString();
+    broadcastLocalProfileUpdate({
+      email: updatedUser.email.toLowerCase(),
+      name: updatedUser.name,
+      nickname: updatedUser.nickname,
+      picture: updatedUser.picture,
+      branchName: updatedUser.branchName,
+      branchCode: updatedUser.branchCode,
+      role: updatedUser.role,
+      updatedAt: now,
+    });
+
+    // Persist to Express backend (and broadcast live SSE profile update to team chat)
+    try {
+      const res = await fetch("/api/profile/update", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-user-email": updatedUser.email,
+        },
+        body: JSON.stringify({
+          email: updatedUser.email,
+          name: updatedUser.name,
+          branchName: updatedUser.branchName,
+          branchCode: updatedUser.branchCode,
+          role: updatedUser.role,
+          ...(hasNickname ? { nickname: nextNickname || "" } : {}),
+          ...(hasPicture ? { picture: nextPicture } : {}),
+        }),
+      });
+      const parsed = await safeParseJsonResponse(res);
+      if (parsed.isJson && !res.ok && parsed.data?.error) {
+        throw new Error(parsed.data.error);
+      }
+    } catch (err: any) {
+      const msg = String(err?.message || "").toLowerCase();
+      if (msg.includes("invalid") || msg.includes("large")) {
+        throw err;
+      }
+      console.warn("Backend profile sync warning:", err);
+    }
+
+    // Persist to Firestore user doc when signed in via Firebase Auth
+    if (firebaseUser) {
+      const path = `users/${firebaseUser.uid}`;
+      try {
+        await setDoc(
+          doc(db, "users", firebaseUser.uid),
+          {
+            nickname: nextNickname || "",
+            picture: nextPicture,
+            updatedAt: now,
+          },
+          { merge: true }
+        );
+      } catch (err) {
+        try {
+          handleFirestoreError(err, OperationType.WRITE, path);
+        } catch (logged) {
+          console.warn("Firestore profile update warning:", logged);
         }
       }
     }
@@ -983,6 +1143,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         verifyAndEnableAdmin,
         disableAdminMode,
         setUserBranch,
+        updateUserProfile,
         showAdminPasscodeModal,
         setShowAdminPasscodeModal,
         authError,

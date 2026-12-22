@@ -5,7 +5,7 @@ import fs from "fs";
 import { createServer as createViteServer } from "vite";
 import { INITIAL_INVENTORY } from "./src/data/initialInventory";
 import { INITIAL_EMPLOYEES } from "./src/data/initialEmployees";
-import { AdItem, StockAuditLog, Inquiry, InventoryStats, BranchRequest, EmployeeAccount, TemporaryAdminClearance, PrintQueueRequest, PrintQueueStatus, PrintQueueSheetConfig } from "./src/types";
+import { AdItem, StockAuditLog, Inquiry, InventoryStats, BranchRequest, EmployeeAccount, TemporaryAdminClearance, PrintQueueRequest, PrintQueueStatus, PrintQueueSheetConfig, TeamChatMessage, ChatSenderProfile } from "./src/types";
 import { computeItemStatusFromStock, getCriticalStockThreshold, getItemStockCondition, getLowStockThreshold, getStockConditionEnum } from "./src/utils/stockThresholds";
 import { createNotebookRouter } from "./server/notebookRoutes";
 
@@ -17,6 +17,8 @@ const BRANCH_REQUESTS_FILE = path.join(DATA_DIR, "branch_requests.json");
 const PRINT_QUEUE_FILE = path.join(DATA_DIR, "print_queue.json");
 const PRINT_QUEUE_SHEET_FILE = path.join(DATA_DIR, "print_queue_sheet.json");
 const EMPLOYEES_FILE = path.join(DATA_DIR, "employees.json");
+const TEAM_CHAT_FILE = path.join(DATA_DIR, "team_chat.json");
+const TEAM_CHAT_HIDDEN_FILE = path.join(DATA_DIR, "team_chat_hidden.json");
 const PROVISIONED_USERS_DIR = path.join(DATA_DIR, "provisioned_users");
 
 // Ensure data directory and provisioned users directory exist
@@ -35,6 +37,9 @@ let branchRequestsDb: BranchRequest[] = [];
 let printQueueDb: PrintQueueRequest[] = [];
 let printQueueSheetConfig: PrintQueueSheetConfig | null = null;
 let employeesDb: EmployeeAccount[] = [];
+let teamChatDb: TeamChatMessage[] = [];
+let teamChatHiddenByEmail: Record<string, string[]> = {};
+const CHAT_EDIT_WINDOW_MS = 10 * 60 * 1000;
 
 const VALID_CATEGORIES = ['Tarpaulin', 'Panaflex', 'Stickers', 'Photopapers', 'Paperstocks', 'Inks', 'Films', 'Tape', 'Miscellaneous'];
 
@@ -232,6 +237,33 @@ function loadData() {
       }
     } else {
       printQueueSheetConfig = null;
+    }
+
+    if (fs.existsSync(TEAM_CHAT_FILE)) {
+      try {
+        const chatRaw = fs.readFileSync(TEAM_CHAT_FILE, "utf-8");
+        const loadedChat = JSON.parse(chatRaw);
+        teamChatDb = Array.isArray(loadedChat) ? loadedChat.slice(-200) : [];
+      } catch {
+        teamChatDb = [];
+      }
+    } else {
+      teamChatDb = [];
+    }
+
+    if (fs.existsSync(TEAM_CHAT_HIDDEN_FILE)) {
+      try {
+        const hiddenRaw = fs.readFileSync(TEAM_CHAT_HIDDEN_FILE, "utf-8");
+        const loadedHidden = JSON.parse(hiddenRaw);
+        teamChatHiddenByEmail =
+          loadedHidden && typeof loadedHidden === "object" && !Array.isArray(loadedHidden)
+            ? loadedHidden
+            : {};
+      } catch {
+        teamChatHiddenByEmail = {};
+      }
+    } else {
+      teamChatHiddenByEmail = {};
     }
 
     if (fs.existsSync(EMPLOYEES_FILE)) {
@@ -456,6 +488,79 @@ function broadcastPrintQueueUpdate(action: string, requestId?: string) {
   }
 }
 
+const teamChatSseClients = new Set<express.Response>();
+let teamChatRevision = Date.now();
+
+function buildChatProfilesMap(): Record<string, ChatSenderProfile> {
+  const profiles: Record<string, ChatSenderProfile> = {};
+  for (const emp of employeesDb) {
+    if (!emp?.email) continue;
+    const key = emp.email.trim().toLowerCase();
+    profiles[key] = {
+      email: key,
+      name: emp.name,
+      ...(emp.nickname ? { nickname: emp.nickname } : {}),
+      ...(emp.picture ? { picture: emp.picture } : {}),
+      branchName: emp.branchName,
+      branchCode: emp.branchCode,
+      role: emp.role,
+      updatedAt: emp.lastLogin || emp.createdAt,
+    };
+  }
+  return profiles;
+}
+
+function broadcastTeamChatMessage(message: TeamChatMessage) {
+  teamChatRevision = Date.now();
+  if (teamChatSseClients.size === 0) return;
+  const payload = JSON.stringify({
+    type: "chat_message",
+    message,
+    revision: teamChatRevision,
+  });
+  for (const client of teamChatSseClients) {
+    try {
+      client.write(`event: chat_message\ndata: ${payload}\n\n`);
+    } catch {
+      teamChatSseClients.delete(client);
+    }
+  }
+}
+
+function broadcastTeamChatMessageUpdated(message: TeamChatMessage) {
+  teamChatRevision = Date.now();
+  if (teamChatSseClients.size === 0) return;
+  const payload = JSON.stringify({
+    type: "chat_message_updated",
+    message,
+    revision: teamChatRevision,
+  });
+  for (const client of teamChatSseClients) {
+    try {
+      client.write(`event: chat_message_updated\ndata: ${payload}\n\n`);
+    } catch {
+      teamChatSseClients.delete(client);
+    }
+  }
+}
+
+function broadcastTeamChatProfile(profile: ChatSenderProfile) {
+  teamChatRevision = Date.now();
+  if (teamChatSseClients.size === 0) return;
+  const payload = JSON.stringify({
+    type: "chat_profile_updated",
+    profile,
+    revision: teamChatRevision,
+  });
+  for (const client of teamChatSseClients) {
+    try {
+      client.write(`event: chat_profile_updated\ndata: ${payload}\n\n`);
+    } catch {
+      teamChatSseClients.delete(client);
+    }
+  }
+}
+
 function isGelvMainBranchServer(branchCode?: string | null, branchName?: string | null): boolean {
   const code = (branchCode || "").trim().toUpperCase();
   const name = (branchName || "").trim().toLowerCase();
@@ -542,6 +647,8 @@ function saveData() {
       fs.unlinkSync(PRINT_QUEUE_SHEET_FILE);
     }
     fs.writeFileSync(EMPLOYEES_FILE, JSON.stringify(employeesDb, null, 2), "utf-8");
+    fs.writeFileSync(TEAM_CHAT_FILE, JSON.stringify(teamChatDb.slice(-200), null, 2), "utf-8");
+    fs.writeFileSync(TEAM_CHAT_HIDDEN_FILE, JSON.stringify(teamChatHiddenByEmail, null, 2), "utf-8");
   } catch (err) {
     console.error("Error saving inventory database:", err);
   }
@@ -625,7 +732,7 @@ async function startServer() {
   const app = express();
   const PORT = 3000;
 
-  app.use(express.json());
+  app.use(express.json({ limit: "2mb" }));
 
   const authorizeAdminSubStrainCaller = (req: express.Request): {
     authorized: boolean;
@@ -790,6 +897,8 @@ async function startServer() {
       data: {
         id: emp.id,
         name: emp.name,
+        nickname: emp.nickname || "",
+        picture: emp.picture || "",
         email: emp.email,
         branchName: emp.branchName,
         branchCode: emp.branchCode,
@@ -2237,6 +2346,338 @@ async function startServer() {
     });
   });
 
+  // === TEAM CHAT & PROFILE IDENTITY ROUTES ===
+
+  // GET /api/chat/events - Real-time SSE stream for floating employee chat
+  app.get("/api/chat/events", (req, res) => {
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+    if (typeof res.flushHeaders === "function") {
+      res.flushHeaders();
+    }
+
+    teamChatSseClients.add(res);
+    res.write(
+      `event: connected\ndata: ${JSON.stringify({
+        revision: teamChatRevision,
+        connectedAt: new Date().toISOString(),
+      })}\n\n`
+    );
+
+    const keepAlive = setInterval(() => {
+      try {
+        res.write(": keepalive\n\n");
+      } catch {
+        clearInterval(keepAlive);
+        teamChatSseClients.delete(res);
+      }
+    }, 25000);
+
+    req.on("close", () => {
+      clearInterval(keepAlive);
+      teamChatSseClients.delete(res);
+    });
+  });
+
+  // GET /api/chat/messages - Fetch recent chat history, latest sender profiles, and caller's hidden IDs
+  app.get("/api/chat/messages", (req, res) => {
+    const callerEmail = String(req.headers["x-user-email"] || req.query.email || "")
+      .trim()
+      .toLowerCase();
+    const hiddenIds =
+      callerEmail && Array.isArray(teamChatHiddenByEmail[callerEmail])
+        ? teamChatHiddenByEmail[callerEmail]
+        : [];
+    res.json({
+      success: true,
+      data: teamChatDb.slice(-200),
+      profiles: buildChatProfilesMap(),
+      hiddenIds,
+    });
+  });
+
+  // POST /api/chat/messages - Send a real-time message to employee team chat
+  app.post("/api/chat/messages", (req, res) => {
+    const body = req.body || {};
+    const senderEmail = String(body.senderEmail || req.headers["x-user-email"] || "")
+      .trim()
+      .toLowerCase();
+    const text = String(body.text || "").trim().slice(0, 500);
+
+    if (!senderEmail) {
+      return res.status(401).json({ success: false, error: "Sign in required to send messages." });
+    }
+    if (!text) {
+      return res.status(400).json({ success: false, error: "Message text cannot be empty." });
+    }
+
+    const rawId = String(body.id || `MSG-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+    const id = rawId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 128) || `MSG-${Date.now()}`;
+
+    // Idempotency check
+    const existing = teamChatDb.find((m) => m.id === id);
+    if (existing) {
+      return res.json({ success: true, data: existing });
+    }
+
+    const matchedEmp = employeesDb.find((e) => e.email.toLowerCase() === senderEmail);
+    const senderNickname =
+      typeof body.senderNickname === "string"
+        ? body.senderNickname.replace(/\s+/g, " ").trim().slice(0, 32)
+        : matchedEmp?.nickname || "";
+    const rawPic =
+      typeof body.senderPicture === "string" && body.senderPicture.trim()
+        ? body.senderPicture.trim()
+        : matchedEmp?.picture || "";
+    const safePic =
+      rawPic.length <= 75000 && (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(rawPic) || /^https?:\/\//i.test(rawPic))
+        ? rawPic
+        : "";
+
+    const nowIso =
+      typeof body.createdAt === "string" && body.createdAt.length >= 10
+        ? body.createdAt.slice(0, 40)
+        : new Date().toISOString();
+    const parsedCreatedMs = Date.parse(nowIso);
+    const createdAtMs =
+      typeof body.createdAtMs === "number" && Number.isFinite(body.createdAtMs) && body.createdAtMs > 0
+        ? body.createdAtMs
+        : Number.isFinite(parsedCreatedMs)
+        ? parsedCreatedMs
+        : Date.now();
+
+    const msg: TeamChatMessage = {
+      id,
+      senderUid: String(body.senderUid || matchedEmp?.uid || senderEmail).slice(0, 128),
+      senderName: String(body.senderName || matchedEmp?.name || senderEmail.split("@")[0]).slice(0, 120),
+      ...(senderNickname ? { senderNickname } : {}),
+      senderEmail: senderEmail.slice(0, 160),
+      ...(safePic ? { senderPicture: safePic } : {}),
+      senderBranchName: String(body.senderBranchName || matchedEmp?.branchName || "GELV INC Advertising").slice(0, 120),
+      senderBranchCode: String(body.senderBranchCode || matchedEmp?.branchCode || "GELV-01").slice(0, 40),
+      senderRole: String(body.senderRole || matchedEmp?.role || "Employee").slice(0, 80),
+      text,
+      createdAt: nowIso,
+      createdAtMs,
+    };
+
+    teamChatDb.push(msg);
+    if (teamChatDb.length > 200) {
+      teamChatDb = teamChatDb.slice(-200);
+    }
+    saveData();
+    broadcastTeamChatMessage(msg);
+
+    res.status(201).json({ success: true, data: msg });
+  });
+
+  // PATCH /api/chat/messages/:id - Edit a sent message (sender only, strictly within 10 minutes)
+  app.patch("/api/chat/messages/:id", (req, res) => {
+    const id = String(req.params.id || "").trim();
+    const callerEmail = String(req.headers["x-user-email"] || req.body?.senderEmail || "")
+      .trim()
+      .toLowerCase();
+    const nextText = String(req.body?.text || "").trim().slice(0, 500);
+
+    if (!callerEmail) {
+      return res.status(401).json({ success: false, error: "Sign in required to edit messages." });
+    }
+    if (!nextText) {
+      return res.status(400).json({ success: false, error: "Message text cannot be empty." });
+    }
+
+    const idx = teamChatDb.findIndex((m) => m.id === id);
+    if (idx === -1) {
+      return res.status(404).json({ success: false, error: "Message not found." });
+    }
+    const target = teamChatDb[idx];
+    if (target.senderEmail.toLowerCase() !== callerEmail) {
+      return res.status(403).json({ success: false, error: "You can only edit your own messages." });
+    }
+    if (target.deletedForEveryone) {
+      return res.status(400).json({ success: false, error: "Deleted messages cannot be edited." });
+    }
+
+    const createdMs =
+      typeof target.createdAtMs === "number" && Number.isFinite(target.createdAtMs)
+        ? target.createdAtMs
+        : Date.parse(target.createdAt);
+    if (!Number.isFinite(createdMs) || Date.now() - createdMs > CHAT_EDIT_WINDOW_MS) {
+      return res.status(403).json({
+        success: false,
+        error: "Messages can only be edited within the first 10 minutes after sending.",
+      });
+    }
+
+    const updated: TeamChatMessage = {
+      ...target,
+      text: nextText,
+      editedAt: new Date().toISOString(),
+    };
+    teamChatDb[idx] = updated;
+    saveData();
+    broadcastTeamChatMessageUpdated(updated);
+
+    res.json({ success: true, data: updated });
+  });
+
+  // POST /api/chat/messages/:id/delete-for-everyone - Replace message text for all users (sender only)
+  app.post("/api/chat/messages/:id/delete-for-everyone", (req, res) => {
+    const id = String(req.params.id || "").trim();
+    const callerEmail = String(req.headers["x-user-email"] || req.body?.senderEmail || "")
+      .trim()
+      .toLowerCase();
+
+    if (!callerEmail) {
+      return res.status(401).json({ success: false, error: "Sign in required to delete messages." });
+    }
+
+    const idx = teamChatDb.findIndex((m) => m.id === id);
+    if (idx === -1) {
+      return res.status(404).json({ success: false, error: "Message not found." });
+    }
+    const target = teamChatDb[idx];
+    if (target.senderEmail.toLowerCase() !== callerEmail) {
+      return res.status(403).json({
+        success: false,
+        error: "Only the sender can delete a message for everyone.",
+      });
+    }
+    if (target.deletedForEveryone) {
+      return res.json({ success: true, data: target });
+    }
+
+    const matchedEmp = employeesDb.find((e) => e.email.toLowerCase() === callerEmail);
+    const displayName = (
+      (typeof req.body?.deletedByName === "string" ? req.body.deletedByName.trim() : "") ||
+      matchedEmp?.nickname?.trim() ||
+      target.senderNickname?.trim() ||
+      matchedEmp?.name ||
+      target.senderName ||
+      callerEmail.split("@")[0]
+    ).slice(0, 120);
+
+    const updated: TeamChatMessage = {
+      ...target,
+      text: `${displayName} has deleted a message`,
+      deletedForEveryone: true,
+      deletedAt: new Date().toISOString(),
+      deletedByName: displayName,
+    };
+    teamChatDb[idx] = updated;
+    saveData();
+    broadcastTeamChatMessageUpdated(updated);
+
+    res.json({ success: true, data: updated });
+  });
+
+  // POST /api/chat/messages/:id/delete-for-me - Hide a message strictly for the calling user
+  app.post("/api/chat/messages/:id/delete-for-me", (req, res) => {
+    const id = String(req.params.id || "").trim();
+    const callerEmail = String(req.headers["x-user-email"] || req.body?.email || "")
+      .trim()
+      .toLowerCase();
+
+    if (!callerEmail) {
+      return res.status(401).json({ success: false, error: "Sign in required." });
+    }
+    if (!id) {
+      return res.status(400).json({ success: false, error: "Message ID required." });
+    }
+
+    const current = Array.isArray(teamChatHiddenByEmail[callerEmail])
+      ? teamChatHiddenByEmail[callerEmail]
+      : [];
+    if (!current.includes(id)) {
+      teamChatHiddenByEmail[callerEmail] = [...current, id].slice(-500);
+      saveData();
+    }
+
+    res.json({
+      success: true,
+      hiddenIds: teamChatHiddenByEmail[callerEmail],
+    });
+  });
+
+  // POST /api/profile/update - Persist custom nickname and/or profile picture for signed-in employee
+  app.post("/api/profile/update", (req, res) => {
+    const email = String(req.body?.email || req.headers["x-user-email"] || "")
+      .trim()
+      .toLowerCase();
+    if (!email) {
+      return res.status(400).json({ success: false, error: "Employee email is required." });
+    }
+
+    const hasNickname = req.body && Object.prototype.hasOwnProperty.call(req.body, "nickname");
+    const hasPicture = req.body && Object.prototype.hasOwnProperty.call(req.body, "picture");
+
+    const cleanedNickname = hasNickname
+      ? String(req.body.nickname || "").replace(/\s+/g, " ").trim().slice(0, 32)
+      : undefined;
+
+    let cleanedPicture: string | undefined = undefined;
+    if (hasPicture) {
+      const rawPic = String(req.body.picture || "").trim();
+      if (!rawPic) {
+        cleanedPicture = "";
+      } else if (
+        rawPic.length <= 75000 &&
+        (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(rawPic) || /^https?:\/\//i.test(rawPic))
+      ) {
+        cleanedPicture = rawPic;
+      } else {
+        return res.status(400).json({
+          success: false,
+          error: "Invalid profile picture format or image is too large.",
+        });
+      }
+    }
+
+    const now = new Date().toISOString();
+    const empIdx = employeesDb.findIndex((e) => e.email.toLowerCase() === email);
+    let updatedProfile: ChatSenderProfile;
+
+    if (empIdx !== -1) {
+      const emp = employeesDb[empIdx];
+      if (cleanedNickname !== undefined) {
+        emp.nickname = cleanedNickname || undefined;
+      }
+      if (cleanedPicture !== undefined) {
+        emp.picture = cleanedPicture || undefined;
+      }
+      employeesDb[empIdx] = emp;
+      saveUserProvisioningJson(emp, "Profile Identity Update");
+      saveData();
+
+      updatedProfile = {
+        email,
+        name: emp.name,
+        ...(emp.nickname ? { nickname: emp.nickname } : {}),
+        ...(emp.picture ? { picture: emp.picture } : {}),
+        branchName: emp.branchName,
+        branchCode: emp.branchCode,
+        role: emp.role,
+        updatedAt: now,
+      };
+    } else {
+      updatedProfile = {
+        email,
+        name: String(req.body?.name || email.split("@")[0]).slice(0, 120),
+        ...(cleanedNickname ? { nickname: cleanedNickname } : {}),
+        ...(cleanedPicture ? { picture: cleanedPicture } : {}),
+        branchName: String(req.body?.branchName || "GELV INC Advertising").slice(0, 120),
+        branchCode: String(req.body?.branchCode || "GELV-01").slice(0, 40),
+        role: String(req.body?.role || "Employee").slice(0, 80),
+        updatedAt: now,
+      };
+    }
+
+    broadcastTeamChatProfile(updatedProfile);
+    res.json({ success: true, data: updatedProfile });
+  });
+
   // POST /api/branch-requests/:id/notify - Admin sends explicit shipment/approval notification to requestor
   app.post("/api/branch-requests/:id/notify", (req, res) => {
     const authResult = authorizeAdminSubStrainCaller(req);
@@ -2794,7 +3235,12 @@ async function startServer() {
     if (existingIndex !== -1) {
       const existing = employeesDb[existingIndex];
       existing.lastLogin = new Date().toISOString();
-      if (picture) existing.picture = picture;
+      // Preserve custom uploaded/saved profile picture unless none exists yet
+      if (picture && !existing.picture) {
+        existing.picture = picture;
+      } else if (picture && existing.picture && existing.picture.includes("api.dicebear.com") && !picture.includes("api.dicebear.com")) {
+        existing.picture = picture;
+      }
       // Preserve authoritative directory branch and role for existing employees; only populate if missing
       if (!existing.branchName && branchName) existing.branchName = branchName;
       if (!existing.branchCode && branchCode) existing.branchCode = branchCode;

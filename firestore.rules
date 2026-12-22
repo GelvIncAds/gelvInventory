@@ -11,6 +11,60 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
+    // Guard document IDs against invalid characters and oversized keys
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Validation blueprint for employee chat messages
+    function isValidChatMessage(data) {
+      return data.keys().hasAll([
+          'id',
+          'senderUid',
+          'senderName',
+          'senderEmail',
+          'senderBranchName',
+          'senderBranchCode',
+          'senderRole',
+          'text',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'senderUid',
+          'senderName',
+          'senderNickname',
+          'senderEmail',
+          'senderPicture',
+          'senderBranchName',
+          'senderBranchCode',
+          'senderRole',
+          'text',
+          'createdAt',
+          'createdAtMs',
+          'editedAt',
+          'deletedForEveryone',
+          'deletedAt',
+          'deletedByName'
+        ])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.senderUid is string && data.senderUid == request.auth.uid && data.senderUid.size() <= 128
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120
+        && (!('senderNickname' in data) || (data.senderNickname is string && data.senderNickname.size() <= 40))
+        && data.senderEmail is string && data.senderEmail.size() >= 3 && data.senderEmail.size() <= 160
+        && (!('senderPicture' in data) || (data.senderPicture is string && data.senderPicture.size() <= 80000))
+        && data.senderBranchName is string && data.senderBranchName.size() <= 120
+        && data.senderBranchCode is string && data.senderBranchCode.size() <= 40
+        && data.senderRole is string && data.senderRole.size() <= 80
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 500
+        && data.createdAt is string && data.createdAt.size() >= 10 && data.createdAt.size() <= 40
+        && (!('createdAtMs' in data) || (data.createdAtMs is number && data.createdAtMs > 0))
+        && (!('editedAt' in data) || (data.editedAt is string && data.editedAt.size() >= 10 && data.editedAt.size() <= 40))
+        && (!('deletedForEveryone' in data) || data.deletedForEveryone is bool)
+        && (!('deletedAt' in data) || (data.deletedAt is string && data.deletedAt.size() >= 10 && data.deletedAt.size() <= 40))
+        && (!('deletedByName' in data) || (data.deletedByName is string && data.deletedByName.size() <= 120));
+    }
+
     // Public read for inventory items, writes require authentication
     match /inventory/{itemId} {
       allow read: if true;
@@ -20,13 +74,51 @@ service cloud.firestore {
     // User profiles can be read by authenticated users, written by owner
     match /users/{userId} {
       allow read: if isAuthenticated();
-      allow write: if isOwner(userId);
+      allow write: if isOwner(userId)
+        && (!('nickname' in request.resource.data) || (request.resource.data.nickname is string && request.resource.data.nickname.size() <= 40))
+        && (!('picture' in request.resource.data) || (request.resource.data.picture is string && request.resource.data.picture.size() <= 80000));
+
+      // Per-user hidden chat messages (Delete For Me)
+      match /hidden_chat/{messageId} {
+        allow read: if isOwner(userId);
+        allow create, delete: if isOwner(userId) && isValidId(messageId)
+          && request.resource.data.keys().hasAll(['messageId', 'hiddenAt'])
+          && request.resource.data.keys().hasOnly(['messageId', 'hiddenAt'])
+          && request.resource.data.messageId is string && request.resource.data.messageId == messageId
+          && request.resource.data.hiddenAt is string && request.resource.data.hiddenAt.size() <= 40;
+        allow update: if false;
+      }
     }
 
     // Branch requests can be read and created by authenticated users
     match /branch_requests/{requestId} {
       allow read: if isAuthenticated();
       allow write: if isAuthenticated();
+    }
+
+    // Chat messages: sender can edit within 10 minutes or delete for everyone; cannot hard-delete
+    match /team_chat/{messageId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidId(messageId) && isValidChatMessage(request.resource.data);
+      allow update: if isAuthenticated()
+        && isValidId(messageId)
+        && isValidChatMessage(request.resource.data)
+        && resource.data.senderUid == request.auth.uid
+        && (!('deletedForEveryone' in resource.data) || resource.data.deletedForEveryone != true)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.senderUid == resource.data.senderUid
+        && (
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
+            && (!('createdAtMs' in resource.data) || request.time.toMillis() <= resource.data.createdAtMs + 600000)
+          )
+          ||
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'deletedForEveryone', 'deletedAt', 'deletedByName'])
+            && request.resource.data.deletedForEveryone == true
+          )
+        );
+      allow delete: if false;
     }
 
     // Default fallback

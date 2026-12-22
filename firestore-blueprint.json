@@ -2,19 +2,21 @@
   "entities": {
     "users": {
       "title": "User Profiles",
-      "description": "Registered and authenticated users with assigned branch and roles",
+      "description": "Registered and authenticated users with assigned branch, roles, custom nickname, and profile picture",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
         "name": { "type": "string" },
+        "nickname": { "type": "string", "maxLength": 40 },
         "email": { "type": "string" },
-        "picture": { "type": "string" },
+        "picture": { "type": "string", "maxLength": 80000 },
         "givenName": { "type": "string" },
         "branchName": { "type": "string" },
         "branchCode": { "type": "string" },
         "role": { "type": "string" },
         "createdAt": { "type": "string" },
-        "lastLogin": { "type": "string" }
+        "lastLogin": { "type": "string" },
+        "updatedAt": { "type": "string" }
       },
       "required": ["id", "email", "name"]
     },
@@ -53,6 +55,50 @@
         "createdAt": { "type": "string" }
       },
       "required": ["id", "branchName", "requesterEmail", "status"]
+    },
+    "team_chat": {
+      "title": "Employee Chat Messages",
+      "description": "Real-time cross-branch chat messages with edit and delete-for-everyone support",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "senderUid": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 120 },
+        "senderNickname": { "type": "string", "maxLength": 40 },
+        "senderEmail": { "type": "string", "maxLength": 160 },
+        "senderPicture": { "type": "string", "maxLength": 80000 },
+        "senderBranchName": { "type": "string", "maxLength": 120 },
+        "senderBranchCode": { "type": "string", "maxLength": 40 },
+        "senderRole": { "type": "string", "maxLength": 80 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "createdAtMs": { "type": "number" },
+        "editedAt": { "type": "string", "maxLength": 40 },
+        "deletedForEveryone": { "type": "boolean" },
+        "deletedAt": { "type": "string", "maxLength": 40 },
+        "deletedByName": { "type": "string", "maxLength": 120 }
+      },
+      "required": [
+        "id",
+        "senderUid",
+        "senderName",
+        "senderEmail",
+        "senderBranchName",
+        "senderBranchCode",
+        "senderRole",
+        "text",
+        "createdAt"
+      ]
+    },
+    "hidden_chat_entry": {
+      "title": "Hidden Chat Message Marker",
+      "description": "Per-user marker indicating a message hidden via Delete For Me",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string", "maxLength": 128 },
+        "hiddenAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["messageId", "hiddenAt"]
     }
   }
 }

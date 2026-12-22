@@ -26,22 +26,61 @@ import {
   FileText,
   RefreshCcw,
   Store,
-  MapPin
+  MapPin,
+  Camera,
+  Upload,
+  RotateCcw,
+  MessageSquare,
+  AlertCircle,
+  X
 } from "lucide-react";
 import { OFFICIAL_BRANCHES } from "../data/branches";
+import {
+  MAX_NICKNAME_LENGTH,
+  compressAvatarFile,
+  getDefaultAvatarUrl,
+  isValidAvatarUrl,
+  sanitizeNickname,
+} from "../utils/avatar";
 
 interface UserProfileViewProps {
   onNavigate: (tab: "catalog" | "requests" | "admin" | "profile" | "settings") => void;
 }
 
 export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) => {
-  const { user, isAdmin, logout } = useAuth();
+  const { user, isAdmin, logout, updateUserProfile } = useAuth();
 
   const [provisioningJson, setProvisioningJson] = useState<{ fileName: string; data: any } | null>(null);
   const [isLoadingJson, setIsLoadingJson] = useState<boolean>(false);
   const [copiedJson, setCopiedJson] = useState<boolean>(false);
   const [userRequests, setUserRequests] = useState<BranchRequest[]>([]);
   const [isLoadingRequests, setIsLoadingRequests] = useState<boolean>(false);
+
+  // Custom Chat Nickname & Profile Picture editor state
+  const [nicknameDraft, setNicknameDraft] = useState<string>(user?.nickname || "");
+  const [pictureDraft, setPictureDraft] = useState<string>(user?.picture || "");
+  const [pictureUrlInput, setPictureUrlInput] = useState<string>("");
+  const [isCompressingAvatar, setIsCompressingAvatar] = useState<boolean>(false);
+  const [isSavingIdentity, setIsSavingIdentity] = useState<boolean>(false);
+  const [identitySaved, setIdentitySaved] = useState<boolean>(false);
+  const [identityError, setIdentityError] = useState<string | null>(null);
+  const [showIdentityModal, setShowIdentityModal] = useState<boolean>(false);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    setNicknameDraft(user.nickname || "");
+    setPictureDraft(user.picture || "");
+  }, [user?.email, user?.nickname, user?.picture]);
+
+  useEffect(() => {
+    if (!showIdentityModal) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowIdentityModal(false);
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [showIdentityModal]);
 
   // Fetch individual user provisioning JSON and their recent branch requests
   useEffect(() => {
@@ -159,6 +198,81 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
     downloadAnchor.remove();
   };
 
+  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setIdentityError(null);
+    setIdentitySaved(false);
+    setIsCompressingAvatar(true);
+    try {
+      const compressed = await compressAvatarFile(file, 192);
+      setPictureDraft(compressed);
+      setPictureUrlInput("");
+    } catch (err: any) {
+      setIdentityError(err?.message || "Could not process selected image.");
+    } finally {
+      setIsCompressingAvatar(false);
+    }
+  };
+
+  const handleApplyPictureUrl = () => {
+    const trimmed = pictureUrlInput.trim();
+    if (!trimmed) return;
+    if (!/^https?:\/\//i.test(trimmed)) {
+      setIdentityError("Image URL must start with http:// or https://");
+      return;
+    }
+    setIdentityError(null);
+    setIdentitySaved(false);
+    setPictureDraft(trimmed);
+  };
+
+  const handleResetAvatar = () => {
+    setIdentityError(null);
+    setIdentitySaved(false);
+    setPictureDraft(getDefaultAvatarUrl(user.name || user.email));
+    setPictureUrlInput("");
+  };
+
+  const handleSaveIdentity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIdentityError(null);
+    setIdentitySaved(false);
+
+    const cleanedNick = sanitizeNickname(nicknameDraft);
+    const trimmedPic = pictureDraft.trim();
+    if (trimmedPic && !isValidAvatarUrl(trimmedPic)) {
+      setIdentityError("Please upload a valid image or enter a valid http(s) image URL.");
+      return;
+    }
+
+    setIsSavingIdentity(true);
+    try {
+      await updateUserProfile({
+        nickname: cleanedNick,
+        picture: trimmedPic || getDefaultAvatarUrl(user.name || user.email),
+      });
+      setNicknameDraft(cleanedNick);
+      setPictureUrlInput("");
+      setIdentitySaved(true);
+      setShowIdentityModal(false);
+      setTimeout(() => setIdentitySaved(false), 3000);
+    } catch (err: any) {
+      setIdentityError(err?.message || "Failed to save profile identity.");
+    } finally {
+      setIsSavingIdentity(false);
+    }
+  };
+
+  const openIdentityModal = () => {
+    setNicknameDraft(user.nickname || "");
+    setPictureDraft(user.picture || "");
+    setPictureUrlInput("");
+    setIdentityError(null);
+    setShowIdentityModal(true);
+  };
+
   return (
     <div className="max-w-5xl mx-auto space-y-5 animate-in fade-in duration-200 pb-10">
       {/* Profile Header Card */}
@@ -182,6 +296,11 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
                 <h1 className="text-lg font-bold text-white tracking-tight">
                   {user.name}
                 </h1>
+                {user.nickname && (
+                  <span className="text-xs font-mono text-sky-400">
+                    &ldquo;{user.nickname}&rdquo;
+                  </span>
+                )}
                 <span className="text-slate-700">·</span>
                 {hasAdminDbAccess(user.role, user.temporaryAdminClearance) && isAdmin ? (
                   hasActiveTemporaryClearance(user.temporaryAdminClearance) && !hasAdminDbAccess(user.role) ? (
@@ -225,26 +344,42 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
           </div>
 
           {/* Header Action Buttons */}
-          <div className="flex flex-wrap sm:flex-col gap-1.5 w-full sm:w-auto shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto shrink-0">
             <button
+              type="button"
+              onClick={openIdentityModal}
+              className="flex-1 sm:flex-initial px-3.5 py-1.5 rounded-sm bg-sky-600/15 hover:bg-sky-600/25 text-sky-300 text-[11px] font-semibold uppercase tracking-[0.04em] border border-sky-500/40 transition-colors flex items-center justify-center space-x-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <Camera className="w-3.5 h-3.5 text-sky-400" />
+              <span>Edit Profile</span>
+            </button>
+            <button
+              type="button"
               onClick={() => onNavigate("settings")}
-              className="flex-1 sm:flex-initial px-3.5 py-1.5 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold uppercase tracking-[0.04em] border border-slate-700 transition-colors flex items-center justify-center space-x-1.5"
+              className="flex-1 sm:flex-initial px-3.5 py-1.5 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold uppercase tracking-[0.04em] border border-slate-700 transition-colors flex items-center justify-center space-x-1.5 cursor-pointer whitespace-nowrap"
             >
               <Settings className="w-3.5 h-3.5 text-slate-400" />
               <span>Settings</span>
             </button>
             <button
+              type="button"
               onClick={async () => {
                 await logout();
                 onNavigate("catalog");
               }}
-              className="flex-1 sm:flex-initial px-3.5 py-1.5 rounded-sm bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors flex items-center justify-center space-x-1.5"
+              className="flex-1 sm:flex-initial px-3.5 py-1.5 rounded-sm bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors flex items-center justify-center space-x-1.5 cursor-pointer whitespace-nowrap"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Log Out</span>
             </button>
           </div>
         </div>
+        {identitySaved && (
+          <div className="mt-3 pt-3 border-t border-slate-800 flex items-center gap-2 text-[11px] font-semibold text-emerald-400">
+            <Check className="w-3.5 h-3.5 shrink-0" />
+            <span>Profile nickname and picture saved and updated across Chat.</span>
+          </div>
+        )}
       </div>
 
       {/* Main Grid */}
@@ -471,6 +606,192 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
           </div>
         </div>
       </div>
+
+      {/* Chat Nickname & Profile Picture Popup Modal */}
+      {showIdentityModal && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={() => setShowIdentityModal(false)}
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-label="Chat Nickname and Profile Picture"
+            onSubmit={handleSaveIdentity}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl bg-slate-900 border border-slate-700 rounded-sm shadow-2xl p-5 space-y-4 animate-in zoom-in-95 duration-150"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div className="flex items-center space-x-2.5">
+                <MessageSquare className="w-4 h-4 text-sky-400" />
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-[0.07em] text-white">
+                    Chat Nickname &amp; Profile Picture
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Customize how you appear across Chat and your profile
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowIdentityModal(false)}
+                className="p-1 rounded-sm text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                aria-label="Close popup"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {identityError && (
+              <div className="p-2.5 rounded-sm bg-rose-500/10 border border-rose-500/35 text-rose-300 text-[11px] flex items-center gap-2">
+                <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                <span>{identityError}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Avatar Editor */}
+              <div className="p-3.5 rounded-sm bg-slate-950 border border-slate-800 space-y-3">
+                <div className="flex items-center gap-3">
+                  <img
+                    src={pictureDraft || getDefaultAvatarUrl(user.name || user.email)}
+                    alt="Profile picture preview"
+                    referrerPolicy="no-referrer"
+                    className="w-14 h-14 rounded-sm object-cover border border-slate-700 bg-slate-800 shrink-0"
+                  />
+                  <div className="min-w-0 space-y-1.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">
+                      Profile Picture
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={handleAvatarFileChange}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={isCompressingAvatar}
+                        className="px-2.5 py-1 rounded-sm bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white text-[10px] font-semibold uppercase tracking-wide flex items-center gap-1 transition-colors cursor-pointer"
+                      >
+                        {isCompressingAvatar ? (
+                          <RefreshCcw className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <Upload className="w-3 h-3" />
+                        )}
+                        <span>{isCompressingAvatar ? "Processing..." : "Upload"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleResetAvatar}
+                        className="px-2.5 py-1 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[10px] font-semibold uppercase tracking-wide flex items-center gap-1 transition-colors cursor-pointer"
+                        title="Reset to initials avatar"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>Reset</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="url"
+                    value={pictureUrlInput}
+                    onChange={(e) => setPictureUrlInput(e.target.value)}
+                    placeholder="Or paste image URL (https://...)"
+                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-sm bg-slate-900 border border-slate-700/80 text-[11px] text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleApplyPictureUrl}
+                    disabled={!pictureUrlInput.trim()}
+                    className="px-2.5 py-1.5 rounded-sm bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 border border-slate-700 text-[10px] font-semibold uppercase tracking-wide transition-colors cursor-pointer shrink-0"
+                  >
+                    Use
+                  </button>
+                </div>
+              </div>
+
+              {/* Nickname Editor + Live Bubble Preview */}
+              <div className="p-3.5 rounded-sm bg-slate-950 border border-slate-800 flex flex-col justify-between gap-3">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label
+                      htmlFor="profile-nickname-input"
+                      className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400"
+                    >
+                      Custom Nickname
+                    </label>
+                    <span className="text-[10px] font-mono text-slate-500">
+                      {nicknameDraft.length}/{MAX_NICKNAME_LENGTH}
+                    </span>
+                  </div>
+                  <input
+                    id="profile-nickname-input"
+                    type="text"
+                    value={nicknameDraft}
+                    onChange={(e) => {
+                      setIdentitySaved(false);
+                      setNicknameDraft(e.target.value.slice(0, MAX_NICKNAME_LENGTH));
+                    }}
+                    maxLength={MAX_NICKNAME_LENGTH}
+                    placeholder={user.givenName || user.name}
+                    className="w-full px-2.5 py-1.5 rounded-sm bg-slate-900 border border-slate-700/80 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
+                  />
+                  <p className="text-[10px] text-slate-500 mt-1">
+                    Leave blank to display your full name. Clicking your avatar still reveals your real name and branch.
+                  </p>
+                </div>
+
+                {/* Live chat bubble preview */}
+                <div className="flex items-center gap-2 pt-2 border-t border-slate-800/80">
+                  <img
+                    src={pictureDraft || getDefaultAvatarUrl(user.name || user.email)}
+                    alt="Chat preview"
+                    referrerPolicy="no-referrer"
+                    className="w-6 h-6 rounded-sm object-cover border border-slate-700 shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-semibold text-slate-400 truncate">
+                      {sanitizeNickname(nicknameDraft) || user.name} · now
+                    </div>
+                    <div className="inline-block px-2 py-0.5 mt-0.5 rounded-sm bg-sky-600 text-white text-[10px]">
+                      Chat preview
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => setShowIdentityModal(false)}
+                className="px-4 py-1.5 rounded-sm bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSavingIdentity || isCompressingAvatar}
+                className="px-4 py-1.5 rounded-sm bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                {isSavingIdentity ? (
+                  <RefreshCcw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Camera className="w-3.5 h-3.5" />
+                )}
+                <span>{isSavingIdentity ? "Saving..." : "Save Profile Identity"}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };
