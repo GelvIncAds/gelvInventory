@@ -7,8 +7,10 @@ import {
   query,
   setDoc,
   updateDoc,
+  where,
 } from "firebase/firestore";
 import { auth, db } from "../lib/firebase";
+import { INITIAL_EMPLOYEES } from "../data/initialEmployees";
 import { ChatSenderProfile, GoogleUser, TeamChatMessage } from "../types";
 import {
   MAX_AVATAR_DATA_URL_LENGTH,
@@ -22,20 +24,102 @@ const CHAT_STORAGE_KEY = "gelv_team_chat_db";
 const CHAT_PROFILES_STORAGE_KEY = "gelv_team_chat_profiles";
 const CHAT_HIDDEN_STORAGE_PREFIX = "gelv_chat_hidden_";
 const CHAT_COLLECTION = "team_chat";
+export const DIRECT_MESSAGES_COLLECTION = "direct_messages";
+export const GENERAL_CONVERSATION_ID = "general";
 const CHAT_UPDATED_EVENT = "gelv:team-chat-updated";
 const CHAT_BROADCAST_CHANNEL = "gelv_team_chat_sync";
-const MAX_CHAT_MESSAGES = 200;
+const MAX_GENERAL_MESSAGES = 200;
+const MAX_DIRECT_MESSAGES = 400;
 export const MAX_CHAT_TEXT_LENGTH = 500;
 export const CHAT_EDIT_WINDOW_MS = 10 * 60 * 1000;
 
 let expressChatAvailable: boolean | null = null;
 let cachedExpressMessages: TeamChatMessage[] | null = null;
-let cachedFirestoreMessages: TeamChatMessage[] | null = null;
-let cachedProfiles: Record<string, ChatSenderProfile> = {};
+let cachedFirestoreGeneral: TeamChatMessage[] | null = null;
+let cachedFirestoreDms: TeamChatMessage[] | null = null;
+let cachedDmViewerEmail: string = "";
+let cachedProfiles: Record<string, ChatSenderProfile> = buildInitialEmployeeProfiles();
+
+function buildInitialEmployeeProfiles(): Record<string, ChatSenderProfile> {
+  const map: Record<string, ChatSenderProfile> = {};
+  for (const emp of INITIAL_EMPLOYEES) {
+    if (!emp?.email) continue;
+    const key = emp.email.trim().toLowerCase();
+    map[key] = {
+      email: key,
+      name: emp.name,
+      ...(emp.nickname ? { nickname: emp.nickname } : {}),
+      ...(emp.picture ? { picture: emp.picture } : {}),
+      branchName: emp.branchName,
+      branchCode: emp.branchCode,
+      role: emp.role,
+      updatedAt: emp.createdAt || "2025-01-01T00:00:00.000Z",
+    };
+  }
+  return map;
+}
 
 function getTimestampMs(value?: string): number {
   const parsed = value ? new Date(value).getTime() : NaN;
   return Number.isFinite(parsed) ? parsed : 0;
+}
+
+export function isDirectMessage(msg: Pick<TeamChatMessage, "isDirect" | "conversationId">): boolean {
+  if (msg.isDirect === true) return true;
+  if (typeof msg.conversationId === "string" && msg.conversationId.startsWith("dm__")) return true;
+  return false;
+}
+
+export function getDmConversationId(emailA: string, emailB: string): string {
+  const normA = emailA.trim().toLowerCase().replace(/[^a-z0-9._@-]/g, "_");
+  const normB = emailB.trim().toLowerCase().replace(/[^a-z0-9._@-]/g, "_");
+  const [first, second] = [normA, normB].sort();
+  return `dm__${first}__${second}`.slice(0, 180);
+}
+
+export function getMessageConversationId(
+  msg: Pick<TeamChatMessage, "isDirect" | "conversationId" | "senderEmail" | "recipientEmail" | "participants">
+): string {
+  if (!isDirectMessage(msg)) return GENERAL_CONVERSATION_ID;
+  if (typeof msg.conversationId === "string" && msg.conversationId.startsWith("dm__")) {
+    return msg.conversationId;
+  }
+  if (Array.isArray(msg.participants) && msg.participants.length === 2) {
+    return getDmConversationId(msg.participants[0], msg.participants[1]);
+  }
+  if (msg.senderEmail && msg.recipientEmail) {
+    return getDmConversationId(msg.senderEmail, msg.recipientEmail);
+  }
+  return GENERAL_CONVERSATION_ID;
+}
+
+export function getDmPeerEmail(msg: TeamChatMessage, viewerEmail?: string | null): string | null {
+  if (!isDirectMessage(msg)) return null;
+  const viewer = (viewerEmail || "").trim().toLowerCase();
+  if (Array.isArray(msg.participants) && msg.participants.length === 2) {
+    const [a, b] = msg.participants.map((p) => String(p).toLowerCase());
+    if (viewer && a === viewer) return b;
+    if (viewer && b === viewer) return a;
+    return a;
+  }
+  const sender = (msg.senderEmail || "").toLowerCase();
+  const recipient = (msg.recipientEmail || "").toLowerCase();
+  if (viewer && sender === viewer && recipient) return recipient;
+  if (viewer && recipient === viewer && sender) return sender;
+  return recipient || sender || null;
+}
+
+export function isMessageVisibleToViewer(msg: TeamChatMessage, viewerEmail?: string | null): boolean {
+  if (!isDirectMessage(msg)) return true;
+  const norm = (viewerEmail || "").trim().toLowerCase();
+  if (!norm) return false;
+  if (Array.isArray(msg.participants)) {
+    return msg.participants.some((p) => String(p).toLowerCase() === norm);
+  }
+  return (
+    (msg.senderEmail || "").toLowerCase() === norm ||
+    (msg.recipientEmail || "").toLowerCase() === norm
+  );
 }
 
 export function getMessageCreatedMs(msg: Pick<TeamChatMessage, "createdAt" | "createdAtMs">): number {
@@ -73,6 +157,12 @@ function sortByCreatedAsc(messages: TeamChatMessage[]): TeamChatMessage[] {
     if (diff !== 0) return diff;
     return a.id.localeCompare(b.id);
   });
+}
+
+function pruneMessages(messages: TeamChatMessage[]): TeamChatMessage[] {
+  const general = messages.filter((m) => !isDirectMessage(m)).slice(-MAX_GENERAL_MESSAGES);
+  const direct = messages.filter((m) => isDirectMessage(m)).slice(-MAX_DIRECT_MESSAGES);
+  return sortByCreatedAsc([...general, ...direct]);
 }
 
 function sanitizeId(raw: string): string {
@@ -159,8 +249,9 @@ function saveLocalChatState(
   emitChange = true
 ): void {
   if (typeof window === "undefined") return;
+  const pruned = pruneMessages(messages);
   try {
-    localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages.slice(-MAX_CHAT_MESSAGES)));
+    localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(pruned));
     localStorage.setItem(CHAT_PROFILES_STORAGE_KEY, JSON.stringify(profiles));
   } catch {
     // ignore storage quota errors
@@ -168,7 +259,7 @@ function saveLocalChatState(
   if (emitChange) {
     try {
       window.dispatchEvent(
-        new CustomEvent(CHAT_UPDATED_EVENT, { detail: { messages, profiles } })
+        new CustomEvent(CHAT_UPDATED_EVENT, { detail: { messages: pruned, profiles } })
       );
     } catch {
       // ignore event errors
@@ -176,7 +267,7 @@ function saveLocalChatState(
     try {
       if (typeof BroadcastChannel !== "undefined") {
         const ch = new BroadcastChannel(CHAT_BROADCAST_CHANNEL);
-        ch.postMessage({ type: "chat_updated", messages, profiles, ts: Date.now() });
+        ch.postMessage({ type: "chat_updated", messages: pruned, profiles, ts: Date.now() });
         ch.close();
       }
     } catch {
@@ -187,25 +278,45 @@ function saveLocalChatState(
 
 function mergeMessages(
   expressMessages: TeamChatMessage[] | null,
-  firestoreMessages: TeamChatMessage[] | null,
-  localMessages: TeamChatMessage[]
+  firestoreGeneral: TeamChatMessage[] | null,
+  firestoreDms: TeamChatMessage[] | null,
+  localMessages: TeamChatMessage[],
+  viewerEmail?: string | null
 ): TeamChatMessage[] {
   const byId = new Map<string, TeamChatMessage>();
   const add = (m: TeamChatMessage) => {
     if (!m || !m.id || !m.text) return;
+    if (!isMessageVisibleToViewer(m, viewerEmail)) return;
     const prev = byId.get(m.id);
     byId.set(m.id, prev ? pickNewerMessage(prev, m) : m);
   };
   if (Array.isArray(localMessages)) {
     for (const m of localMessages) add(m);
   }
-  if (Array.isArray(firestoreMessages)) {
-    for (const m of firestoreMessages) add(m);
+  if (Array.isArray(firestoreGeneral)) {
+    for (const m of firestoreGeneral) add(m);
+  }
+  if (Array.isArray(firestoreDms)) {
+    for (const m of firestoreDms) add(m);
   }
   if (Array.isArray(expressMessages)) {
     for (const m of expressMessages) add(m);
   }
-  return sortByCreatedAsc(Array.from(byId.values())).slice(-MAX_CHAT_MESSAGES);
+  return pruneMessages(Array.from(byId.values()));
+}
+
+function mergeAllCachedForLocalSave(localMessages: TeamChatMessage[]): TeamChatMessage[] {
+  const byId = new Map<string, TeamChatMessage>();
+  const add = (m: TeamChatMessage) => {
+    if (!m || !m.id || !m.text) return;
+    const prev = byId.get(m.id);
+    byId.set(m.id, prev ? pickNewerMessage(prev, m) : m);
+  };
+  for (const m of localMessages) add(m);
+  if (Array.isArray(cachedFirestoreGeneral)) for (const m of cachedFirestoreGeneral) add(m);
+  if (Array.isArray(cachedFirestoreDms)) for (const m of cachedFirestoreDms) add(m);
+  if (Array.isArray(cachedExpressMessages)) for (const m of cachedExpressMessages) add(m);
+  return pruneMessages(Array.from(byId.values()));
 }
 
 function upsertMessageInList(list: TeamChatMessage[] | null, updated: TeamChatMessage): TeamChatMessage[] {
@@ -214,7 +325,7 @@ function upsertMessageInList(list: TeamChatMessage[] | null, updated: TeamChatMe
   const next = exists
     ? base.map((m) => (m.id === updated.id ? pickNewerMessage(m, updated) : m))
     : [...base, updated];
-  return sortByCreatedAsc(next).slice(-MAX_CHAT_MESSAGES);
+  return pruneMessages(next);
 }
 
 function mergeProfiles(
@@ -240,7 +351,7 @@ export function broadcastLocalProfileUpdate(profile: ChatSenderProfile): void {
   cachedProfiles = mergeProfiles(cachedProfiles, {
     [norm]: { ...profile, email: norm, updatedAt: profile.updatedAt || new Date().toISOString() },
   });
-  const localMsgs = mergeMessages(cachedExpressMessages, cachedFirestoreMessages, readLocalMessages());
+  const localMsgs = mergeAllCachedForLocalSave(readLocalMessages());
   saveLocalChatState(localMsgs, cachedProfiles, true);
 }
 
@@ -249,14 +360,24 @@ export async function fetchTeamChatWithFallback(userEmail?: string | null): Prom
   profiles: Record<string, ChatSenderProfile>;
   hiddenIds: string[];
 }> {
+  const normEmail = (userEmail || "").trim().toLowerCase();
+  if (normEmail !== cachedDmViewerEmail) {
+    cachedFirestoreDms = null;
+    cachedExpressMessages = cachedExpressMessages
+      ? cachedExpressMessages.filter((m) => isMessageVisibleToViewer(m, normEmail))
+      : null;
+    cachedDmViewerEmail = normEmail;
+  }
+
   let expressMsgs: TeamChatMessage[] | null = null;
   let expressProfiles: Record<string, ChatSenderProfile> | null = null;
-  let hiddenIds: string[] = readLocalHiddenIds(userEmail);
+  let hiddenIds: string[] = readLocalHiddenIds(normEmail);
 
   try {
     const headers: Record<string, string> = {};
-    if (userEmail) headers["x-user-email"] = userEmail.trim().toLowerCase();
-    const res = await fetch(`/api/chat/messages?_t=${Date.now()}`, {
+    if (normEmail) headers["x-user-email"] = normEmail;
+    const querySuffix = normEmail ? `&email=${encodeURIComponent(normEmail)}` : "";
+    const res = await fetch(`/api/chat/messages?_t=${Date.now()}${querySuffix}`, {
       cache: "no-store",
       headers,
     });
@@ -268,9 +389,9 @@ export async function fetchTeamChatWithFallback(userEmail?: string | null): Prom
       if (parsed.data.profiles && typeof parsed.data.profiles === "object") {
         expressProfiles = parsed.data.profiles;
       }
-      if (userEmail && Array.isArray(parsed.data.hiddenIds)) {
+      if (normEmail && Array.isArray(parsed.data.hiddenIds)) {
         hiddenIds = Array.from(new Set([...hiddenIds, ...parsed.data.hiddenIds]));
-        writeLocalHiddenIds(userEmail, hiddenIds);
+        writeLocalHiddenIds(normEmail, hiddenIds);
       }
     } else {
       expressChatAvailable = false;
@@ -279,18 +400,20 @@ export async function fetchTeamChatWithFallback(userEmail?: string | null): Prom
     expressChatAvailable = false;
   }
 
-  let fsMsgs: TeamChatMessage[] | null = cachedFirestoreMessages;
+  let fsGeneral: TeamChatMessage[] | null = cachedFirestoreGeneral;
+  let fsDms: TeamChatMessage[] | null = cachedFirestoreDms;
+
   if (auth.currentUser) {
     try {
-      const q = query(collection(db, CHAT_COLLECTION), limit(MAX_CHAT_MESSAGES));
+      const q = query(collection(db, CHAT_COLLECTION), limit(MAX_GENERAL_MESSAGES));
       const snap = await getDocs(q);
       const list: TeamChatMessage[] = [];
       snap.forEach((docSnap) => {
         const data = docSnap.data() as TeamChatMessage;
         if (data && data.id && data.text) list.push(data);
       });
-      fsMsgs = list;
-      cachedFirestoreMessages = list;
+      fsGeneral = list;
+      cachedFirestoreGeneral = list;
     } catch (err) {
       try {
         handleFirestoreError(err, OperationType.LIST, CHAT_COLLECTION);
@@ -299,8 +422,29 @@ export async function fetchTeamChatWithFallback(userEmail?: string | null): Prom
       }
     }
 
-    // Also load per-user hidden chat IDs from Firestore subcollection
-    if (userEmail) {
+    if (normEmail) {
+      try {
+        const dmQuery = query(
+          collection(db, DIRECT_MESSAGES_COLLECTION),
+          where("participants", "array-contains", normEmail),
+          limit(MAX_DIRECT_MESSAGES)
+        );
+        const dmSnap = await getDocs(dmQuery);
+        const dmList: TeamChatMessage[] = [];
+        dmSnap.forEach((docSnap) => {
+          const data = docSnap.data() as TeamChatMessage;
+          if (data && data.id && data.text) dmList.push(data);
+        });
+        fsDms = dmList;
+        cachedFirestoreDms = dmList;
+      } catch (err) {
+        try {
+          handleFirestoreError(err, OperationType.LIST, DIRECT_MESSAGES_COLLECTION);
+        } catch (logged) {
+          console.warn("Direct messages Firestore read warning:", logged);
+        }
+      }
+
       try {
         const hiddenPath = `users/${auth.currentUser.uid}/hidden_chat`;
         const hiddenSnap = await getDocs(query(collection(db, hiddenPath), limit(500)));
@@ -308,7 +452,7 @@ export async function fetchTeamChatWithFallback(userEmail?: string | null): Prom
         hiddenSnap.forEach((d) => fsHidden.push(d.id));
         if (fsHidden.length > 0) {
           hiddenIds = Array.from(new Set([...hiddenIds, ...fsHidden]));
-          writeLocalHiddenIds(userEmail, hiddenIds);
+          writeLocalHiddenIds(normEmail, hiddenIds);
         }
       } catch {
         // ignore if unavailable
@@ -316,23 +460,44 @@ export async function fetchTeamChatWithFallback(userEmail?: string | null): Prom
     }
   }
 
-  const messages = mergeMessages(expressMsgs ?? cachedExpressMessages, fsMsgs, readLocalMessages());
-  cachedProfiles = mergeProfiles(readLocalProfiles(), cachedProfiles);
+  const messages = mergeMessages(
+    expressMsgs ?? cachedExpressMessages,
+    fsGeneral,
+    fsDms,
+    readLocalMessages(),
+    normEmail
+  );
+  cachedProfiles = mergeProfiles(buildInitialEmployeeProfiles(), cachedProfiles);
+  cachedProfiles = mergeProfiles(cachedProfiles, readLocalProfiles());
   if (expressProfiles) {
     cachedProfiles = mergeProfiles(cachedProfiles, expressProfiles);
   }
-  saveLocalChatState(messages, cachedProfiles, false);
+  saveLocalChatState(mergeAllCachedForLocalSave(readLocalMessages()), cachedProfiles, false);
   return { messages, profiles: cachedProfiles, hiddenIds };
 }
 
 export async function sendTeamChatMessageWithFallback(
   text: string,
-  user: GoogleUser
+  user: GoogleUser,
+  options?: { recipientEmail?: string | null }
 ): Promise<TeamChatMessage> {
   const cleanedText = text.trim().slice(0, MAX_CHAT_TEXT_LENGTH);
   if (!cleanedText) {
     throw new Error("Please enter a message before sending.");
   }
+
+  const senderEmail = user.email.trim().toLowerCase().slice(0, 160);
+  const rawRecipient = (options?.recipientEmail || "").trim().toLowerCase().slice(0, 160);
+  const isDirect = Boolean(rawRecipient);
+
+  if (isDirect && rawRecipient === senderEmail) {
+    throw new Error("Cannot send a direct message to yourself.");
+  }
+
+  const conversationId = isDirect
+    ? getDmConversationId(senderEmail, rawRecipient)
+    : GENERAL_CONVERSATION_ID;
+  const participants = isDirect ? [senderEmail, rawRecipient].sort() : undefined;
 
   const messageId = sanitizeId(
     `MSG-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
@@ -347,10 +512,10 @@ export async function sendTeamChatMessageWithFallback(
 
   const message: TeamChatMessage = {
     id: messageId,
-    senderUid: auth.currentUser?.uid || user.id || `user-${user.email}`,
-    senderName: (user.name || user.email.split("@")[0] || "Employee").slice(0, 120),
+    senderUid: auth.currentUser?.uid || user.id || `user-${senderEmail}`,
+    senderName: (user.name || senderEmail.split("@")[0] || "Employee").slice(0, 120),
     ...(safeNick ? { senderNickname: safeNick } : {}),
-    senderEmail: user.email.trim().toLowerCase().slice(0, 160),
+    senderEmail,
     ...(safePicture ? { senderPicture: safePicture } : {}),
     senderBranchName: (user.branchName || "GELV INC Advertising").slice(0, 120),
     senderBranchCode: (user.branchCode || "GELV-01").slice(0, 40),
@@ -358,6 +523,9 @@ export async function sendTeamChatMessageWithFallback(
     text: cleanedText,
     createdAt: now,
     createdAtMs: nowMs,
+    conversationId,
+    isDirect,
+    ...(isDirect ? { recipientEmail: rawRecipient, participants } : {}),
   };
 
   cachedProfiles = mergeProfiles(cachedProfiles, {
@@ -373,8 +541,8 @@ export async function sendTeamChatMessageWithFallback(
     },
   });
 
-  const currentLocal = mergeMessages(cachedExpressMessages, cachedFirestoreMessages, readLocalMessages());
-  saveLocalChatState([...currentLocal, message], cachedProfiles, true);
+  const currentAll = mergeAllCachedForLocalSave(readLocalMessages());
+  saveLocalChatState([...currentAll, message], cachedProfiles, true);
 
   let sentToRemote = false;
 
@@ -383,8 +551,8 @@ export async function sendTeamChatMessageWithFallback(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-user-email": user.email,
-        "x-user-name": user.name || user.email,
+        "x-user-email": senderEmail,
+        "x-user-name": user.name || senderEmail,
         "x-user-branch-code": user.branchCode || "",
         "x-user-branch-name": user.branchName || "",
         "x-user-role": user.role || "",
@@ -403,20 +571,28 @@ export async function sendTeamChatMessageWithFallback(
   }
 
   if (auth.currentUser) {
+    const targetCol = isDirect ? DIRECT_MESSAGES_COLLECTION : CHAT_COLLECTION;
     const fsPayload = stripUndefined({
       ...message,
       senderUid: auth.currentUser.uid,
     });
     try {
-      await setDoc(doc(db, CHAT_COLLECTION, message.id), fsPayload);
+      await setDoc(doc(db, targetCol, message.id), fsPayload);
       sentToRemote = true;
-      cachedFirestoreMessages = upsertMessageInList(
-        cachedFirestoreMessages,
-        fsPayload as TeamChatMessage
-      );
+      if (isDirect) {
+        cachedFirestoreDms = upsertMessageInList(
+          cachedFirestoreDms,
+          fsPayload as TeamChatMessage
+        );
+      } else {
+        cachedFirestoreGeneral = upsertMessageInList(
+          cachedFirestoreGeneral,
+          fsPayload as TeamChatMessage
+        );
+      }
     } catch (err) {
       try {
-        handleFirestoreError(err, OperationType.CREATE, `${CHAT_COLLECTION}/${message.id}`);
+        handleFirestoreError(err, OperationType.CREATE, `${targetCol}/${message.id}`);
       } catch (logged) {
         console.warn("Chat Firestore write warning:", logged);
       }
@@ -455,7 +631,6 @@ export async function editTeamChatMessageWithFallback(
     editedAt,
   };
 
-  // Update via Express backend first
   let serverOk = false;
   try {
     const res = await fetch(`/api/chat/messages/${encodeURIComponent(msg.id)}`, {
@@ -481,15 +656,21 @@ export async function editTeamChatMessageWithFallback(
   }
 
   if (auth.currentUser) {
+    const direct = isDirectMessage(msg);
+    const targetCol = direct ? DIRECT_MESSAGES_COLLECTION : CHAT_COLLECTION;
     try {
-      await updateDoc(doc(db, CHAT_COLLECTION, msg.id), {
+      await updateDoc(doc(db, targetCol, msg.id), {
         text: cleanedText,
         editedAt,
       });
-      cachedFirestoreMessages = upsertMessageInList(cachedFirestoreMessages, updated);
+      if (direct) {
+        cachedFirestoreDms = upsertMessageInList(cachedFirestoreDms, updated);
+      } else {
+        cachedFirestoreGeneral = upsertMessageInList(cachedFirestoreGeneral, updated);
+      }
     } catch (err) {
       try {
-        handleFirestoreError(err, OperationType.UPDATE, `${CHAT_COLLECTION}/${msg.id}`);
+        handleFirestoreError(err, OperationType.UPDATE, `${targetCol}/${msg.id}`);
       } catch (logged) {
         console.warn("Chat Firestore edit warning:", logged);
       }
@@ -499,10 +680,7 @@ export async function editTeamChatMessageWithFallback(
     }
   }
 
-  const nextLocal = upsertMessageInList(
-    mergeMessages(cachedExpressMessages, cachedFirestoreMessages, readLocalMessages()),
-    updated
-  );
+  const nextLocal = upsertMessageInList(mergeAllCachedForLocalSave(readLocalMessages()), updated);
   saveLocalChatState(nextLocal, cachedProfiles, true);
   return updated;
 }
@@ -515,7 +693,13 @@ export async function deleteChatMessageForEveryoneWithFallback(
     throw new Error("Only the sender can delete a message for everyone.");
   }
 
-  const displayName = (user.nickname?.trim() || msg.senderNickname?.trim() || user.name || msg.senderName || "Employee").slice(0, 120);
+  const displayName = (
+    user.nickname?.trim() ||
+    msg.senderNickname?.trim() ||
+    user.name ||
+    msg.senderName ||
+    "Employee"
+  ).slice(0, 120);
   const deletedAt = new Date().toISOString();
   const replacementText = getDeletedForEveryoneText(displayName);
 
@@ -553,17 +737,23 @@ export async function deleteChatMessageForEveryoneWithFallback(
   }
 
   if (auth.currentUser) {
+    const direct = isDirectMessage(msg);
+    const targetCol = direct ? DIRECT_MESSAGES_COLLECTION : CHAT_COLLECTION;
     try {
-      await updateDoc(doc(db, CHAT_COLLECTION, msg.id), {
+      await updateDoc(doc(db, targetCol, msg.id), {
         text: replacementText,
         deletedForEveryone: true,
         deletedAt,
         deletedByName: displayName,
       });
-      cachedFirestoreMessages = upsertMessageInList(cachedFirestoreMessages, updated);
+      if (direct) {
+        cachedFirestoreDms = upsertMessageInList(cachedFirestoreDms, updated);
+      } else {
+        cachedFirestoreGeneral = upsertMessageInList(cachedFirestoreGeneral, updated);
+      }
     } catch (err) {
       try {
-        handleFirestoreError(err, OperationType.UPDATE, `${CHAT_COLLECTION}/${msg.id}`);
+        handleFirestoreError(err, OperationType.UPDATE, `${targetCol}/${msg.id}`);
       } catch (logged) {
         console.warn("Chat Firestore delete-for-everyone warning:", logged);
       }
@@ -573,10 +763,7 @@ export async function deleteChatMessageForEveryoneWithFallback(
     }
   }
 
-  const nextLocal = upsertMessageInList(
-    mergeMessages(cachedExpressMessages, cachedFirestoreMessages, readLocalMessages()),
-    updated
-  );
+  const nextLocal = upsertMessageInList(mergeAllCachedForLocalSave(readLocalMessages()), updated);
   saveLocalChatState(nextLocal, cachedProfiles, true);
   return updated;
 }
@@ -643,16 +830,20 @@ export function subscribeToTeamChatLive(options: {
   }) => void;
   onConnectionChange?: (connected: boolean) => void;
   isFirebaseAuthenticated: boolean;
+  userEmail?: string | null;
 }): () => void {
   if (typeof window === "undefined") return () => {};
-  const { onUpdate, onConnectionChange, isFirebaseAuthenticated } = options;
+  const { onUpdate, onConnectionChange, isFirebaseAuthenticated, userEmail } = options;
+  const normEmail = (userEmail || "").trim().toLowerCase();
   const cleanups: Array<() => void> = [];
 
   const emitCombined = () => {
     const messages = mergeMessages(
       cachedExpressMessages,
-      cachedFirestoreMessages,
-      readLocalMessages()
+      cachedFirestoreGeneral,
+      cachedFirestoreDms,
+      readLocalMessages(),
+      normEmail
     );
     onUpdate({ messages, profiles: cachedProfiles });
   };
@@ -667,8 +858,14 @@ export function subscribeToTeamChatLive(options: {
       cachedProfiles = mergeProfiles(cachedProfiles, custom.detail.profiles);
     }
     const msgs = Array.isArray(custom.detail?.messages)
-      ? sortByCreatedAsc(custom.detail.messages)
-      : mergeMessages(cachedExpressMessages, cachedFirestoreMessages, readLocalMessages());
+      ? pruneMessages(custom.detail.messages.filter((m) => isMessageVisibleToViewer(m, normEmail)))
+      : mergeMessages(
+          cachedExpressMessages,
+          cachedFirestoreGeneral,
+          cachedFirestoreDms,
+          readLocalMessages(),
+          normEmail
+        );
     onUpdate({ messages: msgs, profiles: cachedProfiles });
   };
   window.addEventListener(CHAT_UPDATED_EVENT, handleLocalEvent);
@@ -709,10 +906,13 @@ export function subscribeToTeamChatLive(options: {
     }
   }
 
-  // 4. Express SSE real-time stream
+  // 4. Express SSE real-time stream (scoped by viewer email for DM privacy)
   if (expressChatAvailable !== false && typeof EventSource !== "undefined") {
     try {
-      const es = new EventSource("/api/chat/events");
+      const sseUrl = normEmail
+        ? `/api/chat/events?email=${encodeURIComponent(normEmail)}`
+        : "/api/chat/events";
+      const es = new EventSource(sseUrl);
       let connected = false;
       let closed = false;
 
@@ -727,6 +927,7 @@ export function subscribeToTeamChatLive(options: {
           const payload = JSON.parse(evt.data);
           if (payload?.message && payload.message.id) {
             const incomingMsg: TeamChatMessage = payload.message;
+            if (!isMessageVisibleToViewer(incomingMsg, normEmail)) return;
             cachedExpressMessages = upsertMessageInList(cachedExpressMessages, incomingMsg);
             const emailKey = incomingMsg.senderEmail?.toLowerCase();
             if (emailKey) {
@@ -743,8 +944,14 @@ export function subscribeToTeamChatLive(options: {
                 },
               });
             }
-            const merged = mergeMessages(cachedExpressMessages, cachedFirestoreMessages, readLocalMessages());
-            saveLocalChatState(merged, cachedProfiles, false);
+            const merged = mergeMessages(
+              cachedExpressMessages,
+              cachedFirestoreGeneral,
+              cachedFirestoreDms,
+              readLocalMessages(),
+              normEmail
+            );
+            saveLocalChatState(mergeAllCachedForLocalSave(readLocalMessages()), cachedProfiles, false);
             if (!closed) onUpdate({ messages: merged, profiles: cachedProfiles });
           }
         } catch {
@@ -757,9 +964,16 @@ export function subscribeToTeamChatLive(options: {
           const payload = JSON.parse(evt.data);
           if (payload?.message && payload.message.id) {
             const updatedMsg: TeamChatMessage = payload.message;
+            if (!isMessageVisibleToViewer(updatedMsg, normEmail)) return;
             cachedExpressMessages = upsertMessageInList(cachedExpressMessages, updatedMsg);
-            const merged = mergeMessages(cachedExpressMessages, cachedFirestoreMessages, readLocalMessages());
-            saveLocalChatState(merged, cachedProfiles, false);
+            const merged = mergeMessages(
+              cachedExpressMessages,
+              cachedFirestoreGeneral,
+              cachedFirestoreDms,
+              readLocalMessages(),
+              normEmail
+            );
+            saveLocalChatState(mergeAllCachedForLocalSave(readLocalMessages()), cachedProfiles, false);
             if (!closed) onUpdate({ messages: merged, profiles: cachedProfiles });
           }
         } catch {
@@ -773,8 +987,14 @@ export function subscribeToTeamChatLive(options: {
           if (payload?.profile && payload.profile.email) {
             const key = String(payload.profile.email).toLowerCase();
             cachedProfiles = mergeProfiles(cachedProfiles, { [key]: payload.profile });
-            const merged = mergeMessages(cachedExpressMessages, cachedFirestoreMessages, readLocalMessages());
-            saveLocalChatState(merged, cachedProfiles, false);
+            const merged = mergeMessages(
+              cachedExpressMessages,
+              cachedFirestoreGeneral,
+              cachedFirestoreDms,
+              readLocalMessages(),
+              normEmail
+            );
+            saveLocalChatState(mergeAllCachedForLocalSave(readLocalMessages()), cachedProfiles, false);
             if (!closed) onUpdate({ messages: merged, profiles: cachedProfiles });
           }
         } catch {
@@ -810,10 +1030,11 @@ export function subscribeToTeamChatLive(options: {
     }
   }
 
-  // 5. Real-time Firestore listener (only when authenticated via Firebase Auth)
+  // 5. Real-time Firestore listeners (only when authenticated via Firebase Auth)
   if (isFirebaseAuthenticated && auth.currentUser) {
+    // 5a. General chat
     try {
-      const q = query(collection(db, CHAT_COLLECTION), limit(MAX_CHAT_MESSAGES));
+      const q = query(collection(db, CHAT_COLLECTION), limit(MAX_GENERAL_MESSAGES));
       const unsubscribe = onSnapshot(
         q,
         (snap) => {
@@ -822,10 +1043,16 @@ export function subscribeToTeamChatLive(options: {
             const data = docSnap.data() as TeamChatMessage;
             if (data && data.id && data.text) fsList.push(data);
           });
-          cachedFirestoreMessages = fsList;
+          cachedFirestoreGeneral = fsList;
           onConnectionChange?.(true);
-          const merged = mergeMessages(cachedExpressMessages, fsList, readLocalMessages());
-          saveLocalChatState(merged, cachedProfiles, false);
+          const merged = mergeMessages(
+            cachedExpressMessages,
+            fsList,
+            cachedFirestoreDms,
+            readLocalMessages(),
+            normEmail
+          );
+          saveLocalChatState(mergeAllCachedForLocalSave(readLocalMessages()), cachedProfiles, false);
           onUpdate({ messages: merged, profiles: cachedProfiles });
         },
         (error) => {
@@ -839,6 +1066,48 @@ export function subscribeToTeamChatLive(options: {
       cleanups.push(unsubscribe);
     } catch (err) {
       console.warn("Chat Firestore subscribe warning:", err);
+    }
+
+    // 5b. Private 1-to-1 Direct Messages scoped strictly to the signed-in user
+    if (normEmail) {
+      try {
+        const dmQuery = query(
+          collection(db, DIRECT_MESSAGES_COLLECTION),
+          where("participants", "array-contains", normEmail),
+          limit(MAX_DIRECT_MESSAGES)
+        );
+        const unsubscribeDm = onSnapshot(
+          dmQuery,
+          (snap) => {
+            const dmList: TeamChatMessage[] = [];
+            snap.forEach((docSnap) => {
+              const data = docSnap.data() as TeamChatMessage;
+              if (data && data.id && data.text) dmList.push(data);
+            });
+            cachedFirestoreDms = dmList;
+            onConnectionChange?.(true);
+            const merged = mergeMessages(
+              cachedExpressMessages,
+              cachedFirestoreGeneral,
+              dmList,
+              readLocalMessages(),
+              normEmail
+            );
+            saveLocalChatState(mergeAllCachedForLocalSave(readLocalMessages()), cachedProfiles, false);
+            onUpdate({ messages: merged, profiles: cachedProfiles });
+          },
+          (error) => {
+            try {
+              handleFirestoreError(error, OperationType.LIST, DIRECT_MESSAGES_COLLECTION);
+            } catch (logged) {
+              console.warn("Direct messages Firestore listener warning:", logged);
+            }
+          }
+        );
+        cleanups.push(unsubscribeDm);
+      } catch (err) {
+        console.warn("Direct messages Firestore subscribe warning:", err);
+      }
     }
   }
 

@@ -243,7 +243,7 @@ function loadData() {
       try {
         const chatRaw = fs.readFileSync(TEAM_CHAT_FILE, "utf-8");
         const loadedChat = JSON.parse(chatRaw);
-        teamChatDb = Array.isArray(loadedChat) ? loadedChat.slice(-200) : [];
+        teamChatDb = Array.isArray(loadedChat) ? loadedChat.slice(-600) : [];
       } catch {
         teamChatDb = [];
       }
@@ -488,7 +488,42 @@ function broadcastPrintQueueUpdate(action: string, requestId?: string) {
   }
 }
 
-const teamChatSseClients = new Set<express.Response>();
+const GENERAL_CHAT_ID = "general";
+const MAX_GENERAL_CHAT_MESSAGES = 200;
+const MAX_DIRECT_CHAT_MESSAGES = 400;
+
+function getDmConversationIdServer(emailA: string, emailB: string): string {
+  const normA = emailA.trim().toLowerCase().replace(/[^a-z0-9._@-]/g, "_");
+  const normB = emailB.trim().toLowerCase().replace(/[^a-z0-9._@-]/g, "_");
+  const [first, second] = [normA, normB].sort();
+  return `dm__${first}__${second}`.slice(0, 180);
+}
+
+function isMessageVisibleToEmail(msg: TeamChatMessage, callerEmail: string): boolean {
+  if (!msg.isDirect) return true;
+  if (!callerEmail) return false;
+  const norm = callerEmail.trim().toLowerCase();
+  if (Array.isArray(msg.participants)) {
+    return msg.participants.some((p) => String(p).toLowerCase() === norm);
+  }
+  return (
+    (msg.senderEmail || "").toLowerCase() === norm ||
+    (msg.recipientEmail || "").toLowerCase() === norm
+  );
+}
+
+function pruneTeamChatDb(list: TeamChatMessage[]): TeamChatMessage[] {
+  const general = list.filter((m) => !m.isDirect).slice(-MAX_GENERAL_CHAT_MESSAGES);
+  const direct = list.filter((m) => Boolean(m.isDirect)).slice(-MAX_DIRECT_CHAT_MESSAGES);
+  return [...general, ...direct].sort((a, b) => {
+    const msA = typeof a.createdAtMs === "number" ? a.createdAtMs : Date.parse(a.createdAt || "") || 0;
+    const msB = typeof b.createdAtMs === "number" ? b.createdAtMs : Date.parse(b.createdAt || "") || 0;
+    return msA - msB;
+  });
+}
+
+// Maps each SSE response to its lowercased viewer email ("" for signed-out guests)
+const teamChatSseClients = new Map<express.Response, string>();
 let teamChatRevision = Date.now();
 
 function buildChatProfilesMap(): Record<string, ChatSenderProfile> {
@@ -518,7 +553,8 @@ function broadcastTeamChatMessage(message: TeamChatMessage) {
     message,
     revision: teamChatRevision,
   });
-  for (const client of teamChatSseClients) {
+  for (const [client, clientEmail] of teamChatSseClients.entries()) {
+    if (!isMessageVisibleToEmail(message, clientEmail)) continue;
     try {
       client.write(`event: chat_message\ndata: ${payload}\n\n`);
     } catch {
@@ -535,7 +571,8 @@ function broadcastTeamChatMessageUpdated(message: TeamChatMessage) {
     message,
     revision: teamChatRevision,
   });
-  for (const client of teamChatSseClients) {
+  for (const [client, clientEmail] of teamChatSseClients.entries()) {
+    if (!isMessageVisibleToEmail(message, clientEmail)) continue;
     try {
       client.write(`event: chat_message_updated\ndata: ${payload}\n\n`);
     } catch {
@@ -552,7 +589,7 @@ function broadcastTeamChatProfile(profile: ChatSenderProfile) {
     profile,
     revision: teamChatRevision,
   });
-  for (const client of teamChatSseClients) {
+  for (const client of teamChatSseClients.keys()) {
     try {
       client.write(`event: chat_profile_updated\ndata: ${payload}\n\n`);
     } catch {
@@ -647,7 +684,7 @@ function saveData() {
       fs.unlinkSync(PRINT_QUEUE_SHEET_FILE);
     }
     fs.writeFileSync(EMPLOYEES_FILE, JSON.stringify(employeesDb, null, 2), "utf-8");
-    fs.writeFileSync(TEAM_CHAT_FILE, JSON.stringify(teamChatDb.slice(-200), null, 2), "utf-8");
+    fs.writeFileSync(TEAM_CHAT_FILE, JSON.stringify(pruneTeamChatDb(teamChatDb), null, 2), "utf-8");
     fs.writeFileSync(TEAM_CHAT_HIDDEN_FILE, JSON.stringify(teamChatHiddenByEmail, null, 2), "utf-8");
   } catch (err) {
     console.error("Error saving inventory database:", err);
@@ -2358,7 +2395,10 @@ async function startServer() {
       res.flushHeaders();
     }
 
-    teamChatSseClients.add(res);
+    const viewerEmail = String(req.query.email || req.headers["x-user-email"] || "")
+      .trim()
+      .toLowerCase();
+    teamChatSseClients.set(res, viewerEmail);
     res.write(
       `event: connected\ndata: ${JSON.stringify({
         revision: teamChatRevision,
@@ -2381,7 +2421,7 @@ async function startServer() {
     });
   });
 
-  // GET /api/chat/messages - Fetch recent chat history, latest sender profiles, and caller's hidden IDs
+  // GET /api/chat/messages - Fetch general chat + caller's private DMs, sender profiles, and hidden IDs
   app.get("/api/chat/messages", (req, res) => {
     const callerEmail = String(req.headers["x-user-email"] || req.query.email || "")
       .trim()
@@ -2390,27 +2430,38 @@ async function startServer() {
       callerEmail && Array.isArray(teamChatHiddenByEmail[callerEmail])
         ? teamChatHiddenByEmail[callerEmail]
         : [];
+    const visible = teamChatDb.filter((m) => isMessageVisibleToEmail(m, callerEmail));
     res.json({
       success: true,
-      data: teamChatDb.slice(-200),
+      data: visible,
       profiles: buildChatProfilesMap(),
       hiddenIds,
     });
   });
 
-  // POST /api/chat/messages - Send a real-time message to employee team chat
+  // POST /api/chat/messages - Send a message to General Chat or a private 1-to-1 Direct Message
   app.post("/api/chat/messages", (req, res) => {
     const body = req.body || {};
     const senderEmail = String(body.senderEmail || req.headers["x-user-email"] || "")
       .trim()
       .toLowerCase();
     const text = String(body.text || "").trim().slice(0, 500);
+    const isDirect = body.isDirect === true;
+    const rawRecipient = String(body.recipientEmail || "").trim().toLowerCase();
 
     if (!senderEmail) {
       return res.status(401).json({ success: false, error: "Sign in required to send messages." });
     }
     if (!text) {
       return res.status(400).json({ success: false, error: "Message text cannot be empty." });
+    }
+    if (isDirect) {
+      if (!rawRecipient) {
+        return res.status(400).json({ success: false, error: "Recipient email is required for direct messages." });
+      }
+      if (rawRecipient === senderEmail) {
+        return res.status(400).json({ success: false, error: "Cannot send a direct message to yourself." });
+      }
     }
 
     const rawId = String(body.id || `MSG-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
@@ -2419,6 +2470,9 @@ async function startServer() {
     // Idempotency check
     const existing = teamChatDb.find((m) => m.id === id);
     if (existing) {
+      if (!isMessageVisibleToEmail(existing, senderEmail)) {
+        return res.status(403).json({ success: false, error: "Not authorized for this conversation." });
+      }
       return res.json({ success: true, data: existing });
     }
 
@@ -2448,12 +2502,21 @@ async function startServer() {
         ? parsedCreatedMs
         : Date.now();
 
+    const normalizedSender = senderEmail.slice(0, 160);
+    const normalizedRecipient = isDirect ? rawRecipient.slice(0, 160) : undefined;
+    const conversationId = isDirect && normalizedRecipient
+      ? getDmConversationIdServer(normalizedSender, normalizedRecipient)
+      : GENERAL_CHAT_ID;
+    const participants = isDirect && normalizedRecipient
+      ? [normalizedSender, normalizedRecipient].sort()
+      : undefined;
+
     const msg: TeamChatMessage = {
       id,
       senderUid: String(body.senderUid || matchedEmp?.uid || senderEmail).slice(0, 128),
       senderName: String(body.senderName || matchedEmp?.name || senderEmail.split("@")[0]).slice(0, 120),
       ...(senderNickname ? { senderNickname } : {}),
-      senderEmail: senderEmail.slice(0, 160),
+      senderEmail: normalizedSender,
       ...(safePic ? { senderPicture: safePic } : {}),
       senderBranchName: String(body.senderBranchName || matchedEmp?.branchName || "GELV INC Advertising").slice(0, 120),
       senderBranchCode: String(body.senderBranchCode || matchedEmp?.branchCode || "GELV-01").slice(0, 40),
@@ -2461,12 +2524,13 @@ async function startServer() {
       text,
       createdAt: nowIso,
       createdAtMs,
+      conversationId,
+      isDirect,
+      ...(isDirect && normalizedRecipient ? { recipientEmail: normalizedRecipient, participants } : {}),
     };
 
     teamChatDb.push(msg);
-    if (teamChatDb.length > 200) {
-      teamChatDb = teamChatDb.slice(-200);
-    }
+    teamChatDb = pruneTeamChatDb(teamChatDb);
     saveData();
     broadcastTeamChatMessage(msg);
 

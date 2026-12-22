@@ -330,5 +330,9 @@ export interface TeamChatMessage {
   deletedForEveryone?: boolean;
   deletedAt?: string;
   deletedByName?: string;
+  conversationId?: string;
+  isDirect?: boolean;
+  recipientEmail?: string;
+  participants?: string[];
 }
 
