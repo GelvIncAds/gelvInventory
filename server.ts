@@ -1052,7 +1052,6 @@ async function startServer() {
           criticalStockThreshold: critThresh,
           stockCondition: resolvedCondition,
           status: computedStatus,
-          imageUrl: "https://images.unsplash.com/photo-1506146332389-18140dc7b2fb?auto=format&fit=crop&w=1200&q=80",
           description: rawRow.description
             ? String(rawRow.description).trim()
             : `Imported via CSV Stocks Updater (${sourceFileName}).`,
@@ -1130,7 +1129,6 @@ async function startServer() {
       stock,
       lowStockThreshold,
       criticalStockThreshold,
-      imageUrl,
       description,
       specs,
     } = req.body;
@@ -1203,7 +1201,6 @@ async function startServer() {
         lowStockThreshold: lowThresh,
         criticalStockThreshold: critThresh,
       }),
-      imageUrl: imageUrl || "https://images.unsplash.com/photo-1506146332389-18140dc7b2fb?auto=format&fit=crop&w=1200&q=80",
       description: description || "Premium outdoor printing and advertising substrate with high-durability finish.",
       specs: specs || { resolution: "Full HD", operatingHours: "24/7" },
       lastUpdated: new Date().toISOString(),

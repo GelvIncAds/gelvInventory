@@ -39,7 +39,7 @@ export interface AdItem {
   criticalStockThreshold?: number;
   stockCondition?: 'Available' | 'Needs Ordering' | 'Critical Condition' | 'Sold Out';
   status: 'Available' | 'Low Stock' | 'Sold Out' | 'Under Maintenance';
-  imageUrl: string;
+  imageUrl?: string;
   description: string;
   specs: AdItemSpecs;
   lastUpdated: string;

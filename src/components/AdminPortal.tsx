@@ -173,7 +173,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const [newStock, setNewStock] = useState("10");
   const [newLowThreshold, setNewLowThreshold] = useState("5");
   const [newCriticalThreshold, setNewCriticalThreshold] = useState("2");
-  const [newImageUrl, setNewImageUrl] = useState("");
   const [newDescription, setNewDescription] = useState("");
   const [isAdding, setIsAdding] = useState(false);
 
@@ -628,7 +627,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         stock: Number(newStock),
         lowStockThreshold: parsedLowThresh,
         criticalStockThreshold: parsedCriticalThresh,
-        imageUrl: newImageUrl || undefined,
         description: newDescription || undefined,
       });
 
@@ -1140,14 +1138,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
                     return (
                       <tr key={item.id} className="hover:bg-slate-800/60 transition-colors">
-                        {/* 1. Asset Image & Title */}
+                        {/* 1. Asset Title & SKU */}
                         <td className="p-3.5">
                           <div className="flex items-center space-x-3">
-                            <img referrerPolicy="no-referrer"
-                              src={item.imageUrl}
-                              alt={item.title}
-                              className="w-12 h-12 rounded-sm object-cover bg-slate-800/80 border border-slate-800 shrink-0"
-                            />
                             <div>
                               <div className="flex items-center space-x-2">
                                 <span className="font-extrabold text-white text-sm line-clamp-1">{item.title}</span>
@@ -1360,7 +1353,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 setNewStock("10");
                 setNewLowThreshold("5");
                 setNewCriticalThreshold("2");
-                setNewImageUrl("");
                 setNewDescription("");
                 setActiveAdminTab("stock");
               }}
@@ -1485,17 +1477,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   value={newCriticalThreshold}
                   onChange={(e) => setNewCriticalThreshold(e.target.value)}
                   placeholder="2"
-                  className="w-full p-2.5 border border-slate-700/80 rounded-sm font-medium text-white placeholder:text-slate-400 bg-slate-950 outline-none focus:ring-0"
-                />
-              </div>
-
-              <div className="sm:col-span-3">
-                <label className="block font-semibold text-slate-300 mb-1">Image URL (Optional)</label>
-                <input
-                  type="url"
-                  value={newImageUrl}
-                  onChange={(e) => setNewImageUrl(e.target.value)}
-                  placeholder="https://images.unsplash.com/..."
                   className="w-full p-2.5 border border-slate-700/80 rounded-sm font-medium text-white placeholder:text-slate-400 bg-slate-950 outline-none focus:ring-0"
                 />
               </div>
@@ -2425,11 +2406,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
             {/* Asset Profile Card */}
             <div className="p-5 bg-slate-950 border-b border-slate-800 flex items-center space-x-4">
-              <img referrerPolicy="no-referrer"
-                src={calibratingItem.imageUrl}
-                alt={calibratingItem.title}
-                className="w-14 h-14 rounded-sm object-cover bg-slate-950 border border-slate-800 shrink-0"
-              />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center space-x-2">
                   <span className="px-2 py-0.5 rounded-sm bg-amber-500/15 text-amber-300 font-bold text-[10px]">

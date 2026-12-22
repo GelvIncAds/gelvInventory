@@ -859,9 +859,6 @@ export async function addItemWithFallback(
     lowStockThreshold: lowThreshold,
     criticalStockThreshold: criticalThreshold,
     status: computeItemStatusFromStock(stock, lowThreshold),
-    imageUrl:
-      newItemData.imageUrl ||
-      "https://images.unsplash.com/photo-1506146332389-18140dc7b2fb?auto=format&fit=crop&w=1200&q=80",
     description:
       newItemData.description ||
       "Premium outdoor printing and advertising substrate with high-durability finish.",
@@ -1152,8 +1149,6 @@ export async function bulkCsvImportWithFallback(
         criticalStockThreshold: criticalThreshold,
         stockCondition: resolvedCondition,
         status: computeItemStatusFromStock(row.stock, lowThreshold),
-        imageUrl:
-          "https://images.unsplash.com/photo-1506146332389-18140dc7b2fb?auto=format&fit=crop&w=1200&q=80",
         description:
           row.description ||
           `Imported via CSV Stocks Updater${payload.sourceFileName ? ` (${payload.sourceFileName})` : ""}.`,
