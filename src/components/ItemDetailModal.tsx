@@ -34,14 +34,8 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 overflow-y-auto animate-in fade-in duration-150">
       <div className="relative w-full max-w-3xl bg-slate-900 rounded-sm shadow-2xl border border-slate-700 overflow-hidden my-6 text-slate-100">
         
-        {/* Header Image Display */}
+        {/* Header Display */}
         <div className="relative h-52 sm:h-64 w-full bg-slate-950 border-b border-slate-800">
-          <img
-            src={item.imageUrl}
-            alt={item.title}
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover"
-          />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/55 to-transparent"></div>
 
           {/* Close button */}
@@ -161,20 +155,6 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-              {item.specs.resolution && (
-                <div className="bg-slate-950 p-2.5 rounded-sm border border-slate-800">
-                  <span className="text-slate-500 block text-[10px] uppercase tracking-wider">Resolution</span>
-                  <span className="text-slate-100 font-semibold">{item.specs.resolution}</span>
-                </div>
-              )}
-
-              {item.specs.operatingHours && (
-                <div className="bg-slate-950 p-2.5 rounded-sm border border-slate-800">
-                  <span className="text-slate-500 block text-[10px] uppercase tracking-wider">Durability / Schedule</span>
-                  <span className="text-slate-100 font-semibold">{item.specs.operatingHours}</span>
-                </div>
-              )}
-
               {item.specs.minLoopFrequency && (
                 <div className="bg-slate-950 p-2.5 rounded-sm border border-slate-800">
                   <span className="text-slate-500 block text-[10px] uppercase tracking-wider">Material Grade</span>

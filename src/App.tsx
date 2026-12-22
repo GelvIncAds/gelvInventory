@@ -18,6 +18,7 @@ import { isAdminSubStrainPath, getAdminTabFromPath, withBasePath, AdminSubStrain
 import { AdItem } from "./types";
 import { INITIAL_INVENTORY } from "./data/initialInventory";
 import {
+  clearInventoryCaches,
   fetchInventoryCatalog,
   filterInventoryList,
   prependOrReplaceInventoryItem,
@@ -289,6 +290,7 @@ function MainApp() {
     if (!json.success) {
       throw new Error(json.error || "Failed to reset database");
     }
+    clearInventoryCaches();
     await fetchInventory(true);
   };
 

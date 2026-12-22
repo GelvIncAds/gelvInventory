@@ -58,7 +58,6 @@ export const SearchLandingPage: React.FC<SearchLandingPageProps> = ({
 }) => {
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
-  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const inputRef = useRef<HTMLInputElement>(null);
 
   const trimmedQuery = query.trim();
@@ -125,10 +124,6 @@ export const SearchLandingPage: React.FC<SearchLandingPageProps> = ({
         onOpenCatalog(trimmedQuery);
       }
     }
-  };
-
-  const handleImageError = (id: string) => {
-    setFailedImages((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
   };
 
   return (
@@ -201,7 +196,6 @@ export const SearchLandingPage: React.FC<SearchLandingPageProps> = ({
                   {visibleMatches.map((item, idx) => {
                     const condition = getItemStockCondition(item);
                     const isHighlighted = idx === activeIndex;
-                    const showFallback = !item.imageUrl || failedImages[item.id];
                     const metaParts = [
                       item.sku,
                       item.category,
@@ -223,17 +217,7 @@ export const SearchLandingPage: React.FC<SearchLandingPageProps> = ({
                           }`}
                         >
                           <div className="w-9 h-9 rounded-sm bg-slate-800 border border-slate-700/80 overflow-hidden shrink-0 flex items-center justify-center">
-                            {showFallback ? (
-                              <Package className="w-4 h-4 text-slate-500" aria-hidden="true" />
-                            ) : (
-                              <img
-                                src={item.imageUrl}
-                                alt={item.title}
-                                referrerPolicy="no-referrer"
-                                onError={() => handleImageError(item.id)}
-                                className="w-full h-full object-cover"
-                              />
-                            )}
+                            <Package className="w-4 h-4 text-slate-500" aria-hidden="true" />
                           </div>
 
                           <div className="min-w-0 flex-1">

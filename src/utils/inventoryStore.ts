@@ -1,3 +1,4 @@
+import { onAuthStateChanged } from "firebase/auth";
 import { collection, deleteDoc, doc, getDocs, limit, onSnapshot, query, setDoc } from "firebase/firestore";
 import { auth, db } from "../lib/firebase";
 import { INITIAL_INVENTORY } from "../data/initialInventory";
@@ -19,6 +20,14 @@ export const INVENTORY_UPDATED_EVENT = "gelv:inventory-updated";
 const INVENTORY_BROADCAST_CHANNEL = "gelv_inventory_sync";
 
 let expressApiAvailable: boolean | null = null;
+let cachedExpressItems: AdItem[] | null = null;
+let cachedFirestoreItems: AdItem[] | null = null;
+let lastFirestoreFetchAt = 0;
+let firestoreSnapshotActive = false;
+let inFlightFirestoreFetch: Promise<AdItem[] | null> | null = null;
+const recentlyDeletedIds = new Set<string>();
+const FIRESTORE_CACHE_TTL_MS = 60_000;
+let authFlushListenerBound = false;
 
 enum InventoryOperationType {
   CREATE = "create",
@@ -110,6 +119,160 @@ export function prependOrReplaceInventoryItem(list: AdItem[], item: AdItem): AdI
   return cleaned;
 }
 
+function getItemTimestampMs(item: AdItem): number {
+  const parsed = item.lastUpdated ? new Date(item.lastUpdated).getTime() : NaN;
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function pickNewerItem(a: AdItem, b: AdItem): AdItem {
+  return getItemTimestampMs(b) > getItemTimestampMs(a) ? b : a;
+}
+
+function mergeInventorySources(
+  expressItems: AdItem[] | null,
+  firestoreItems: AdItem[] | null,
+  localItems: AdItem[]
+): AdItem[] {
+  const pendingUpserts = readPendingSet(INVENTORY_PENDING_UPSERTS_KEY);
+  const pendingDeletes = readPendingSet(INVENTORY_PENDING_DELETES_KEY);
+  const byId = new Map<string, AdItem>();
+
+  const considerItem = (item: AdItem) => {
+    if (!item || !item.id) return;
+    if (pendingDeletes.has(item.id) || recentlyDeletedIds.has(item.id)) return;
+    const existing = byId.get(item.id);
+    if (!existing) {
+      byId.set(item.id, item);
+    } else {
+      byId.set(item.id, pickNewerItem(existing, item));
+    }
+  };
+
+  if (Array.isArray(firestoreItems)) {
+    for (const item of firestoreItems) considerItem(item);
+  }
+  if (Array.isArray(expressItems)) {
+    for (const item of expressItems) considerItem(item);
+  }
+
+  for (const localItem of localItems) {
+    if (localItem?.id && pendingUpserts.has(localItem.id)) {
+      if (!pendingDeletes.has(localItem.id) && !recentlyDeletedIds.has(localItem.id)) {
+        const existing = byId.get(localItem.id);
+        byId.set(localItem.id, existing ? pickNewerItem(existing, localItem) : localItem);
+      }
+    }
+  }
+
+  // Fallback to local snapshot only when neither remote source has yielded any items
+  if (byId.size === 0 && !firestoreItems?.length && !expressItems?.length && localItems.length > 0) {
+    for (const localItem of localItems) considerItem(localItem);
+  }
+
+  const { cleaned } = deduplicateInventoryBySku(sortInventoryNewestFirst(Array.from(byId.values())));
+  return cleaned;
+}
+
+function upsertInCache(cache: AdItem[] | null, item: AdItem): AdItem[] {
+  const base = Array.isArray(cache) ? cache : [];
+  return prependOrReplaceInventoryItem(base, item);
+}
+
+function removeFromCache(cache: AdItem[] | null, itemId: string): AdItem[] | null {
+  if (!Array.isArray(cache)) return cache;
+  return cache.filter((i) => i.id !== itemId);
+}
+
+export function clearInventoryCaches(): void {
+  cachedExpressItems = [];
+  cachedFirestoreItems = [];
+  lastFirestoreFetchAt = 0;
+  recentlyDeletedIds.clear();
+  writePendingSet(INVENTORY_PENDING_UPSERTS_KEY, new Set());
+  writePendingSet(INVENTORY_PENDING_DELETES_KEY, new Set());
+  saveLocalInventorySnapshot([], true);
+}
+
+function ensureAuthFlushListener(): void {
+  if (typeof window === "undefined" || authFlushListenerBound) return;
+  authFlushListenerBound = true;
+  try {
+    onAuthStateChanged(auth, (fbUser) => {
+      if (!fbUser) return;
+      const pendingUpserts = readPendingSet(INVENTORY_PENDING_UPSERTS_KEY);
+      const pendingDeletes = readPendingSet(INVENTORY_PENDING_DELETES_KEY);
+      if (pendingUpserts.size > 0) {
+        const localItems = getLocalInventorySnapshot();
+        for (const item of localItems) {
+          if (pendingUpserts.has(item.id)) {
+            void syncItemToFirestore(item);
+          }
+        }
+      }
+      if (pendingDeletes.size > 0) {
+        for (const delId of pendingDeletes) {
+          void deleteItemFromFirestore(delId);
+        }
+      }
+    });
+  } catch {
+    authFlushListenerBound = false;
+  }
+}
+
+async function fetchFirestoreInventoryCached(force = false): Promise<AdItem[] | null> {
+  const isFresh =
+    cachedFirestoreItems !== null &&
+    Date.now() - lastFirestoreFetchAt < FIRESTORE_CACHE_TTL_MS;
+
+  if (!force && (isFresh || (firestoreSnapshotActive && cachedFirestoreItems !== null))) {
+    return cachedFirestoreItems;
+  }
+
+  if (inFlightFirestoreFetch) {
+    return inFlightFirestoreFetch;
+  }
+
+  inFlightFirestoreFetch = (async () => {
+    try {
+      const snap = await getDocs(query(collection(db, "inventory"), limit(200)));
+      const pendingDeletes = readPendingSet(INVENTORY_PENDING_DELETES_KEY);
+      const items = snap.docs
+        .map((d) => d.data() as AdItem)
+        .filter((item) => Boolean(item && item.id && !pendingDeletes.has(item.id) && !recentlyDeletedIds.has(item.id)));
+
+      cachedFirestoreItems = items;
+      lastFirestoreFetchAt = Date.now();
+
+      if (auth.currentUser) {
+        const pendingUpserts = readPendingSet(INVENTORY_PENDING_UPSERTS_KEY);
+        if (pendingUpserts.size > 0) {
+          const localItems = getLocalInventorySnapshot();
+          for (const localItem of localItems) {
+            if (pendingUpserts.has(localItem.id)) {
+              void syncItemToFirestore(localItem);
+            }
+          }
+        }
+        if (pendingDeletes.size > 0) {
+          for (const delId of pendingDeletes) {
+            void deleteItemFromFirestore(delId);
+          }
+        }
+      }
+
+      return items;
+    } catch (err) {
+      logFirestoreError(err, InventoryOperationType.LIST, "inventory");
+      return cachedFirestoreItems;
+    } finally {
+      inFlightFirestoreFetch = null;
+    }
+  })();
+
+  return inFlightFirestoreFetch;
+}
+
 function readPendingSet(key: string): Set<string> {
   if (typeof window === "undefined") return new Set();
   try {
@@ -195,6 +358,8 @@ export function saveLocalInventorySnapshot(items: AdItem[], emitChange = true): 
 }
 
 async function syncItemToFirestore(item: AdItem): Promise<void> {
+  recentlyDeletedIds.delete(item.id);
+  cachedFirestoreItems = upsertInCache(cachedFirestoreItems, item);
   if (!auth.currentUser) {
     markPendingUpsert(item.id);
     return;
@@ -210,6 +375,8 @@ async function syncItemToFirestore(item: AdItem): Promise<void> {
 }
 
 async function deleteItemFromFirestore(itemId: string): Promise<void> {
+  recentlyDeletedIds.add(itemId);
+  cachedFirestoreItems = removeFromCache(cachedFirestoreItems, itemId);
   if (!auth.currentUser) {
     markPendingDelete(itemId);
     return;
@@ -263,6 +430,17 @@ export async function fetchInventoryCatalog(filters?: {
   location?: string;
   inStockOnly?: boolean;
 }): Promise<AdItem[]> {
+  ensureAuthFlushListener();
+
+  const hasFilters = Boolean(
+    filters?.search?.trim() ||
+      (filters?.category && filters.category !== "All") ||
+      (filters?.location && filters.location !== "All") ||
+      filters?.inStockOnly
+  );
+
+  let expressResult: AdItem[] | null = null;
+
   try {
     const params = new URLSearchParams();
     if (filters?.search) params.append("search", filters.search);
@@ -282,57 +460,34 @@ export async function fetchInventoryCatalog(filters?: {
     const json = parsed.isJson ? parsed.data : null;
     if (json?.success && Array.isArray(json.data)) {
       expressApiAvailable = true;
-      if (!filters?.search && (!filters?.category || filters.category === "All") && (!filters?.location || filters.location === "All") && !filters?.inStockOnly) {
-        saveLocalInventorySnapshot(json.data, false);
+      expressResult = json.data;
+      if (!hasFilters) {
+        cachedExpressItems = json.data;
       }
-      return json.data;
+    } else {
+      expressApiAvailable = false;
     }
-    expressApiAvailable = false;
   } catch {
     // Express unreachable (static hosting fallback)
     expressApiAvailable = false;
   }
 
-  try {
-    const snap = await getDocs(query(collection(db, "inventory"), limit(200)));
-    const localItems = getLocalInventorySnapshot();
-    const pendingUpserts = readPendingSet(INVENTORY_PENDING_UPSERTS_KEY);
-    const pendingDeletes = readPendingSet(INVENTORY_PENDING_DELETES_KEY);
+  // Always consult Firestore cache (or fetch once when empty/stale) so non-admins see
+  // cloud-persisted inventory even when Express returns [] or runs on a separate container.
+  const shouldForceFirestore =
+    cachedFirestoreItems === null || (expressResult !== null && expressResult.length === 0 && !firestoreSnapshotActive);
+  const firestoreItems = await fetchFirestoreInventoryCached(shouldForceFirestore);
+  const localItems = getLocalInventorySnapshot();
 
-    if (!snap.empty) {
-      const firestoreItems = snap.docs
-        .map((d) => d.data() as AdItem)
-        .filter((item) => !pendingDeletes.has(item.id));
-
-      const byId = new Map<string, AdItem>();
-      for (const item of firestoreItems) {
-        byId.set(item.id, item);
-      }
-
-      for (const localItem of localItems) {
-        if (pendingUpserts.has(localItem.id)) {
-          byId.set(localItem.id, localItem);
-          if (auth.currentUser) {
-            void syncItemToFirestore(localItem);
-          }
-        }
-      }
-
-      if (auth.currentUser && pendingDeletes.size > 0) {
-        for (const delId of pendingDeletes) {
-          void deleteItemFromFirestore(delId);
-        }
-      }
-
-      const { cleaned } = deduplicateInventoryBySku(sortInventoryNewestFirst(Array.from(byId.values())));
-      saveLocalInventorySnapshot(cleaned, false);
-      return filterInventoryList(cleaned, filters);
-    }
-  } catch (err) {
-    logFirestoreError(err, InventoryOperationType.LIST, "inventory");
+  if (!hasFilters) {
+    const merged = mergeInventorySources(expressResult ?? cachedExpressItems, firestoreItems, localItems);
+    saveLocalInventorySnapshot(merged, false);
+    return merged;
   }
 
-  return filterInventoryList(getLocalInventorySnapshot(), filters);
+  const filteredFirestore = firestoreItems ? filterInventoryList(firestoreItems, filters) : null;
+  const filteredLocal = filterInventoryList(localItems, filters);
+  return mergeInventorySources(expressResult, filteredFirestore, filteredLocal);
 }
 
 export function normalizeSku(sku?: string | null): string {
@@ -497,40 +652,38 @@ export function subscribeToInventoryLive(options: {
       const unsubscribeFirestore = onSnapshot(
         q,
         (snap) => {
-          if (snap.empty) return;
-          const localItems = getLocalInventorySnapshot();
-          const pendingUpserts = readPendingSet(INVENTORY_PENDING_UPSERTS_KEY);
+          firestoreSnapshotActive = true;
           const pendingDeletes = readPendingSet(INVENTORY_PENDING_DELETES_KEY);
+          const firestoreItems = snap.docs
+            .map((d) => d.data() as AdItem)
+            .filter((item) => Boolean(item && item.id && !pendingDeletes.has(item.id) && !recentlyDeletedIds.has(item.id)));
 
-          const byId = new Map<string, AdItem>();
-          for (const d of snap.docs) {
-            const item = d.data() as AdItem;
-            if (item && item.id && !pendingDeletes.has(item.id)) {
-              byId.set(item.id, item);
-            }
-          }
+          cachedFirestoreItems = firestoreItems;
+          lastFirestoreFetchAt = Date.now();
 
-          for (const localItem of localItems) {
-            if (pendingUpserts.has(localItem.id)) {
-              byId.set(localItem.id, localItem);
-            }
-          }
-
-          const { cleaned } = deduplicateInventoryBySku(
-            sortInventoryNewestFirst(Array.from(byId.values()))
+          const merged = mergeInventorySources(
+            cachedExpressItems,
+            firestoreItems,
+            getLocalInventorySnapshot()
           );
-          saveLocalInventorySnapshot(cleaned, false);
-          options.onUpdate(cleaned);
+          if (merged.length === 0 && snap.empty) return;
+          saveLocalInventorySnapshot(merged, false);
+          options.onUpdate(merged);
         },
         (error) => {
+          firestoreSnapshotActive = false;
           logFirestoreError(error, InventoryOperationType.LIST, "inventory");
           if (options.onError) {
             options.onError(error);
           }
         }
       );
-      cleanups.push(unsubscribeFirestore);
+      cleanups.push(() => {
+        firestoreSnapshotActive = false;
+        unsubscribeFirestore();
+      });
     } catch (err) {
+      firestoreSnapshotActive = false;
       logFirestoreError(err, InventoryOperationType.LIST, "inventory");
       if (options.onError) {
         options.onError(err);
@@ -570,6 +723,7 @@ export async function updateItemStockWithFallback(
     if (!parsed.isJson) throw new Error("Static response fallback");
     const json = parsed.data;
     if (json?.success && json.data) {
+      cachedExpressItems = upsertInCache(cachedExpressItems, json.data);
       const list = getLocalInventorySnapshot();
       const idx = list.findIndex((i) => i.id === itemId);
       if (idx !== -1) {
@@ -639,6 +793,8 @@ export async function addItemWithFallback(
     if (!parsed.isJson) throw new Error("Static response fallback");
     const json = parsed.data;
     if (json?.success && json.data) {
+      recentlyDeletedIds.delete(json.data.id);
+      cachedExpressItems = upsertInCache(cachedExpressItems, json.data);
       const list = getLocalInventorySnapshot();
       list.unshift(json.data);
       const { cleaned } = deduplicateInventoryBySku(list);
@@ -736,6 +892,7 @@ export async function updateCatalogItemWithFallback(
     if (!parsed.isJson) throw new Error("Static response fallback");
     const json = parsed.data;
     if (json?.success && json.data) {
+      cachedExpressItems = upsertInCache(cachedExpressItems, json.data);
       const list = getLocalInventorySnapshot();
       const idx = list.findIndex((i) => i.id === itemId);
       if (idx !== -1) {
@@ -820,6 +977,9 @@ export async function deleteItemWithFallback(
     if (!parsed.isJson) throw new Error("Static response fallback");
     const json = parsed.data;
     if (json?.success) {
+      recentlyDeletedIds.add(itemId);
+      cachedExpressItems = removeFromCache(cachedExpressItems, itemId);
+      cachedFirestoreItems = removeFromCache(cachedFirestoreItems, itemId);
       const next = getLocalInventorySnapshot().filter((i) => i.id !== itemId);
       saveLocalInventorySnapshot(next);
       await deleteItemFromFirestore(itemId);
@@ -832,6 +992,9 @@ export async function deleteItemWithFallback(
     }
   }
 
+  recentlyDeletedIds.add(itemId);
+  cachedExpressItems = removeFromCache(cachedExpressItems, itemId);
+  cachedFirestoreItems = removeFromCache(cachedFirestoreItems, itemId);
   const next = getLocalInventorySnapshot().filter((i) => i.id !== itemId);
   saveLocalInventorySnapshot(next);
   await deleteItemFromFirestore(itemId);
@@ -868,6 +1031,7 @@ export async function bulkCsvImportWithFallback(
     if (json?.success && json.summary) {
       if (Array.isArray(json.allItems)) {
         const { cleaned } = deduplicateInventoryBySku(json.allItems);
+        cachedExpressItems = cleaned;
         saveLocalInventorySnapshot(cleaned);
       }
       if (Array.isArray(json.data)) {
