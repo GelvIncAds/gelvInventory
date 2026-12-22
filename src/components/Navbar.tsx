@@ -66,18 +66,18 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={() => (onGoHome ? onGoHome() : setActiveTab("landing"))}
-              className="flex items-center space-x-2 text-left focus:outline-none group cursor-pointer"
+              className="flex items-center gap-2 text-left whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-sky-500 rounded-sm group cursor-pointer"
               title="Return to landing page"
             >
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white shadow-md group-hover:scale-105 transition-transform">
-                <Radio className="w-6 h-6" />
+              <div className="w-8 h-8 rounded-sm bg-slate-800 border border-slate-600/80 flex items-center justify-center text-sky-400 group-hover:border-sky-500/80 group-hover:text-sky-300 transition-colors shrink-0">
+                <Radio className="w-4 h-4" />
               </div>
-              <div>
-                <span className="text-lg font-bold tracking-tight bg-gradient-to-r from-white via-slate-100 to-slate-300 bg-clip-text text-transparent">
-                  GELV INC <span className="text-blue-400 font-extrabold">Advertising</span>
-                </span>
-                <span className="block text-[10px] text-slate-400 uppercase tracking-widest font-semibold">
-                  Tarpaulin & Signage Network
+              <div className="leading-none">
+                <span className="text-sm font-bold uppercase tracking-[0.07em] text-slate-100">
+                  GELV INC{" "}
+                  <span className="text-sky-400 font-semibold tracking-[0.05em]">
+                    Advertising
+                  </span>
                 </span>
               </div>
             </button>
@@ -117,17 +117,19 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span>Branch Request Portal</span>
             </button>
 
-            <button
-              onClick={() => setActiveTab("notebook")}
-              className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all ${
-                activeTab === "notebook"
-                  ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/30"
-                  : "text-slate-300 hover:text-white hover:bg-slate-800"
-              }`}
-            >
-              <BookOpen className="w-4 h-4 text-indigo-400" />
-              <span>NotebookLM</span>
-            </button>
+            {canUseAdminDb && (
+              <button
+                onClick={() => setActiveTab("notebook")}
+                className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all ${
+                  activeTab === "notebook"
+                    ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/30"
+                    : "text-slate-300 hover:text-white hover:bg-slate-800"
+                }`}
+              >
+                <BookOpen className="w-4 h-4 text-indigo-400" />
+                <span>NotebookLM</span>
+              </button>
+            )}
 
             {/* Admin DB Portal Tab - ONLY Visible for Authenticated Admin / Manager / CEO roles */}
             {canUseAdminDb && (
@@ -148,23 +150,23 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* User & Admin controls */}
           <div className="flex items-center space-x-2.5">
             
-            {/* Admin Mode Status / Switch Button (Only shown if role is Admin+ / Manager / CEO or logged out) */}
-            {isRoleEligibleForAdmin && (
-              isAdmin ? (
-                <div className="hidden sm:flex items-center space-x-2 bg-amber-500/10 border border-amber-500/40 rounded-xl p-1 text-xs">
-                  <span className="text-amber-400 pl-2 font-bold flex items-center space-x-1">
-                    <ShieldAlert className="w-3.5 h-3.5" />
-                    <span>HQ Admin Active</span>
-                  </span>
-                  <button
-                    onClick={toggleAdminMode}
-                    className="px-2 py-1 bg-slate-800 text-slate-300 hover:text-white rounded-lg text-[11px] font-semibold transition-colors"
-                    title="Switch to User View"
-                  >
-                    Exit Admin
-                  </button>
-                </div>
-              ) : (
+            {/* Admin Mode Status / Switch Button (Only shown for eligible Admin+ / Manager / CEO roles or logged out passcode access) */}
+            {canUseAdminDb ? (
+              <div className="hidden sm:flex items-center space-x-2 bg-amber-500/10 border border-amber-500/40 rounded-xl p-1 text-xs">
+                <span className="text-amber-400 pl-2 font-bold flex items-center space-x-1">
+                  <ShieldAlert className="w-3.5 h-3.5" />
+                  <span>HQ Admin Active</span>
+                </span>
+                <button
+                  onClick={toggleAdminMode}
+                  className="px-2 py-1 bg-slate-800 text-slate-300 hover:text-white rounded-lg text-[11px] font-semibold transition-colors"
+                  title="Switch to User View"
+                >
+                  Exit Admin
+                </button>
+              </div>
+            ) : (
+              isRoleEligibleForAdmin && (
                 <button
                   onClick={toggleAdminMode}
                   className="hidden sm:flex items-center space-x-1.5 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700/80 text-slate-400 hover:text-slate-200 border border-slate-700/70 rounded-xl text-xs font-semibold transition-colors"
@@ -308,15 +310,17 @@ export const Navbar: React.FC<NavbarProps> = ({
             <span>Request HQ</span>
           </button>
 
-          <button
-            onClick={() => setActiveTab("notebook")}
-            className={`flex items-center space-x-1.5 py-1.5 px-3 rounded-lg ${
-              activeTab === "notebook" ? "text-indigo-300 font-bold bg-slate-800" : "text-slate-400"
-            }`}
-          >
-            <BookOpen className="w-4 h-4 text-indigo-400" />
-            <span>NotebookLM</span>
-          </button>
+          {canUseAdminDb && (
+            <button
+              onClick={() => setActiveTab("notebook")}
+              className={`flex items-center space-x-1.5 py-1.5 px-3 rounded-lg ${
+                activeTab === "notebook" ? "text-indigo-300 font-bold bg-slate-800" : "text-slate-400"
+              }`}
+            >
+              <BookOpen className="w-4 h-4 text-indigo-400" />
+              <span>NotebookLM</span>
+            </button>
+          )}
 
           {canUseAdminDb && (
             <button

@@ -178,9 +178,9 @@ function MainApp() {
 
   const canUseAdminDb = Boolean(isAdmin && (!user || hasAdminDbAccess(user.role, user.temporaryAdminClearance)));
 
-  // Redirect non-admin or ineligible-role users if trying to access admin sub-strain directly
+  // Redirect non-admin or ineligible-role users if trying to access admin-only tabs directly
   useEffect(() => {
-    if (!canUseAdminDb && activeTab === "admin") {
+    if (!canUseAdminDb && (activeTab === "admin" || activeTab === "notebook")) {
       setActiveTab("catalog");
       if (typeof window !== "undefined" && isAdminSubStrainPath(window.location.pathname)) {
         window.history.replaceState({}, "", withBasePath("/"));
@@ -422,7 +422,7 @@ function MainApp() {
           />
         )}
 
-        {activeTab === "notebook" && (
+        {activeTab === "notebook" && canUseAdminDb && (
           <NotebookLMView items={allItems} user={user} />
         )}
 
