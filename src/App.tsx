@@ -20,6 +20,7 @@ import { INITIAL_INVENTORY } from "./data/initialInventory";
 import {
   fetchInventoryCatalog,
   filterInventoryList,
+  prependOrReplaceInventoryItem,
   subscribeToInventoryLive,
   updateItemStockWithFallback,
   addItemWithFallback,
@@ -126,6 +127,9 @@ function MainApp() {
     inStockOnly,
   };
 
+  const allItemsRef = useRef<AdItem[]>(allItems);
+  allItemsRef.current = allItems;
+
   const fetchInventoryRef = useRef(fetchInventory);
   fetchInventoryRef.current = fetchInventory;
 
@@ -158,10 +162,10 @@ function MainApp() {
     };
   }, []);
 
-  // Real-time Firestore live inventory subscription
+  // Real-time inventory live subscription (local mutations always; remote Firestore/SSE/cross-tab when autoRefresh is on)
   useEffect(() => {
-    if (!autoRefresh) return;
     const unsubscribe = subscribeToInventoryLive({
+      enableRemoteSync: autoRefresh,
       onUpdate: (liveAllItems) => {
         setAllItems(liveAllItems);
         const filtered = filterInventoryList(liveAllItems, filtersRef.current);
@@ -171,6 +175,9 @@ function MainApp() {
           const updatedSelected = liveAllItems.find((i: AdItem) => i.id === prev.id);
           return updatedSelected || prev;
         });
+      },
+      onError: (err) => {
+        console.warn("Live inventory sync warning:", err);
       },
     });
     return () => unsubscribe();
@@ -258,7 +265,11 @@ function MainApp() {
 
   // Admin Add New Asset
   const handleAddItem = async (newItemData: Partial<AdItem>) => {
-    await addItemWithFallback(newItemData, buildAdminSubStrainHeaders(user, isAdmin));
+    const createdItem = await addItemWithFallback(newItemData, buildAdminSubStrainHeaders(user, isAdmin));
+    const nextAll = prependOrReplaceInventoryItem(allItemsRef.current, createdItem);
+    allItemsRef.current = nextAll;
+    setAllItems(nextAll);
+    setItems(filterInventoryList(nextAll, filtersRef.current));
     await fetchInventory(false);
   };
 
@@ -417,7 +428,7 @@ function MainApp() {
 
         {activeTab === "requests" && (
           <BranchRequestPortal
-            items={items}
+            items={allItems}
             user={user}
             onRefreshInventory={() => fetchInventory(true)}
           />
@@ -436,7 +447,7 @@ function MainApp() {
             }
           >
             <AdminSubStrainRoot
-              items={items}
+              items={allItems}
               onUpdateStock={handleUpdateStock}
               onAddItem={handleAddItem}
               onDeleteItem={handleDeleteItem}

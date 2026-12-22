@@ -384,6 +384,28 @@ function getSeedBranchRequests(): BranchRequest[] {
   ];
 }
 
+const inventorySseClients = new Set<express.Response>();
+let inventoryRevision = Date.now();
+
+function broadcastInventoryUpdate(action: string, itemId?: string) {
+  inventoryRevision = Date.now();
+  if (inventorySseClients.size === 0) return;
+  const payload = JSON.stringify({
+    type: "inventory_updated",
+    action,
+    itemId: itemId || null,
+    revision: inventoryRevision,
+    updatedAt: new Date(inventoryRevision).toISOString(),
+  });
+  for (const client of inventorySseClients) {
+    try {
+      client.write(`event: inventory_updated\ndata: ${payload}\n\n`);
+    } catch {
+      inventorySseClients.delete(client);
+    }
+  }
+}
+
 function saveData() {
   try {
     fs.writeFileSync(INVENTORY_FILE, JSON.stringify(inventoryDb, null, 2), "utf-8");
@@ -709,7 +731,41 @@ async function startServer() {
       success: true,
       count: results.length,
       data: results,
+      revision: inventoryRevision,
       lastSynced: new Date().toISOString(),
+    });
+  });
+
+  // GET /api/inventory/events - Real-time SSE stream for instant catalog auto-updates
+  app.get("/api/inventory/events", (req, res) => {
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+    if (typeof res.flushHeaders === "function") {
+      res.flushHeaders();
+    }
+
+    inventorySseClients.add(res);
+    res.write(
+      `event: connected\ndata: ${JSON.stringify({
+        revision: inventoryRevision,
+        connectedAt: new Date().toISOString(),
+      })}\n\n`
+    );
+
+    const keepAlive = setInterval(() => {
+      try {
+        res.write(": keepalive\n\n");
+      } catch {
+        clearInterval(keepAlive);
+        inventorySseClients.delete(res);
+      }
+    }, 25000);
+
+    req.on("close", () => {
+      clearInterval(keepAlive);
+      inventorySseClients.delete(res);
     });
   });
 
@@ -805,6 +861,7 @@ async function startServer() {
     auditLogs.unshift(log);
 
     saveData();
+    broadcastInventoryUpdate("stock_updated", item.id);
 
     res.json({
       success: true,
@@ -1030,6 +1087,7 @@ async function startServer() {
     }
 
     saveData();
+    broadcastInventoryUpdate("bulk_csv_import");
 
     const dupNote =
       duplicatesRemovedCount > 0
@@ -1165,6 +1223,7 @@ async function startServer() {
     });
 
     saveData();
+    broadcastInventoryUpdate("item_added", newItem.id);
 
     res.status(201).json({ success: true, data: newItem });
   });
@@ -1237,6 +1296,7 @@ async function startServer() {
 
     inventoryDb[itemIndex] = updatedItem;
     saveData();
+    broadcastInventoryUpdate("item_updated", updatedItem.id);
 
     res.json({ success: true, data: updatedItem });
   });
@@ -1263,6 +1323,7 @@ async function startServer() {
     });
 
     saveData();
+    broadcastInventoryUpdate("item_deleted", deleted.id);
 
     res.json({ success: true, message: `Deleted ${deleted.title}` });
   });
@@ -1281,6 +1342,7 @@ async function startServer() {
       reason: "Full Database Reset to Factory Seed Data",
     }];
     saveData();
+    broadcastInventoryUpdate("database_reset");
     res.json({ success: true, message: "Database reset to initial sample data", data: inventoryDb });
   });
 

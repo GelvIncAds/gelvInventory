@@ -15,6 +15,100 @@ import {
 const INVENTORY_STORAGE_KEY = "gelv_inventory_db";
 const INVENTORY_PENDING_UPSERTS_KEY = "gelv_inventory_pending_upserts";
 const INVENTORY_PENDING_DELETES_KEY = "gelv_inventory_pending_deletes";
+export const INVENTORY_UPDATED_EVENT = "gelv:inventory-updated";
+const INVENTORY_BROADCAST_CHANNEL = "gelv_inventory_sync";
+
+let expressApiAvailable: boolean | null = null;
+
+enum InventoryOperationType {
+  CREATE = "create",
+  UPDATE = "update",
+  DELETE = "delete",
+  LIST = "list",
+  GET = "get",
+  WRITE = "write",
+}
+
+interface FirestoreErrorInfo {
+  error: string;
+  operationType: InventoryOperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+function logFirestoreError(
+  error: unknown,
+  operationType: InventoryOperationType,
+  path: string | null
+): void {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo:
+        auth.currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
+    },
+    operationType,
+    path,
+  };
+  console.error("Firestore Error: ", JSON.stringify(errInfo));
+}
+
+function emitInventoryUpdated(items: AdItem[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.dispatchEvent(
+      new CustomEvent(INVENTORY_UPDATED_EVENT, { detail: { items } })
+    );
+  } catch {
+    // ignore event dispatch errors
+  }
+  try {
+    if (typeof BroadcastChannel !== "undefined") {
+      const channel = new BroadcastChannel(INVENTORY_BROADCAST_CHANNEL);
+      channel.postMessage({ type: "inventory_updated", items, ts: Date.now() });
+      channel.close();
+    }
+  } catch {
+    // ignore BroadcastChannel errors
+  }
+}
+
+export function sortInventoryNewestFirst(items: AdItem[]): AdItem[] {
+  return items
+    .map((item, idx) => {
+      const parsedTime = item.lastUpdated ? new Date(item.lastUpdated).getTime() : NaN;
+      return { item, idx, time: Number.isFinite(parsedTime) ? parsedTime : 0 };
+    })
+    .sort((a, b) => {
+      if (a.time !== b.time) return b.time - a.time;
+      return a.idx - b.idx;
+    })
+    .map((entry) => entry.item);
+}
+
+export function prependOrReplaceInventoryItem(list: AdItem[], item: AdItem): AdItem[] {
+  const withoutSameId = list.filter((existing) => existing.id !== item.id);
+  const { cleaned } = deduplicateInventoryBySku([item, ...withoutSameId]);
+  return cleaned;
+}
 
 function readPendingSet(key: string): Set<string> {
   if (typeof window === "undefined") return new Set();
@@ -88,12 +182,15 @@ export function getLocalInventorySnapshot(): AdItem[] {
   return [...INITIAL_INVENTORY];
 }
 
-export function saveLocalInventorySnapshot(items: AdItem[]): void {
+export function saveLocalInventorySnapshot(items: AdItem[], emitChange = true): void {
   if (typeof window === "undefined") return;
   try {
     localStorage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify(items));
   } catch {
     // ignore quota errors
+  }
+  if (emitChange) {
+    emitInventoryUpdated(items);
   }
 }
 
@@ -102,12 +199,13 @@ async function syncItemToFirestore(item: AdItem): Promise<void> {
     markPendingUpsert(item.id);
     return;
   }
+  const path = `inventory/${item.id}`;
   try {
     await setDoc(doc(db, "inventory", item.id), stripUndefined(item), { merge: true });
     clearPendingUpsert(item.id);
   } catch (err) {
     markPendingUpsert(item.id);
-    console.warn("Firestore inventory sync skipped:", err);
+    logFirestoreError(err, InventoryOperationType.WRITE, path);
   }
 }
 
@@ -116,12 +214,13 @@ async function deleteItemFromFirestore(itemId: string): Promise<void> {
     markPendingDelete(itemId);
     return;
   }
+  const path = `inventory/${itemId}`;
   try {
     await deleteDoc(doc(db, "inventory", itemId));
     clearPendingDelete(itemId);
   } catch (err) {
     markPendingDelete(itemId);
-    console.warn("Firestore inventory delete skipped:", err);
+    logFirestoreError(err, InventoryOperationType.DELETE, path);
   }
 }
 
@@ -182,13 +281,16 @@ export async function fetchInventoryCatalog(filters?: {
     const parsed = await safeParseJsonResponse(res);
     const json = parsed.isJson ? parsed.data : null;
     if (json?.success && Array.isArray(json.data)) {
+      expressApiAvailable = true;
       if (!filters?.search && (!filters?.category || filters.category === "All") && (!filters?.location || filters.location === "All") && !filters?.inStockOnly) {
-        saveLocalInventorySnapshot(json.data);
+        saveLocalInventorySnapshot(json.data, false);
       }
       return json.data;
     }
+    expressApiAvailable = false;
   } catch {
     // Express unreachable (static hosting fallback)
+    expressApiAvailable = false;
   }
 
   try {
@@ -222,12 +324,12 @@ export async function fetchInventoryCatalog(filters?: {
         }
       }
 
-      const { cleaned } = deduplicateInventoryBySku(Array.from(byId.values()));
-      saveLocalInventorySnapshot(cleaned);
+      const { cleaned } = deduplicateInventoryBySku(sortInventoryNewestFirst(Array.from(byId.values())));
+      saveLocalInventorySnapshot(cleaned, false);
       return filterInventoryList(cleaned, filters);
     }
-  } catch {
-    // ignore Firestore read error and use localStorage snapshot
+  } catch (err) {
+    logFirestoreError(err, InventoryOperationType.LIST, "inventory");
   }
 
   return filterInventoryList(getLocalInventorySnapshot(), filters);
@@ -287,51 +389,164 @@ export function deduplicateInventoryBySku(items: AdItem[]): {
 export function subscribeToInventoryLive(options: {
   onUpdate: (allItems: AdItem[]) => void;
   onError?: (error: unknown) => void;
+  enableRemoteSync?: boolean;
 }): () => void {
   if (typeof window === "undefined") {
     return () => {};
   }
 
-  try {
-    const q = query(collection(db, "inventory"), limit(200));
-    return onSnapshot(
-      q,
-      (snap) => {
-        if (snap.empty) return;
-        const localItems = getLocalInventorySnapshot();
-        const pendingUpserts = readPendingSet(INVENTORY_PENDING_UPSERTS_KEY);
-        const pendingDeletes = readPendingSet(INVENTORY_PENDING_DELETES_KEY);
+  const enableRemoteSync = options.enableRemoteSync !== false;
+  const cleanups: Array<() => void> = [];
 
-        const byId = new Map<string, AdItem>();
-        for (const d of snap.docs) {
-          const item = d.data() as AdItem;
-          if (item && item.id && !pendingDeletes.has(item.id)) {
-            byId.set(item.id, item);
-          }
-        }
+  // 1. Same-tab instant updates whenever inventory mutates locally
+  const handleLocalEvent = (event: Event) => {
+    const customEvent = event as CustomEvent<{ items?: AdItem[] }>;
+    const nextItems = Array.isArray(customEvent.detail?.items)
+      ? customEvent.detail.items
+      : getLocalInventorySnapshot();
+    options.onUpdate(nextItems);
+  };
+  window.addEventListener(INVENTORY_UPDATED_EVENT, handleLocalEvent);
+  cleanups.push(() => window.removeEventListener(INVENTORY_UPDATED_EVENT, handleLocalEvent));
 
-        for (const localItem of localItems) {
-          if (pendingUpserts.has(localItem.id)) {
-            byId.set(localItem.id, localItem);
-          }
+  if (enableRemoteSync) {
+    // 2. Cross-tab updates via localStorage 'storage' event
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== INVENTORY_STORAGE_KEY || !event.newValue) return;
+      try {
+        const parsed = JSON.parse(event.newValue);
+        if (Array.isArray(parsed)) {
+          options.onUpdate(parsed);
         }
-
-        const { cleaned } = deduplicateInventoryBySku(Array.from(byId.values()));
-        saveLocalInventorySnapshot(cleaned);
-        options.onUpdate(cleaned);
-      },
-      (error) => {
-        if (options.onError) {
-          options.onError(error);
-        }
+      } catch {
+        // ignore malformed storage payload
       }
-    );
-  } catch (err) {
-    if (options.onError) {
-      options.onError(err);
+    };
+    window.addEventListener("storage", handleStorage);
+    cleanups.push(() => window.removeEventListener("storage", handleStorage));
+
+    // 3. Cross-tab updates via BroadcastChannel
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        const channel = new BroadcastChannel(INVENTORY_BROADCAST_CHANNEL);
+        const handleMessage = (msg: MessageEvent) => {
+          if (msg.data?.type === "inventory_updated" && Array.isArray(msg.data.items)) {
+            saveLocalInventorySnapshot(msg.data.items, false);
+            options.onUpdate(msg.data.items);
+          }
+        };
+        channel.addEventListener("message", handleMessage);
+        cleanups.push(() => {
+          channel.removeEventListener("message", handleMessage);
+          channel.close();
+        });
+      } catch {
+        // ignore BroadcastChannel errors
+      }
     }
-    return () => {};
+
+    // 4. Cross-client Express Server-Sent Events (no polling)
+    if (expressApiAvailable !== false && typeof EventSource !== "undefined") {
+      try {
+        const eventSource = new EventSource("/api/inventory/events");
+        let hasConnected = false;
+        let sseClosed = false;
+
+        const handleConnected = () => {
+          hasConnected = true;
+          expressApiAvailable = true;
+        };
+
+        const handleRemoteInventoryEvent = async () => {
+          try {
+            const latest = await fetchInventoryCatalog({});
+            if (!sseClosed) {
+              options.onUpdate(latest);
+            }
+          } catch {
+            // ignore transient fetch errors
+          }
+        };
+
+        const handleSseError = () => {
+          if (!hasConnected) {
+            sseClosed = true;
+            eventSource.close();
+          }
+        };
+
+        eventSource.addEventListener("connected", handleConnected);
+        eventSource.addEventListener("inventory_updated", handleRemoteInventoryEvent);
+        eventSource.addEventListener("error", handleSseError);
+
+        cleanups.push(() => {
+          sseClosed = true;
+          eventSource.removeEventListener("connected", handleConnected);
+          eventSource.removeEventListener("inventory_updated", handleRemoteInventoryEvent);
+          eventSource.removeEventListener("error", handleSseError);
+          eventSource.close();
+        });
+      } catch {
+        // ignore EventSource errors in static environments
+      }
+    }
+
+    // 5. Real-time Firestore live snapshot (cross-device sync)
+    try {
+      const q = query(collection(db, "inventory"), limit(200));
+      const unsubscribeFirestore = onSnapshot(
+        q,
+        (snap) => {
+          if (snap.empty) return;
+          const localItems = getLocalInventorySnapshot();
+          const pendingUpserts = readPendingSet(INVENTORY_PENDING_UPSERTS_KEY);
+          const pendingDeletes = readPendingSet(INVENTORY_PENDING_DELETES_KEY);
+
+          const byId = new Map<string, AdItem>();
+          for (const d of snap.docs) {
+            const item = d.data() as AdItem;
+            if (item && item.id && !pendingDeletes.has(item.id)) {
+              byId.set(item.id, item);
+            }
+          }
+
+          for (const localItem of localItems) {
+            if (pendingUpserts.has(localItem.id)) {
+              byId.set(localItem.id, localItem);
+            }
+          }
+
+          const { cleaned } = deduplicateInventoryBySku(
+            sortInventoryNewestFirst(Array.from(byId.values()))
+          );
+          saveLocalInventorySnapshot(cleaned, false);
+          options.onUpdate(cleaned);
+        },
+        (error) => {
+          logFirestoreError(error, InventoryOperationType.LIST, "inventory");
+          if (options.onError) {
+            options.onError(error);
+          }
+        }
+      );
+      cleanups.push(unsubscribeFirestore);
+    } catch (err) {
+      logFirestoreError(err, InventoryOperationType.LIST, "inventory");
+      if (options.onError) {
+        options.onError(err);
+      }
+    }
   }
+
+  return () => {
+    for (const cleanup of cleanups) {
+      try {
+        cleanup();
+      } catch {
+        // ignore cleanup errors
+      }
+    }
+  };
 }
 
 export async function updateItemStockWithFallback(

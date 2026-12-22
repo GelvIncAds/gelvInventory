@@ -639,6 +639,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       setNewLowThreshold("5");
       setNewCriticalThreshold("2");
       setNewDescription("");
+      setStockSearchQuery("");
+      setStockCategoryFilter("All");
+      setStockStatusFilter("All");
       setActiveAdminTab("stock");
       await fetchAuditLogs();
       showToast("New material successfully saved to database!");
