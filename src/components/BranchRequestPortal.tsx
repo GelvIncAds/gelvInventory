@@ -577,230 +577,230 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
   });
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
       {/* Top Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-slate-900 border border-slate-800 p-6 sm:p-10 text-white shadow-2xl">
-        <div className="absolute -right-12 -top-12 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="relative z-10 max-w-3xl space-y-4">
-          <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-400/30 text-blue-300 text-xs font-semibold">
-            <Building2 className="w-3.5 h-3.5 text-blue-400" />
-            <span>GELV INC Headquarters Supply Chain Portal</span>
+      <div className="relative overflow-hidden rounded-sm bg-slate-900 border border-slate-800 px-5 py-4 text-slate-100">
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-mono uppercase tracking-[0.07em] text-sky-400">
+            <Building2 className="w-3.5 h-3.5" />
+            <span>GELV INC Headquarters Supply Chain</span>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
-            Branch Stock Requisition <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-indigo-300 to-amber-300">&amp; Order Hub</span>
+          <h1 className="text-lg sm:text-xl font-bold uppercase tracking-[0.04em] text-white">
+            Branch Stock Requisition &amp; Order Hub
           </h1>
 
-          <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-            Submit material requests directly to Headquarters for Tarpaulins, Panaflex, Stickers, Photopapers, and Paperstocks. HQ Admins review, approve, and auto-dispatch inventory in real time.
+          <p className="text-xs text-slate-400 max-w-3xl leading-relaxed">
+            Submit material requests directly to HQ for Tarpaulins, Panaflex, Stickers, Photopapers, and Paperstocks. HQ Admins review, approve, and auto-dispatch inventory in real time.
           </p>
 
-          <div className="pt-2 flex flex-wrap gap-4 text-xs font-semibold text-slate-400">
-            <div className="flex items-center space-x-2 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700">
-              <Mail className="w-4 h-4 text-amber-400" />
-              <span>Target HQ Inbox(es): <strong className="text-amber-300">{activeTargetDisplay}</strong></span>
-            </div>
-            <div className="flex items-center space-x-2 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>Direct Central Sync</span>
-            </div>
-            <div className="flex items-center space-x-2 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700">
-              <FileText className="w-4 h-4 text-blue-400" />
-              <span>Auto PDF Requisition Form</span>
-            </div>
-            <div className="flex items-center space-x-2 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700">
-              <Clock className="w-4 h-4 text-indigo-400" />
-              <span>Real-Time Status Tracking</span>
-            </div>
+          <div className="pt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-mono uppercase tracking-[0.05em] text-slate-400">
+            <span className="inline-flex items-center gap-1.5">
+              <Mail className="w-3 h-3 text-amber-400" />
+              <span>Target HQ: <strong className="text-amber-300 font-semibold normal-case">{activeTargetDisplay}</strong></span>
+            </span>
+            <span className="text-slate-700">·</span>
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck className="w-3 h-3 text-emerald-400" />
+              <span>Central Sync</span>
+            </span>
+            <span className="text-slate-700">·</span>
+            <span className="inline-flex items-center gap-1.5">
+              <FileText className="w-3 h-3 text-sky-400" />
+              <span>Auto PDF Slip</span>
+            </span>
+            <span className="text-slate-700">·</span>
+            <span className="inline-flex items-center gap-1.5">
+              <Clock className="w-3 h-3 text-sky-400" />
+              <span>Real-Time Tracking</span>
+            </span>
           </div>
         </div>
       </div>
 
       {/* Main Tabs Navigation */}
-      <div className="flex flex-col sm:flex-row items-center justify-between border-b border-slate-200 gap-4 pb-4">
-        <div className="flex space-x-2 bg-slate-100 p-1.5 rounded-2xl w-full sm:w-auto">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-800 gap-3 pb-3">
+        <div className="flex p-0.5 bg-slate-900 border border-slate-800 rounded-sm w-full sm:w-auto">
           <button
             onClick={() => {
               setActiveTab("form");
               setSubmitSuccess(null);
             }}
-            className={`flex-1 sm:flex-initial flex items-center justify-center space-x-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+            className={`flex-1 sm:flex-initial flex items-center justify-center space-x-1.5 px-4 py-1.5 rounded-sm text-[11px] font-semibold uppercase tracking-[0.05em] transition-colors whitespace-nowrap ${
               activeTab === "form"
-                ? "bg-white text-slate-900 shadow-sm border border-slate-200"
-                : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
+                ? "bg-sky-600 text-white"
+                : "text-slate-400 hover:text-slate-100 hover:bg-slate-800"
             }`}
           >
-            <Send className="w-4 h-4 text-blue-600" />
-            <span>New Branch Requisition</span>
+            <Send className="w-3.5 h-3.5" />
+            <span>New Requisition</span>
           </button>
 
           <button
             onClick={() => setActiveTab("history")}
-            className={`flex-1 sm:flex-initial flex items-center justify-center space-x-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+            className={`flex-1 sm:flex-initial flex items-center justify-center space-x-1.5 px-4 py-1.5 rounded-sm text-[11px] font-semibold uppercase tracking-[0.05em] transition-colors whitespace-nowrap tabular-nums ${
               activeTab === "history"
-                ? "bg-white text-slate-900 shadow-sm border border-slate-200"
-                : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
+                ? "bg-sky-600 text-white"
+                : "text-slate-400 hover:text-slate-100 hover:bg-slate-800"
             }`}
           >
-            <Clock className="w-4 h-4 text-indigo-600" />
-            <span>Requisition Tracker &amp; History ({userAccessibleHistory.length})</span>
+            <Clock className="w-3.5 h-3.5" />
+            <span>Tracker &amp; History ({userAccessibleHistory.length})</span>
           </button>
         </div>
 
         {user && (
-          <div className="text-xs text-slate-500 flex items-center space-x-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
-            <User className="w-3.5 h-3.5 text-blue-500" />
-            <span>Logged in as: <strong>{user.name}</strong> ({user.email})</span>
+          <div className="text-[11px] text-slate-400 flex items-center space-x-2">
+            <User className="w-3.5 h-3.5 text-sky-400" />
+            <span><strong className="text-slate-200">{user.name}</strong> <span className="text-slate-600">·</span> <span className="font-mono text-[10px]">{user.email}</span></span>
           </div>
         )}
       </div>
 
       {/* TAB 1: FORM */}
       {activeTab === "form" && (
-        <div className="space-y-8">
-          {/* Submission Success Modal/Card */}
+        <div className="space-y-5">
+          {/* Submission Success Card */}
           {submitSuccess && (
-            <div className="p-6 sm:p-8 bg-emerald-50 border border-emerald-200 rounded-3xl space-y-4 animate-in fade-in">
-              <div className="flex items-start justify-between">
+            <div className="p-5 bg-emerald-500/10 border border-emerald-500/40 rounded-sm space-y-3.5 animate-in fade-in">
+              <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center space-x-3">
-                  <div className="w-10 h-10 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shadow-md">
-                    <CheckCircle2 className="w-6 h-6" />
+                  <div className="w-8 h-8 rounded-sm bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold text-emerald-950">
-                      Requisition Submitted &amp; PDF Generated!
+                    <h3 className="text-sm font-bold uppercase tracking-[0.04em] text-emerald-300">
+                      Requisition Submitted &amp; PDF Generated
                     </h3>
-                    <p className="text-xs text-emerald-800">
-                      Request Ref: <strong>{submitSuccess.id}</strong> &bull; Priority: {submitSuccess.priority}
+                    <p className="text-[11px] font-mono text-emerald-200/80">
+                      Ref: <strong>{submitSuccess.id}</strong> · Priority: {submitSuccess.priority}
                     </p>
                   </div>
                 </div>
                 <button
                   onClick={() => setSubmitSuccess(null)}
-                  className="text-emerald-700 hover:text-emerald-900 text-xs font-bold underline"
+                  className="text-emerald-300 hover:text-white text-[11px] font-semibold uppercase tracking-[0.04em] underline whitespace-nowrap"
                 >
-                  Create Another Request
+                  New Request
                 </button>
               </div>
 
-              <div className="text-xs text-emerald-900 bg-white/80 p-4 rounded-2xl border border-emerald-100 space-y-2">
-                <div className="font-semibold text-slate-800 flex flex-wrap items-center justify-between gap-2">
-                  <span>Requisition Summary:</span>
+              <div className="text-xs text-slate-200 bg-slate-950 p-3.5 rounded-sm border border-emerald-500/30 space-y-1.5">
+                <div className="font-semibold text-slate-100 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] uppercase tracking-[0.05em] text-slate-400">Requisition Summary</span>
                   {gmailSentMap[submitSuccess.id] ? (
-                    <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
-                      <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                      <span>Sent to {gmailSentMap[submitSuccess.id].to} via Gmail (PDF attached)</span>
+                    <span className="inline-flex items-center space-x-1 text-emerald-400 font-mono text-[10px]">
+                      <CheckCircle2 className="w-3 h-3" />
+                      <span>Sent to {gmailSentMap[submitSuccess.id].to} via Gmail</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px]">
-                      <Mail className="w-3 h-3 text-amber-700" />
-                      <span>Ready to email via Gmail to {submitSuccess.dispatchedToEmail || getRequisitionTargetDisplay(submitSuccess.requesterEmail, user?.email)}</span>
+                    <span className="inline-flex items-center space-x-1 text-amber-300 font-mono text-[10px]">
+                      <Mail className="w-3 h-3" />
+                      <span>Ready to email: {submitSuccess.dispatchedToEmail || getRequisitionTargetDisplay(submitSuccess.requesterEmail, user?.email)}</span>
                     </span>
                   )}
                 </div>
-                <div>&bull; Originating Branch: <strong>{submitSuccess.branchName}</strong></div>
-                <div>&bull; Requested By: {submitSuccess.requesterName} ({submitSuccess.requesterEmail})</div>
-                <div>&bull; Items Requested: <strong>{submitSuccess.items.length} material line(s)</strong></div>
-                <div>&bull; Required By Date: {submitSuccess.requiredByDate}</div>
+                <div className="text-[11px] text-slate-300">Branch: <strong className="text-white">{submitSuccess.branchName}</strong> · By: {submitSuccess.requesterName} ({submitSuccess.requesterEmail})</div>
+                <div className="text-[11px] text-slate-300 tabular-nums">Lines: <strong className="text-white">{submitSuccess.items.length}</strong> · Required By: <span className="font-mono">{submitSuccess.requiredByDate}</span></div>
               </div>
 
-              <div className="flex flex-wrap gap-3 pt-2">
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => handleDownloadReqPdf(submitSuccess)}
-                  className="inline-flex items-center space-x-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all"
+                  className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold uppercase tracking-[0.04em] rounded-sm transition-colors"
                 >
-                  <Download className="w-4 h-4" />
-                  <span>Download Requisition PDF Form</span>
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download PDF</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => openGmailConfirmDialog(submitSuccess)}
-                  className="inline-flex items-center space-x-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all"
+                  className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold uppercase tracking-[0.04em] rounded-sm transition-colors"
                 >
-                  <Mail className="w-4 h-4" />
+                  <Mail className="w-3.5 h-3.5" />
                   <span>
-                    {gmailSentMap[submitSuccess.id]
-                      ? `Resend via Gmail (${submitSuccess.dispatchedToEmail || getRequisitionTargetDisplay(submitSuccess.requesterEmail, user?.email)})`
-                      : `Send via Gmail to ${submitSuccess.dispatchedToEmail || getRequisitionTargetDisplay(submitSuccess.requesterEmail, user?.email)}`}
+                    {gmailSentMap[submitSuccess.id] ? "Resend via Gmail" : "Send via Gmail"}
                   </span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveTab("history")}
-                  className="inline-flex items-center space-x-2 px-5 py-2.5 bg-white border border-emerald-300 text-emerald-900 hover:bg-emerald-100 text-xs font-bold rounded-xl transition-all"
+                  className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-semibold uppercase tracking-[0.04em] rounded-sm transition-colors"
                 >
                   <span>View in Tracker</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
           )}
 
           {errorMessage && (
-            <div className="p-4 bg-red-50 border border-red-200 text-red-700 text-xs rounded-2xl flex items-center space-x-3">
-              <AlertTriangle className="w-5 h-5 text-red-500 shrink-0" />
+            <div className="p-3.5 bg-rose-500/10 border border-rose-500/40 text-rose-200 text-xs rounded-sm flex items-center space-x-2.5">
+              <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
               <span>{errorMessage}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmitRequisition} className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <form onSubmit={handleSubmitRequisition} className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Left Column: Branch & Requester Info */}
-            <div className="lg:col-span-5 space-y-6 bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm">
-              <div className="flex items-center space-x-2 border-b pb-4">
-                <Building2 className="w-5 h-5 text-blue-600" />
-                <h2 className="text-base font-bold text-slate-900">1. Branch &amp; Requester Information</h2>
+            <div className="lg:col-span-5 space-y-4 bg-slate-900 p-5 rounded-sm border border-slate-800">
+              <div className="flex items-center space-x-2 border-b border-slate-800 pb-3">
+                <Building2 className="w-4 h-4 text-sky-400" />
+                <h2 className="text-xs font-bold uppercase tracking-[0.07em] text-slate-100">
+                  1. Branch &amp; Requester Info
+                </h2>
               </div>
 
-              <div className="space-y-4">
+              <div className="space-y-3.5">
                 {/* Branch Selection Dropdown / Locked Branch for Non-Privileged Branch Staff */}
                 {!canViewAllRequisitions ? (
-                  <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl space-y-2">
-                    <div className="flex items-center justify-between">
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  <div className="bg-slate-950 border border-slate-800 p-3.5 rounded-sm space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="block text-[10px] font-semibold text-slate-400 uppercase tracking-[0.06em]">
                         Originating Branch
                       </label>
-                      <span className="inline-flex items-center space-x-1 text-[11px] font-bold text-amber-800 bg-amber-100/90 border border-amber-200/80 px-2.5 py-0.5 rounded-full">
-                        <ShieldCheck className="w-3 h-3 text-amber-700" />
-                        <span>Locked to Your Branch</span>
+                      <span className="inline-flex items-center space-x-1 text-[10px] font-mono uppercase tracking-[0.04em] text-amber-400">
+                        <ShieldCheck className="w-3 h-3" />
+                        <span>Locked</span>
                       </span>
                     </div>
 
-                    <div className="flex items-center space-x-3 p-3 bg-white border border-slate-200 rounded-xl shadow-xs">
+                    <div className="flex items-center space-x-3 p-2.5 bg-slate-900 border border-slate-800 rounded-sm">
                       <div
-                        className="w-10 h-10 rounded-xl flex items-center justify-center font-black text-xs shrink-0 text-white shadow-sm"
+                        className="w-8 h-8 rounded-sm flex items-center justify-center font-mono font-bold text-[11px] shrink-0 text-white"
                         style={{
                           backgroundColor:
                             BRANCH_LIST.find((b) => b.name === selectedBranch || b.code === branchCode)?.badgeColor ||
-                            "#2563eb",
+                            "#0284c7",
                         }}
                       >
                         {branchCode.split("-")[0]}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="font-extrabold text-sm text-slate-900 truncate">
+                        <div className="font-bold text-xs text-white truncate">
                           {selectedBranch}
                         </div>
-                        <div className="text-[11px] text-slate-500 truncate">
-                          {BRANCH_LIST.find((b) => b.name === selectedBranch)?.location || "Registered Branch"} &bull;{" "}
-                          <span className="font-mono font-bold text-slate-700">{branchCode}</span>
+                        <div className="text-[11px] text-slate-400 truncate">
+                          {BRANCH_LIST.find((b) => b.name === selectedBranch)?.location || "Registered Branch"} ·{" "}
+                          <span className="font-mono font-semibold text-slate-300">{branchCode}</span>
                         </div>
                       </div>
                     </div>
 
-                    <p className="text-[11px] text-slate-500 italic">
-                      Non-admin team accounts can only submit requisitions for their assigned branch.
+                    <p className="text-[10px] text-slate-500">
+                      Non-admin accounts submit requisitions for their assigned branch only.
                     </p>
                   </div>
                 ) : (
                   <div className="relative" ref={branchDropdownRef}>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                        Originating Branch (HQ Admin Selector)
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-[10px] font-semibold text-slate-400 uppercase tracking-[0.06em]">
+                        Originating Branch
                       </label>
-                      <span className="text-[11px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">
+                      <span className="text-[10px] font-mono font-semibold text-sky-400">
                         {branchCode}
                       </span>
                     </div>
@@ -809,47 +809,47 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                     <button
                       type="button"
                       onClick={() => setIsBranchDropdownOpen((prev) => !prev)}
-                      className={`w-full p-3 rounded-2xl border text-left transition-all flex items-center justify-between shadow-sm ${
+                      className={`w-full p-2.5 rounded-sm border text-left transition-colors flex items-center justify-between ${
                         isBranchDropdownOpen
-                          ? "bg-white border-blue-500 ring-2 ring-blue-500/20"
-                          : "bg-slate-50 hover:bg-white hover:border-slate-300 border-slate-200"
+                          ? "bg-slate-950 border-sky-500 ring-1 ring-sky-500"
+                          : "bg-slate-950 hover:border-slate-600 border-slate-700/80"
                       }`}
                     >
-                      <div className="flex items-center space-x-3 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-black text-xs shrink-0 shadow-sm">
+                      <div className="flex items-center space-x-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-sm bg-sky-600/20 border border-sky-500/40 text-sky-400 flex items-center justify-center shrink-0">
                           <Store className="w-4 h-4" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="font-extrabold text-sm text-slate-900 truncate">
+                          <div className="font-bold text-xs text-white truncate">
                             {selectedBranch}
                           </div>
-                          <div className="text-[11px] text-slate-500 truncate">
+                          <div className="text-[10px] text-slate-400 truncate">
                             {BRANCH_LIST.find((b) => b.name === selectedBranch)?.location || "Registered Branch"}
                           </div>
                         </div>
                       </div>
 
                       <div className="flex items-center space-x-2 shrink-0 ml-2">
-                        <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-200/80 text-slate-700">
+                        <span className="font-mono text-[10px] text-slate-400">
                           {branchCode}
                         </span>
                         {isBranchDropdownOpen ? (
-                          <ChevronUp className="w-4 h-4 text-blue-600" />
+                          <ChevronUp className="w-4 h-4 text-sky-400" />
                         ) : (
-                          <ChevronDown className="w-4 h-4 text-slate-400" />
+                          <ChevronDown className="w-4 h-4 text-slate-500" />
                         )}
                       </div>
                     </button>
 
                     {/* Dropdown Menu Panel */}
                     {isBranchDropdownOpen && (
-                      <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl border border-slate-200 shadow-2xl z-30 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-                        <div className="px-3.5 py-2 bg-slate-100/80 border-b border-slate-200 flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                          <span>Select from 5 Official Branches</span>
-                          <span>Official ID</span>
+                      <div className="absolute top-full left-0 right-0 mt-1.5 bg-slate-900 rounded-sm border border-slate-700 shadow-2xl z-30 overflow-hidden">
+                        <div className="px-3 py-1.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.06em] text-slate-500">
+                          <span>5 Official Branches</span>
+                          <span>ID</span>
                         </div>
 
-                        <div className="p-1.5 space-y-1 max-h-72 overflow-y-auto">
+                        <div className="p-1 space-y-0.5 max-h-72 overflow-y-auto">
                           {BRANCH_LIST.map((b) => {
                             const isSelected = selectedBranch === b.name;
                             return (
@@ -864,25 +864,25 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                                   }
                                   setIsBranchDropdownOpen(false);
                                 }}
-                                className={`w-full p-2.5 rounded-xl text-left transition-all flex items-center justify-between ${
+                                className={`w-full p-2 rounded-sm text-left transition-colors flex items-center justify-between ${
                                   isSelected
-                                    ? "bg-blue-50 border border-blue-200/80 text-blue-950 font-bold"
-                                    : "hover:bg-slate-50 text-slate-700 font-medium"
+                                    ? "bg-sky-500/15 border border-sky-500/40 text-white"
+                                    : "border border-transparent hover:bg-slate-800 text-slate-300"
                                 }`}
                               >
-                                <div className="flex items-center space-x-3 min-w-0">
+                                <div className="flex items-center space-x-2.5 min-w-0">
                                   <div
-                                    className="w-8 h-8 rounded-lg flex items-center justify-center font-black text-[11px] shrink-0 text-white shadow-sm"
-                                    style={{ backgroundColor: b.badgeColor || '#2563eb' }}
+                                    className="w-7 h-7 rounded-sm flex items-center justify-center font-mono font-bold text-[10px] shrink-0 text-white"
+                                    style={{ backgroundColor: b.badgeColor || "#0284c7" }}
                                   >
                                     {b.code.split("-")[0]}
                                   </div>
                                   <div className="min-w-0">
-                                    <div className="text-xs font-bold text-slate-900 truncate flex items-center gap-1.5">
-                                      <span>{b.name}</span>
+                                    <div className="text-xs font-semibold text-white truncate">
+                                      {b.name}
                                       {b.managerRole && (
-                                        <span className="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                                          {b.managerRole}
+                                        <span className="ml-1.5 text-[10px] font-normal text-slate-400">
+                                          · {b.managerRole}
                                         </span>
                                       )}
                                     </div>
@@ -893,13 +893,13 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                                 </div>
 
                                 <div className="flex items-center space-x-2 shrink-0 ml-2">
-                                  <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                                  <span className="font-mono text-[10px] text-slate-400">
                                     {b.code}
                                   </span>
                                   {isSelected ? (
-                                    <Check className="w-4 h-4 text-blue-600" />
+                                    <Check className="w-3.5 h-3.5 text-sky-400" />
                                   ) : (
-                                    <div className="w-4 h-4" />
+                                    <div className="w-3.5 h-3.5" />
                                   )}
                                 </div>
                               </button>
@@ -911,9 +911,9 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    <label className="block text-[10px] font-semibold text-slate-400 uppercase tracking-[0.06em] mb-1">
                       Requester Name
                     </label>
                     <input
@@ -922,25 +922,20 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                       value={requesterName}
                       onChange={(e) => setRequesterName(e.target.value)}
                       placeholder="Full Name"
-                      className="w-full p-3 border rounded-2xl text-xs sm:text-sm text-slate-800 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+                      className="w-full px-3 py-2 border border-slate-700/80 rounded-sm text-xs text-slate-100 placeholder:text-slate-600 bg-slate-950 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
                     />
                   </div>
 
                   <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                        Role / Position
-                      </label>
-                      <span className="text-[10px] font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">
-                        Official Designation
-                      </span>
-                    </div>
+                    <label className="block text-[10px] font-semibold text-slate-400 uppercase tracking-[0.06em] mb-1">
+                      Role / Position
+                    </label>
                     <div className="relative">
                       <select
                         required
                         value={requesterRole}
                         onChange={(e) => setRequesterRole(e.target.value)}
-                        className="w-full p-3 border rounded-2xl text-xs sm:text-sm font-semibold text-slate-800 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer appearance-none pr-10"
+                        className="w-full px-3 py-2 border border-slate-700/80 rounded-sm text-xs font-medium text-slate-100 bg-slate-950 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none cursor-pointer appearance-none pr-8"
                       >
                         <option value="" disabled>Select Role / Position</option>
                         {COMPANY_ROLES.map((role) => (
@@ -949,15 +944,15 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                           </option>
                         ))}
                       </select>
-                      <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-500">
-                        <ChevronDown className="w-4 h-4" />
+                      <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-500">
+                        <ChevronDown className="w-3.5 h-3.5" />
                       </div>
                     </div>
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  <label className="block text-[10px] font-semibold text-slate-400 uppercase tracking-[0.06em] mb-1">
                     Branch Email Address
                   </label>
                   <input
@@ -966,12 +961,12 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                     value={requesterEmail}
                     onChange={(e) => setRequesterEmail(e.target.value)}
                     placeholder="branch@gelvinc.com"
-                    className="w-full p-3 border rounded-2xl text-xs sm:text-sm text-slate-800 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+                    className="w-full px-3 py-2 border border-slate-700/80 rounded-sm text-xs text-slate-100 placeholder:text-slate-600 bg-slate-950 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  <label className="block text-[10px] font-semibold text-slate-400 uppercase tracking-[0.06em] mb-1">
                     Required By Date
                   </label>
                   <input
@@ -979,84 +974,86 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                     required
                     value={requiredByDate}
                     onChange={(e) => setRequiredByDate(e.target.value)}
-                    className="w-full p-3 border rounded-2xl text-xs sm:text-sm font-medium text-slate-800 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+                    className="w-full px-3 py-2 border border-slate-700/80 rounded-sm text-xs font-mono text-slate-100 bg-slate-950 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Project Purpose &amp; Special Remarks
+                  <label className="block text-[10px] font-semibold text-slate-400 uppercase tracking-[0.06em] mb-1">
+                    Project Purpose &amp; Remarks
                   </label>
                   <textarea
                     rows={3}
                     value={purpose}
                     onChange={(e) => setPurpose(e.target.value)}
-                    placeholder="Describe client order reference, store campaign, or reason for stock request..."
-                    className="w-full p-3 border rounded-2xl text-xs sm:text-sm text-slate-800 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+                    placeholder="Client order reference, store campaign, or reason for stock request..."
+                    className="w-full px-3 py-2 border border-slate-700/80 rounded-sm text-xs text-slate-100 placeholder:text-slate-600 bg-slate-950 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
                   />
                 </div>
               </div>
             </div>
 
             {/* Right Column: Item Selector & Cart */}
-            <div className="lg:col-span-7 space-y-6">
+            <div className="lg:col-span-7 space-y-5">
               {/* Material Selection Card */}
-              <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4">
+              <div className="bg-slate-900 p-5 rounded-sm border border-slate-800 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
                   <div className="flex items-center space-x-2">
-                    <PackageCheck className="w-5 h-5 text-indigo-600" />
-                    <h2 className="text-base font-bold text-slate-900">2. Add Materials &amp; Supplies to Requisition</h2>
+                    <PackageCheck className="w-4 h-4 text-sky-400" />
+                    <h2 className="text-xs font-bold uppercase tracking-[0.07em] text-slate-100">
+                      2. Add Materials &amp; Supplies
+                    </h2>
                   </div>
 
                   {/* Mode Toggle Buttons */}
-                  <div className="flex items-center bg-slate-100 p-1 rounded-xl text-xs">
+                  <div className="flex items-center bg-slate-950 border border-slate-800 p-0.5 rounded-sm text-[11px]">
                     <button
                       type="button"
                       onClick={() => setItemSelectionMode("database")}
-                      className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center space-x-1.5 ${
+                      className={`px-2.5 py-1 rounded-sm font-semibold uppercase tracking-[0.04em] transition-colors flex items-center space-x-1.5 whitespace-nowrap ${
                         itemSelectionMode === "database"
-                          ? "bg-white text-indigo-700 shadow-xs"
-                          : "text-slate-600 hover:text-slate-900"
+                          ? "bg-sky-600 text-white"
+                          : "text-slate-400 hover:text-slate-200"
                       }`}
                     >
-                      <Package className="w-3.5 h-3.5" />
-                      <span>HQ Database Catalog</span>
+                      <Package className="w-3 h-3" />
+                      <span>Catalog</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setItemSelectionMode("custom")}
-                      className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center space-x-1.5 ${
+                      className={`px-2.5 py-1 rounded-sm font-semibold uppercase tracking-[0.04em] transition-colors flex items-center space-x-1.5 whitespace-nowrap ${
                         itemSelectionMode === "custom"
-                          ? "bg-indigo-600 text-white shadow-xs"
-                          : "text-slate-600 hover:text-indigo-600"
+                          ? "bg-sky-600 text-white"
+                          : "text-slate-400 hover:text-slate-200"
                       }`}
                     >
-                      <PlusCircle className="w-3.5 h-3.5" />
-                      <span>+ Custom / Any Item</span>
+                      <PlusCircle className="w-3 h-3" />
+                      <span>Custom Item</span>
                     </button>
                   </div>
                 </div>
 
                 {/* MODE 1: FROM HQ DATABASE */}
                 {itemSelectionMode === "database" && (
-                  <div className="space-y-4">
+                  <div className="space-y-3.5">
                     {/* Live Catalog Search & Filter Controls */}
-                    <div className="bg-indigo-50/50 p-3 rounded-2xl border border-indigo-100/80 space-y-2.5">
-                      <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
+                    <div className="bg-slate-950 p-3 rounded-sm border border-slate-800 space-y-2.5">
+                      <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
                         <div className="relative flex-1">
-                          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-indigo-500" />
+                          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                           <input
                             type="text"
                             value={catalogSearch}
                             onChange={(e) => setCatalogSearch(e.target.value)}
-                            placeholder="Search catalog materials by name, SKU, brand, dimensions..."
-                            className="w-full pl-9 pr-8 py-2 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 bg-white placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none shadow-xs"
+                            placeholder="Search catalog by name, SKU, brand, dimensions..."
+                            className="w-full pl-8 pr-7 py-2 border border-slate-700/80 rounded-sm text-xs text-slate-100 bg-slate-900 placeholder:text-slate-600 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
                           />
                           {catalogSearch && (
                             <button
                               type="button"
                               onClick={() => setCatalogSearch("")}
-                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs font-bold w-4 h-4 rounded-full flex items-center justify-center bg-slate-100 hover:bg-slate-200"
+                              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-[10px] w-4 h-4 rounded-sm flex items-center justify-center bg-slate-800"
                               title="Clear search"
                             >
                               ✕
@@ -1065,11 +1062,11 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                         </div>
 
                         <div className="flex items-center space-x-2 shrink-0">
-                          <label className="text-[11px] font-bold text-slate-600">Category:</label>
+                          <label className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500">Category:</label>
                           <select
                             value={catalogCategoryFilter}
                             onChange={(e) => setCatalogCategoryFilter(e.target.value)}
-                            className="py-2 px-3 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 bg-white focus:ring-2 focus:ring-indigo-500 outline-none shadow-xs"
+                            className="py-2 px-2.5 border border-slate-700/80 rounded-sm text-xs text-slate-100 bg-slate-900 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
                           >
                             {availableCategories.map((cat) => (
                               <option key={cat} value={cat}>
@@ -1080,10 +1077,10 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between text-[11px] text-slate-500 px-1">
+                      <div className="flex items-center justify-between text-[11px] text-slate-500 px-0.5 tabular-nums">
                         <span>
-                          Showing <strong className="text-slate-800">{filteredCatalogItems.length}</strong> of {items.length} materials
-                          {catalogSearch && <span> matching &ldquo;<strong className="text-indigo-700">{catalogSearch}</strong>&rdquo;</span>}
+                          Showing <strong className="text-slate-200">{filteredCatalogItems.length}</strong> of {items.length} materials
+                          {catalogSearch && <span> matching &ldquo;<strong className="text-sky-400">{catalogSearch}</strong>&rdquo;</span>}
                         </span>
                         {(catalogSearch || catalogCategoryFilter !== "All") && (
                           <button
@@ -1092,7 +1089,7 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                               setCatalogSearch("");
                               setCatalogCategoryFilter("All");
                             }}
-                            className="text-indigo-600 hover:text-indigo-800 font-bold hover:underline"
+                            className="text-sky-400 hover:text-sky-300 font-semibold hover:underline"
                           >
                             Reset filters
                           </button>
@@ -1100,13 +1097,13 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-slate-950 p-3.5 rounded-sm border border-slate-800">
                       <div className="sm:col-span-5 space-y-1">
-                        <label className="block text-xs font-bold text-slate-700 flex items-center justify-between">
-                          <span>Choose HQ Material Item</span>
+                        <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400 flex items-center justify-between">
+                          <span>HQ Material Item</span>
                           {filteredCatalogItems.length > 0 && (
-                            <span className="text-[10px] text-indigo-600 font-bold font-mono">
-                              ({filteredCatalogItems.length} available)
+                            <span className="text-[10px] text-sky-400 font-mono tabular-nums">
+                              {filteredCatalogItems.length} avail
                             </span>
                           )}
                         </label>
@@ -1114,7 +1111,7 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                           value={selectedItemId}
                           onChange={(e) => setSelectedItemId(e.target.value)}
                           disabled={filteredCatalogItems.length === 0}
-                          className="w-full p-2.5 border rounded-xl text-xs font-medium text-slate-800 bg-white focus:ring-2 focus:ring-indigo-500 outline-none disabled:bg-slate-100 disabled:text-slate-400"
+                          className="w-full p-2 border border-slate-700/80 rounded-sm text-xs text-slate-100 bg-slate-900 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none disabled:opacity-50"
                         >
                           {filteredCatalogItems.length === 0 ? (
                             <option value="">No materials match current search</option>
@@ -1129,25 +1126,25 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                       </div>
 
                       <div className="sm:col-span-3 space-y-1">
-                        <label className="block text-xs font-bold text-slate-700">Item Priority</label>
+                        <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">Priority</label>
                         <select
                           value={dbItemPriority}
                           onChange={(e: any) => setDbItemPriority(e.target.value)}
-                          className="w-full p-2.5 border rounded-xl text-xs font-bold text-slate-800 bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+                          className="w-full p-2 border border-slate-700/80 rounded-sm text-xs text-slate-100 bg-slate-900 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
                         >
-                          <option value="Normal">🟢 Normal Restock</option>
-                          <option value="High Priority">🔥 High Priority</option>
-                          <option value="Emergency Restock">🚨 Emergency</option>
+                          <option value="Normal">Normal Restock</option>
+                          <option value="High Priority">High Priority</option>
+                          <option value="Emergency Restock">Emergency</option>
                         </select>
                       </div>
 
                       <div className="sm:col-span-2 space-y-1">
-                        <label className="block text-xs font-bold text-slate-700">Req. Qty</label>
+                        <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">Qty</label>
                         <div className="flex items-center space-x-1">
                           <button
                             type="button"
                             onClick={() => setRequestQty(Math.max(1, requestQty - 1))}
-                            className="w-7 h-8 rounded-lg bg-slate-200 text-slate-800 font-bold hover:bg-slate-300 flex items-center justify-center text-sm"
+                            className="w-7 h-8 rounded-sm bg-slate-800 border border-slate-700 text-slate-200 font-bold hover:bg-slate-700 flex items-center justify-center text-xs"
                           >
                             -
                           </button>
@@ -1156,12 +1153,12 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                             min={1}
                             value={requestQty}
                             onChange={(e) => setRequestQty(Math.max(1, parseInt(e.target.value) || 1))}
-                            className="w-12 text-center p-1.5 border rounded-lg text-xs font-bold text-slate-800 bg-white"
+                            className="w-11 text-center p-1.5 border border-slate-700/80 rounded-sm text-xs font-mono font-bold text-slate-100 bg-slate-900 tabular-nums"
                           />
                           <button
                             type="button"
                             onClick={() => setRequestQty(requestQty + 1)}
-                            className="w-7 h-8 rounded-lg bg-slate-200 text-slate-800 font-bold hover:bg-slate-300 flex items-center justify-center text-sm"
+                            className="w-7 h-8 rounded-sm bg-slate-800 border border-slate-700 text-slate-200 font-bold hover:bg-slate-700 flex items-center justify-center text-xs"
                           >
                             +
                           </button>
@@ -1173,27 +1170,27 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                           type="button"
                           onClick={handleAddItemToCart}
                           disabled={!selectedItemId || filteredCatalogItems.length === 0}
-                          className="w-full py-2.5 px-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-xs rounded-xl shadow-sm flex items-center justify-center space-x-1 transition-all"
+                          className="w-full py-2 px-3 bg-sky-600 hover:bg-sky-500 disabled:bg-slate-800 disabled:text-slate-600 disabled:cursor-not-allowed text-white font-semibold uppercase tracking-[0.04em] text-[11px] rounded-sm flex items-center justify-center space-x-1 transition-colors"
                         >
-                          <Plus className="w-4 h-4" />
-                          <span>Add Item</span>
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add</span>
                         </button>
                       </div>
                     </div>
 
                     {filteredCatalogItems.length === 0 && (
-                      <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-center justify-between">
+                      <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-sm text-xs text-amber-200 flex items-center justify-between gap-2">
                         <div className="flex items-center space-x-2">
-                          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
                           <span>No catalog items match &ldquo;<strong>{catalogSearch}</strong>&rdquo;.</span>
                         </div>
                         <button
                           type="button"
                           onClick={() => setItemSelectionMode("custom")}
-                          className="text-xs font-bold text-indigo-700 hover:text-indigo-900 underline flex items-center space-x-1"
+                          className="text-[11px] font-semibold text-sky-400 hover:text-sky-300 underline flex items-center space-x-1 whitespace-nowrap"
                         >
                           <PlusCircle className="w-3.5 h-3.5" />
-                          <span>Switch to Custom Requisition</span>
+                          <span>Use Custom Item</span>
                         </button>
                       </div>
                     )}
@@ -1203,15 +1200,22 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                       const sel = items.find((i) => i.id === selectedItemId);
                       if (!sel) return null;
                       return (
-                        <div className="text-xs text-slate-600 bg-indigo-50/50 border border-indigo-100 p-3.5 rounded-2xl flex flex-wrap gap-x-6 gap-y-1.5 items-center">
+                        <div className="text-[11px] text-slate-400 bg-slate-950 border border-slate-800 px-3.5 py-2.5 rounded-sm flex flex-wrap gap-x-3 gap-y-1 items-center">
                           {sel.brand && (
-                            <div><strong>Brand:</strong> <span className="font-bold text-slate-900 bg-white px-2 py-0.5 rounded border border-indigo-200">{sel.brand}</span></div>
+                            <>
+                              <span>Brand: <strong className="text-slate-200">{sel.brand}</strong></span>
+                              <span className="text-slate-700">·</span>
+                            </>
                           )}
                           {sel.sku && (
-                            <div><strong>SKU:</strong> <span className="font-mono font-bold text-amber-900 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">{sel.sku}</span></div>
+                            <>
+                              <span>SKU: <strong className="font-mono text-amber-400">{sel.sku}</strong></span>
+                              <span className="text-slate-700">·</span>
+                            </>
                           )}
-                          <div><strong>Category:</strong> {sel.category}</div>
-                          <div><strong>Available HQ Stock:</strong> <span className={sel.stock > 0 ? "text-emerald-700 font-bold" : "text-red-600 font-bold"}>{sel.stock}</span></div>
+                          <span>Category: <strong className="text-slate-200">{sel.category}</strong></span>
+                          <span className="text-slate-700">·</span>
+                          <span className="tabular-nums">HQ Stock: <strong className={sel.stock > 0 ? "text-emerald-400 font-mono" : "text-rose-400 font-mono"}>{sel.stock}</strong></span>
                         </div>
                       );
                     })()}
@@ -1220,46 +1224,43 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
 
                 {/* MODE 2: CUSTOM / ANY ITEM (UNRESTRICTED FREEDOM) */}
                 {itemSelectionMode === "custom" && (
-                  <div className="space-y-4 bg-gradient-to-br from-indigo-50/70 via-blue-50/40 to-slate-50 p-5 rounded-2xl border border-indigo-200/80">
-                    <div className="flex items-start space-x-2 text-xs text-indigo-900 bg-white/90 p-3 rounded-xl border border-indigo-100">
-                      <Sparkles className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                  <div className="space-y-3.5 bg-slate-950 p-4 rounded-sm border border-slate-800">
+                    <div className="flex items-start space-x-2 text-[11px] text-slate-300 bg-slate-900 p-2.5 rounded-sm border border-slate-800">
+                      <Sparkles className="w-3.5 h-3.5 text-sky-400 shrink-0 mt-0.5" />
                       <div>
-                        <span className="font-bold">Custom Requisition Freedom:</span> Enter any printing media, inks, specialty films, spare parts, hardware, or customized roll dimensions without database limitations.
+                        <strong className="text-white">Custom Requisition:</strong> Enter any printing media, inks, specialty films, spare parts, or custom roll dimensions without catalog restrictions.
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-                      {/* Custom Item Title */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
                       <div className="sm:col-span-2 lg:col-span-2 space-y-1">
-                        <label className="block font-bold text-slate-700">Item / Material Name *</label>
+                        <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">Item / Material Name *</label>
                         <input
                           type="text"
                           value={customTitle}
                           onChange={(e) => setCustomTitle(e.target.value)}
-                          placeholder="e.g. Eco-Solvent Cyan Ink (1L Bottle), 3.2m Seamless Frontlit..."
-                          className="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-indigo-500 outline-none"
+                          placeholder="e.g. Eco-Solvent Cyan Ink (1L Bottle), 3.2m Frontlit..."
+                          className="w-full p-2 bg-slate-900 border border-slate-700/80 rounded-sm text-xs text-slate-100 placeholder:text-slate-600 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
                         />
                       </div>
 
-                      {/* Custom Brand */}
                       <div className="space-y-1">
-                        <label className="block font-bold text-slate-700">Brand / Manufacturer</label>
+                        <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">Brand</label>
                         <input
                           type="text"
                           value={customBrand}
                           onChange={(e) => setCustomBrand(e.target.value)}
-                          placeholder="e.g. Roland, Mimaki, 3M, Avery, Starflex"
-                          className="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none"
+                          placeholder="e.g. Roland, 3M, Starflex"
+                          className="w-full p-2 bg-slate-900 border border-slate-700/80 rounded-sm text-xs text-slate-100 placeholder:text-slate-600 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
                         />
                       </div>
 
-                      {/* Custom Category */}
                       <div className="space-y-1">
-                        <label className="block font-bold text-slate-700">Category</label>
+                        <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">Category</label>
                         <select
                           value={customCategory}
                           onChange={(e) => setCustomCategory(e.target.value as any)}
-                          className="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none"
+                          className="w-full p-2 bg-slate-900 border border-slate-700/80 rounded-sm text-xs text-slate-100 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
                         >
                           <option value="Tarpaulin">Tarpaulin</option>
                           <option value="Panaflex">Panaflex</option>
@@ -1274,54 +1275,47 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                         </select>
                       </div>
 
-                      {/* Custom Priority */}
                       <div className="space-y-1">
-                        <label className="block font-bold text-slate-700">Item Priority</label>
+                        <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">Priority</label>
                         <select
                           value={customItemPriority}
                           onChange={(e: any) => setCustomItemPriority(e.target.value)}
-                          className="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:ring-2 focus:ring-indigo-500 outline-none"
+                          className="w-full p-2 bg-slate-900 border border-slate-700/80 rounded-sm text-xs text-slate-100 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
                         >
-                          <option value="Normal">🟢 Normal Restock</option>
-                          <option value="High Priority">🔥 High Priority</option>
-                          <option value="Emergency Restock">🚨 Emergency</option>
+                          <option value="Normal">Normal Restock</option>
+                          <option value="High Priority">High Priority</option>
+                          <option value="Emergency Restock">Emergency</option>
                         </select>
                       </div>
 
-                      {/* Custom SKU / Part No */}
                       <div className="space-y-1">
-                        <label className="block font-bold text-slate-700 flex items-center justify-between">
-                          <span>Item Code / SKU</span>
-                          <span className="text-[10px] text-slate-400 font-normal">Optional</span>
-                        </label>
+                        <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">Item Code / SKU</label>
                         <input
                           type="text"
                           value={customSku}
                           onChange={(e) => setCustomSku(e.target.value)}
-                          placeholder="e.g. INK-CY-01, MAT-CUST-99"
-                          className="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-xs font-mono font-bold uppercase tracking-wider text-slate-900 focus:ring-2 focus:ring-indigo-500 outline-none"
+                          placeholder="e.g. INK-CY-01"
+                          className="w-full p-2 bg-slate-900 border border-slate-700/80 rounded-sm text-xs font-mono uppercase tracking-wider text-amber-300 placeholder:text-slate-600 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
                         />
                       </div>
 
-                      {/* Custom Dimensions / Specs */}
                       <div className="space-y-1">
-                        <label className="block font-bold text-slate-700">Dimensions / Specs</label>
+                        <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">Dimensions / Specs</label>
                         <input
                           type="text"
                           value={customDimensions}
                           onChange={(e) => setCustomDimensions(e.target.value)}
-                          placeholder="e.g. 1000ml Bottle, 3.2m x 50m, 80 microns"
-                          className="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none"
+                          placeholder="e.g. 1000ml, 3.2m x 50m"
+                          className="w-full p-2 bg-slate-900 border border-slate-700/80 rounded-sm text-xs text-slate-100 placeholder:text-slate-600 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
                         />
                       </div>
 
-                      {/* Unit Type */}
                       <div className="space-y-1">
-                        <label className="block font-bold text-slate-700">Unit Type</label>
+                        <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">Unit Type</label>
                         <select
                           value={customUnit}
                           onChange={(e) => setCustomUnit(e.target.value)}
-                          className="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none"
+                          className="w-full p-2 bg-slate-900 border border-slate-700/80 rounded-sm text-xs text-slate-100 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
                         >
                           <option value="Rolls">Rolls</option>
                           <option value="Liters">Liters</option>
@@ -1335,14 +1329,13 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                         </select>
                       </div>
 
-                      {/* Quantity Stepper */}
                       <div className="space-y-1">
-                        <label className="block font-bold text-slate-700">Quantity Needed</label>
-                        <div className="flex items-center space-x-2">
+                        <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">Quantity</label>
+                        <div className="flex items-center space-x-1">
                           <button
                             type="button"
                             onClick={() => setCustomQty(Math.max(1, customQty - 1))}
-                            className="w-9 h-9 rounded-lg bg-slate-200 text-slate-800 font-bold hover:bg-slate-300 flex items-center justify-center text-sm"
+                            className="w-8 h-8 rounded-sm bg-slate-800 border border-slate-700 text-slate-200 font-bold hover:bg-slate-700 flex items-center justify-center text-xs"
                           >
                             -
                           </button>
@@ -1351,39 +1344,38 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                             min={1}
                             value={customQty}
                             onChange={(e) => setCustomQty(Math.max(1, parseInt(e.target.value) || 1))}
-                            className="w-16 text-center p-2 border rounded-lg text-xs font-bold text-slate-800 bg-white"
+                            className="w-14 text-center p-1.5 border border-slate-700/80 rounded-sm text-xs font-mono font-bold text-slate-100 bg-slate-900 tabular-nums"
                           />
                           <button
                             type="button"
                             onClick={() => setCustomQty(customQty + 1)}
-                            className="w-9 h-9 rounded-lg bg-slate-200 text-slate-800 font-bold hover:bg-slate-300 flex items-center justify-center text-sm"
+                            className="w-8 h-8 rounded-sm bg-slate-800 border border-slate-700 text-slate-200 font-bold hover:bg-slate-700 flex items-center justify-center text-xs"
                           >
                             +
                           </button>
                         </div>
                       </div>
 
-                      {/* Specific Notes */}
                       <div className="space-y-1 sm:col-span-2 lg:col-span-2">
-                        <label className="block font-bold text-slate-700">Item Notes / Remarks</label>
+                        <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">Notes / Remarks</label>
                         <input
                           type="text"
                           value={customNotes}
                           onChange={(e) => setCustomNotes(e.target.value)}
                           placeholder="e.g. Required for high-speed solvent printer"
-                          className="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none"
+                          className="w-full p-2 bg-slate-900 border border-slate-700/80 rounded-sm text-xs text-slate-100 placeholder:text-slate-600 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
                         />
                       </div>
                     </div>
 
-                    <div className="pt-2 flex justify-end">
+                    <div className="pt-1 flex justify-end">
                       <button
                         type="button"
                         onClick={handleAddCustomItemToCart}
-                        className="py-2.5 px-5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-md flex items-center space-x-2 transition-all"
+                        className="py-2 px-4 bg-sky-600 hover:bg-sky-500 text-white font-semibold uppercase tracking-[0.05em] text-[11px] rounded-sm flex items-center space-x-1.5 transition-colors"
                       >
-                        <PlusCircle className="w-4 h-4" />
-                        <span>Add Custom Item to Order</span>
+                        <PlusCircle className="w-3.5 h-3.5" />
+                        <span>Add Custom Item</span>
                       </button>
                     </div>
                   </div>
@@ -1391,19 +1383,19 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
               </div>
 
               {/* Cart / Line Items Table */}
-              <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm space-y-4">
-                <div className="flex items-center justify-between border-b pb-4">
+              <div className="bg-slate-900 p-5 rounded-sm border border-slate-800 space-y-3.5">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                   <div className="flex items-center space-x-2">
-                    <ShoppingBag className="w-5 h-5 text-amber-600" />
-                    <h2 className="text-base font-bold text-slate-900">
-                      3. Requisition Order List ({requestCart.length} item line(s))
+                    <ShoppingBag className="w-4 h-4 text-amber-400" />
+                    <h2 className="text-xs font-bold uppercase tracking-[0.07em] text-slate-100 tabular-nums">
+                      3. Requisition List ({requestCart.length})
                     </h2>
                   </div>
                   {requestCart.length > 0 && (
                     <button
                       type="button"
                       onClick={() => setRequestCart([])}
-                      className="text-xs text-red-600 hover:text-red-800 font-semibold"
+                      className="text-[10px] font-mono uppercase tracking-[0.05em] text-rose-400 hover:text-rose-300"
                     >
                       Clear List
                     </button>
@@ -1411,32 +1403,25 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                 </div>
 
                 {requestCart.length === 0 ? (
-                  <div className="p-8 text-center border-2 border-dashed border-slate-200 rounded-2xl text-slate-400 text-xs space-y-2">
-                    <Layers className="w-8 h-8 mx-auto text-slate-300" />
-                    <div>No materials added to requisition list yet.</div>
-                    <p className="text-[11px] text-slate-400">Select items from the catalog or click "+ Custom / Any Item" to add unrestricted materials.</p>
+                  <div className="p-7 text-center border border-dashed border-slate-700 rounded-sm text-slate-500 text-xs space-y-1.5 bg-slate-950/50">
+                    <Layers className="w-6 h-6 mx-auto text-slate-600" />
+                    <div>No materials added yet.</div>
+                    <p className="text-[11px] text-slate-600">Select items from the catalog or switch to Custom Item.</p>
                   </div>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="divide-y divide-slate-800 border border-slate-800 rounded-sm bg-slate-950">
                     {requestCart.map((cartItem, idx) => (
                       <div
                         key={idx}
-                        className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
-                          cartItem.isCustom
-                            ? "bg-indigo-50/40 border-indigo-200"
-                            : "bg-slate-50 border-slate-200"
-                        }`}
+                        className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                       >
-                        <div className="space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             {cartItem.isCustom && (
-                              <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white font-extrabold text-[10px] flex items-center space-x-1">
-                                <Sparkles className="w-3 h-3" />
-                                <span>Custom Request</span>
+                              <span className="text-[10px] font-mono uppercase tracking-[0.04em] text-sky-400 font-bold">
+                                Custom
                               </span>
                             )}
-
-                            {/* Item Priority Selector */}
                             <select
                               value={cartItem.priority || "Normal"}
                               onChange={(e) => {
@@ -1444,57 +1429,56 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                                 updated[idx].priority = e.target.value as any;
                                 setRequestCart(updated);
                               }}
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border outline-none cursor-pointer transition-colors ${
+                              className={`px-1.5 py-0.5 rounded-sm text-[10px] font-mono font-semibold border outline-none cursor-pointer bg-slate-900 ${
                                 (cartItem.priority || "Normal") === "Emergency Restock"
-                                  ? "bg-rose-100 text-rose-800 border-rose-300"
+                                  ? "text-rose-400 border-rose-500/40"
                                   : (cartItem.priority || "Normal") === "High Priority"
-                                  ? "bg-amber-100 text-amber-900 border-amber-300"
-                                  : "bg-emerald-100 text-emerald-800 border-emerald-300"
+                                  ? "text-amber-400 border-amber-500/40"
+                                  : "text-emerald-400 border-emerald-500/40"
                               }`}
                               title="Set priority for this specific item"
                             >
-                              <option value="Normal">🟢 Normal Restock</option>
-                              <option value="High Priority">🔥 High Priority</option>
-                              <option value="Emergency Restock">🚨 Emergency</option>
+                              <option value="Normal">Normal</option>
+                              <option value="High Priority">High Priority</option>
+                              <option value="Emergency Restock">Emergency</option>
                             </select>
-
-                            <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold text-[10px]">
-                              {cartItem.category}
-                            </span>
+                            <span className="text-[10px] font-mono text-slate-400">{cartItem.category}</span>
                             {cartItem.brand && (
-                              <span className="px-2 py-0.5 rounded-full bg-slate-200 text-slate-800 font-bold text-[10px]">
-                                Brand: {cartItem.brand}
-                              </span>
+                              <>
+                                <span className="text-slate-700">·</span>
+                                <span className="text-[10px] text-slate-300">{cartItem.brand}</span>
+                              </>
                             )}
                             {cartItem.sku && (
-                              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-mono font-bold text-[10px]">
-                                SKU: {cartItem.sku}
-                              </span>
+                              <>
+                                <span className="text-slate-700">·</span>
+                                <span className="text-[10px] font-mono text-amber-400">{cartItem.sku}</span>
+                              </>
                             )}
                           </div>
 
-                          <div className="font-bold text-slate-900 text-sm">{cartItem.itemTitle}</div>
-                          <div className="text-slate-500 flex flex-wrap items-center gap-x-2">
-                            <span>Specs: <strong>{cartItem.dimensions || cartItem.specs || "Standard"}</strong></span>
+                          <div className="font-semibold text-white text-xs">{cartItem.itemTitle}</div>
+                          <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2">
+                            <span>Specs: <strong className="text-slate-300">{cartItem.dimensions || cartItem.specs || "Standard"}</strong></span>
                             {cartItem.notes && (
                               <>
-                                <span>&bull;</span>
-                                <span className="text-indigo-700 italic">"{cartItem.notes}"</span>
+                                <span className="text-slate-700">·</span>
+                                <span className="text-sky-400/90 italic">&ldquo;{cartItem.notes}&rdquo;</span>
                               </>
                             )}
                           </div>
                         </div>
 
-                        <div className="flex items-center space-x-4">
-                          <div className="bg-white border border-slate-200 px-3 py-1.5 rounded-xl font-bold text-slate-800">
-                            Qty: <span className="text-blue-600">{cartItem.requestedQuantity} {cartItem.unit || "unit(s)"}</span>
+                        <div className="flex items-center space-x-3 shrink-0">
+                          <div className="text-xs font-mono tabular-nums text-slate-400">
+                            Qty: <strong className="text-sky-400">{cartItem.requestedQuantity}</strong> <span className="text-slate-500">{cartItem.unit || "unit(s)"}</span>
                           </div>
                           <button
                             type="button"
                             onClick={() => handleRemoveFromCart(idx)}
-                            className="p-2 text-slate-400 hover:text-red-600 rounded-xl hover:bg-red-50 transition-colors"
+                            className="p-1.5 text-slate-500 hover:text-rose-400 rounded-sm hover:bg-rose-500/10 transition-colors"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
@@ -1503,17 +1487,17 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                 )}
 
                 {/* Final Submit Button */}
-                <div className="pt-4">
+                <div className="pt-2">
                   <button
                     type="submit"
                     disabled={isSubmitting || requestCart.length === 0}
-                    className="w-full py-4 px-6 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-700 hover:to-indigo-800 text-white text-sm font-bold rounded-2xl shadow-lg hover:shadow-indigo-500/25 transition-all disabled:opacity-50 flex items-center justify-center space-x-2"
+                    className="w-full py-2.5 px-5 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold uppercase tracking-[0.06em] rounded-sm transition-colors disabled:opacity-40 flex items-center justify-center space-x-2"
                   >
                     {isSubmitting ? (
                       <span>Submitting Requisition to HQ...</span>
                     ) : (
                       <>
-                        <Send className="w-5 h-5" />
+                        <Send className="w-3.5 h-3.5" />
                         <span>Submit Requisition to Headquarters</span>
                       </>
                     )}
@@ -1527,27 +1511,27 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
 
       {/* TAB 2: HISTORY & TRACKER */}
       {activeTab === "history" && (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* Controls Bar */}
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="bg-slate-900 p-3.5 rounded-sm border border-slate-800 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="relative w-full sm:w-80">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-2.5" />
                 <input
                   type="text"
                   placeholder="Search branch name, ID, or items..."
                   value={historySearch}
                   onChange={(e) => setHistorySearch(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2 bg-slate-50 border rounded-xl text-xs text-slate-800 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="w-full pl-8 pr-3 py-2 bg-slate-950 border border-slate-700/80 rounded-sm text-xs text-slate-100 placeholder:text-slate-600 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
                 />
               </div>
 
               <div className="flex items-center space-x-2 w-full sm:w-auto">
-                <span className="text-xs text-slate-500 font-medium">Status:</span>
+                <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500">Status:</span>
                 <select
                   value={historyFilterStatus}
                   onChange={(e) => setHistoryFilterStatus(e.target.value)}
-                  className="p-2 border rounded-xl text-xs font-semibold text-slate-800 bg-slate-50 focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="p-2 border border-slate-700/80 rounded-sm text-xs text-slate-100 bg-slate-950 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
                 >
                   <option value="All">All Statuses</option>
                   <option value="Pending HQ Review">Pending HQ Review</option>
@@ -1560,44 +1544,42 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
 
             {/* Non-Admin/Manager/CEO Branch Isolation Notice Banner */}
             {!canViewAllRequisitions && (
-              <div className="bg-amber-50/90 border border-amber-200/80 p-3.5 rounded-2xl flex items-center justify-between text-xs text-amber-900">
+              <div className="bg-amber-500/10 border border-amber-500/30 p-3 rounded-sm flex items-center justify-between gap-3 text-xs text-amber-200">
                 <div className="flex items-center space-x-2.5">
-                  <div className="w-7 h-7 rounded-xl bg-amber-500 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
-                    <ShieldCheck className="w-4 h-4" />
-                  </div>
+                  <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
                   <div>
-                    <div className="font-bold">
+                    <div className="font-bold text-amber-300">
                       {user
-                        ? `Branch Access Restricted: ${userBranch}${userBranchCode ? ` (${userBranchCode})` : ""}`
+                        ? `Branch Scoped: ${userBranch}${userBranchCode ? ` (${userBranchCode})` : ""}`
                         : "Sign In Required to View Branch Requisitions"}
                     </div>
-                    <div className="text-[11px] text-amber-800">
+                    <div className="text-[11px] text-amber-200/80">
                       {user
-                        ? "Showing material requisitions requested by your branch only. All-branch requisition visibility is restricted to Admins, Managers, and the CEO."
-                        : "Each branch can only view its own submitted requisitions. Please sign in with your branch account to track your branch's requests."}
+                        ? "Showing requisitions for your assigned branch only."
+                        : "Sign in with your branch account to track your requests."}
                     </div>
                   </div>
                 </div>
-                <span className="hidden sm:inline-block font-mono text-[10px] bg-amber-200/80 text-amber-950 px-2.5 py-1 rounded-lg font-bold">
-                  {userAccessibleHistory.length} Requisition(s)
+                <span className="hidden sm:inline-block font-mono text-[10px] text-amber-300 tabular-nums shrink-0">
+                  {userAccessibleHistory.length} req
                 </span>
               </div>
             )}
 
             {/* Branch Filter Chips */}
             {canViewAllRequisitions ? (
-              <div className="flex items-center space-x-2 overflow-x-auto pt-1 pb-1">
-                <span className="text-xs text-slate-500 font-bold uppercase tracking-wider shrink-0">Branch:</span>
+              <div className="flex items-center gap-1.5 overflow-x-auto pt-1 pb-0.5">
+                <span className="text-[10px] text-slate-500 font-semibold uppercase tracking-[0.06em] shrink-0 mr-1">Branch:</span>
                 <button
                   type="button"
                   onClick={() => setHistoryFilterBranch("All")}
-                  className={`px-3 py-1 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                  className={`px-2.5 py-1 rounded-sm text-[11px] font-semibold transition-colors shrink-0 border tabular-nums ${
                     historyFilterBranch === "All"
-                      ? "bg-blue-600 text-white shadow-sm"
-                      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                      ? "bg-sky-600 border-sky-500 text-white"
+                      : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-800"
                   }`}
                 >
-                  All 5 Branches ({history.length})
+                  All ({history.length})
                 </button>
                 {BRANCH_LIST.map((b) => {
                   const count = history.filter((h) => h.branchName === b.name || h.branchCode === b.code).length;
@@ -1607,44 +1589,39 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                       key={b.code}
                       type="button"
                       onClick={() => setHistoryFilterBranch(b.name)}
-                      className={`px-3 py-1 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center space-x-1.5 ${
+                      className={`px-2.5 py-1 rounded-sm text-[11px] font-semibold transition-colors shrink-0 flex items-center space-x-1.5 border tabular-nums ${
                         isSelected
-                          ? "bg-blue-600 text-white shadow-sm"
-                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                          ? "bg-sky-600 border-sky-500 text-white"
+                          : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-800"
                       }`}
                     >
                       <span>{b.name}</span>
-                      <span
-                        className={`text-[10px] px-1.5 py-0.2 rounded-md ${
-                          isSelected ? "bg-white/20 text-white" : "bg-slate-200 text-slate-700"
-                        }`}
-                      >
-                        {count}
-                      </span>
+                      <span className="font-mono text-[10px] opacity-80">{count}</span>
                     </button>
                   );
                 })}
               </div>
             ) : user ? (
-              <div className="flex items-center space-x-2 pt-1 pb-1">
-                <span className="text-xs text-slate-500 font-bold uppercase tracking-wider shrink-0">Your Branch:</span>
-                <div className="px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-xs flex items-center space-x-2">
-                  <Store className="w-3.5 h-3.5" />
-                  <span>{userBranch}{userBranchCode ? ` (${userBranchCode})` : ""}</span>
-                  <span className="text-[10px] px-1.5 py-0.2 rounded-md bg-white/20 text-white">
-                    {userAccessibleHistory.length} Requisitions
-                  </span>
-                </div>
+              <div className="flex items-center space-x-2 pt-0.5 text-[11px] text-slate-400">
+                <span className="uppercase tracking-[0.06em] text-[10px] text-slate-500 font-semibold">Branch:</span>
+                <span className="inline-flex items-center gap-1.5 text-slate-200 font-semibold tabular-nums">
+                  <Store className="w-3.5 h-3.5 text-sky-400" />
+                  {userBranch}{userBranchCode ? ` (${userBranchCode})` : ""}
+                  <span className="text-slate-600">·</span>
+                  <span className="font-mono text-[10px] text-sky-400">{userAccessibleHistory.length} req</span>
+                </span>
               </div>
             ) : null}
           </div>
 
           {/* History List */}
           {isLoadingHistory ? (
-            <div className="p-12 text-center text-slate-500 text-xs font-medium">Loading branch requisitions history...</div>
+            <div className="p-10 text-center text-slate-500 font-mono text-xs uppercase tracking-[0.06em]">
+              Loading branch requisitions...
+            </div>
           ) : filteredHistory.length === 0 ? (
-            <div className="p-12 text-center bg-white rounded-3xl border border-slate-200 text-slate-400 text-xs space-y-2">
-              <FileText className="w-10 h-10 mx-auto text-slate-300" />
+            <div className="p-10 text-center bg-slate-900 rounded-sm border border-slate-800 text-slate-500 text-xs space-y-2">
+              <FileText className="w-8 h-8 mx-auto text-slate-600" />
               <div>
                 {!user && !canViewAllRequisitions
                   ? "Sign in with your branch employee account to view requisitions submitted by your branch."
@@ -1652,7 +1629,7 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
               </div>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-3">
               {filteredHistory.map((req) => {
                 const isApproved = req.status === "Approved & Dispatched";
                 const isDeclined = req.status === "Declined";
@@ -1664,63 +1641,63 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                 return (
                   <div
                     key={req.id}
-                    className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow space-y-4"
+                    className="bg-slate-900 p-4 rounded-sm border border-slate-800 space-y-3.5"
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-slate-800 pb-3">
                       <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-extrabold text-slate-900 text-base">{req.id}</span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-extrabold">
-                            {req.branchName} ({req.branchCode})
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="font-mono font-bold text-white text-sm">{req.id}</span>
+                          <span className="text-slate-600">·</span>
+                          <span className="text-[11px] font-semibold text-slate-300">
+                            {req.branchName} <span className="font-mono text-slate-500">({req.branchCode})</span>
                           </span>
-
-                          {/* Shipping Status Pill */}
                           {req.shippingStatus && (
-                            <span
-                              className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] flex items-center space-x-1 ${
-                                isShipped
-                                  ? "bg-indigo-100 text-indigo-800 border border-indigo-200"
-                                  : isDelivered
-                                  ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
-                                  : "bg-amber-100 text-amber-800 border border-amber-200"
-                              }`}
-                            >
-                              <Truck className="w-3 h-3 inline mr-1" />
-                              <span>{req.shippingStatus}</span>
-                            </span>
+                            <>
+                              <span className="text-slate-600">·</span>
+                              <span
+                                className={`font-mono text-[10px] inline-flex items-center gap-1 ${
+                                  isShipped
+                                    ? "text-sky-400"
+                                    : isDelivered
+                                    ? "text-emerald-400"
+                                    : "text-amber-400"
+                                }`}
+                              >
+                                <Truck className="w-3 h-3" />
+                                {req.shippingStatus}
+                              </span>
+                            </>
                           )}
                         </div>
-                        <div className="text-xs text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <span>Requester: <strong>{req.requesterName}</strong> ({req.requesterEmail})</span>
-                          <span>&bull;</span>
-                          <span>Date Requested: {new Date(req.createdAt).toLocaleDateString()}</span>
-                          <span>&bull;</span>
-                          <span>Required By: <strong>{req.requiredByDate}</strong></span>
+                        <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span>By <strong className="text-slate-300">{req.requesterName}</strong> ({req.requesterEmail})</span>
+                          <span className="text-slate-700">·</span>
+                          <span className="font-mono">{new Date(req.createdAt).toLocaleDateString()}</span>
+                          <span className="text-slate-700">·</span>
+                          <span>Due: <strong className="font-mono text-slate-300">{req.requiredByDate}</strong></span>
                         </div>
                       </div>
 
-                      <div className="flex items-center space-x-3">
-                        {/* Priority Badge */}
+                      <div className="flex items-center gap-x-3 text-[10px] font-mono uppercase tracking-[0.06em] shrink-0">
                         <span
-                          className={`px-3 py-1 rounded-full text-xs font-bold border ${
+                          className={
                             req.priority === "Emergency Restock"
-                              ? "bg-red-50 text-red-700 border-red-200"
+                              ? "text-rose-400 font-bold"
                               : req.priority === "High Priority"
-                              ? "bg-amber-50 text-amber-800 border-amber-200"
-                              : "bg-blue-50 text-blue-700 border-blue-200"
-                          }`}
+                              ? "text-amber-400 font-bold"
+                              : "text-sky-400"
+                          }
                         >
                           {req.priority}
                         </span>
-
-                        {/* Status Badge */}
+                        <span className="text-slate-700">·</span>
                         <span
-                          className={`px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wide ${
+                          className={`font-bold ${
                             isApproved
-                              ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
+                              ? "text-emerald-400"
                               : isDeclined
-                              ? "bg-red-100 text-red-800 border border-red-300"
-                              : "bg-amber-100 text-amber-900 border border-amber-300"
+                              ? "text-rose-400"
+                              : "text-amber-400"
                           }`}
                         >
                           {req.status}
@@ -1730,39 +1707,39 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
 
                     {/* LIVE DISPATCH & SHIPPING TRACKER BANNER */}
                     {(isApproved || req.shippingStatus || req.courierName) && (
-                      <div className={`p-4 rounded-2xl border flex flex-col md:flex-row md:items-center justify-between gap-3 ${
+                      <div className={`p-3 rounded-sm border flex flex-col md:flex-row md:items-center justify-between gap-2.5 ${
                         isShipped
-                          ? "bg-gradient-to-r from-indigo-50 via-blue-50 to-indigo-50/50 border-indigo-200"
+                          ? "bg-sky-500/10 border-sky-500/30"
                           : isDelivered
-                          ? "bg-emerald-50/60 border-emerald-200"
-                          : "bg-blue-50/50 border-blue-200"
+                          ? "bg-emerald-500/10 border-emerald-500/30"
+                          : "bg-slate-950 border-slate-800"
                       }`}>
-                        <div className="flex items-center space-x-3">
-                          <div className={`w-10 h-10 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-sm ${
-                            isShipped ? "bg-indigo-600" : isDelivered ? "bg-emerald-600" : "bg-blue-600"
+                        <div className="flex items-center space-x-2.5">
+                          <div className={`w-8 h-8 rounded-sm flex items-center justify-center shrink-0 ${
+                            isShipped ? "bg-sky-500/20 text-sky-400" : isDelivered ? "bg-emerald-500/20 text-emerald-400" : "bg-slate-800 text-sky-400"
                           }`}>
-                            <Truck className="w-5 h-5" />
+                            <Truck className="w-4 h-4" />
                           </div>
                           <div>
-                            <div className="font-extrabold text-xs text-slate-900 flex items-center space-x-1.5">
-                              <span>Logistics &amp; Dispatch Status:</span>
-                              <span className={isShipped ? "text-indigo-700 font-bold" : isDelivered ? "text-emerald-700 font-bold" : "text-blue-700 font-bold"}>
+                            <div className="font-bold text-xs text-white flex flex-wrap items-center gap-x-1.5">
+                              <span>Dispatch:</span>
+                              <span className={isShipped ? "text-sky-400" : isDelivered ? "text-emerald-400" : "text-slate-300"}>
                                 {req.shippingStatus || "Approved - Warehouse Preparation"}
                               </span>
                             </div>
-                            <div className="text-[11px] text-slate-600 mt-0.5 flex flex-wrap items-center gap-x-2">
-                              <span>Courier: <strong>{req.courierName || "GELV Logistics Fleet"}</strong></span>
-                              <span>&bull;</span>
-                              <span>Tracking No: <span className="font-mono font-bold text-slate-800">{req.trackingNumber || "Pending Waybill Assignment"}</span></span>
-                              <span>&bull;</span>
-                              <span>ETA: <strong>{req.estimatedDeliveryDate || "In Schedule"}</strong></span>
+                            <div className="text-[11px] text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-2">
+                              <span>Courier: <strong className="text-slate-200">{req.courierName || "GELV Logistics Fleet"}</strong></span>
+                              <span className="text-slate-700">·</span>
+                              <span>Tracking: <span className="font-mono text-amber-300">{req.trackingNumber || "Pending Waybill"}</span></span>
+                              <span className="text-slate-700">·</span>
+                              <span>ETA: <strong className="text-slate-200">{req.estimatedDeliveryDate || "In Schedule"}</strong></span>
                             </div>
                           </div>
                         </div>
 
                         {req.shippedAt && (
-                          <div className="text-[11px] text-indigo-700 bg-white/80 border border-indigo-200 px-3 py-1.5 rounded-xl font-semibold self-start md:self-auto">
-                            Dispatched from HQ: {new Date(req.shippedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                          <div className="text-[10px] font-mono text-sky-300 self-start md:self-auto shrink-0">
+                            Dispatched: {new Date(req.shippedAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                           </div>
                         )}
                       </div>
@@ -1770,14 +1747,12 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
 
                     {/* HQ NOTIFICATIONS & DISPATCH NOTICES ACCORDION */}
                     {notifList.length > 0 && (
-                      <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
-                        <div className="flex items-center justify-between">
+                      <div className="bg-slate-950 border border-slate-800 rounded-sm p-3 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center space-x-2">
-                            <div className="w-6 h-6 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs">
-                              <Bell className="w-3.5 h-3.5" />
-                            </div>
-                            <span className="font-bold text-xs text-slate-900">
-                              HQ Dispatch &amp; Approval Notices ({notifList.length})
+                            <Bell className="w-3.5 h-3.5 text-sky-400" />
+                            <span className="font-semibold text-[11px] uppercase tracking-[0.05em] text-slate-200 tabular-nums">
+                              HQ Notices ({notifList.length})
                             </span>
                           </div>
 
@@ -1789,68 +1764,59 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                                 [req.id]: !prev[req.id],
                               }))
                             }
-                            className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center space-x-1"
+                            className="text-[11px] font-semibold text-sky-400 hover:text-sky-300 flex items-center space-x-1"
                           >
-                            <span>{isExpanded ? "Hide Notice Details" : "View All Notices"}</span>
+                            <span>{isExpanded ? "Hide Details" : "View All"}</span>
                             {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                           </button>
                         </div>
 
-                        {/* Always show latest notification */}
-                        <div className={`p-3 rounded-xl border space-y-1 ${
+                        {/* Latest notification */}
+                        <div className={`p-2.5 rounded-sm border space-y-1 ${
                           notifList[0].type === "Request Declined"
-                            ? "bg-rose-50/70 border-rose-200"
-                            : "bg-white border-blue-100"
+                            ? "bg-rose-500/10 border-rose-500/30"
+                            : "bg-slate-900 border-slate-800"
                         }`}>
-                          <div className="flex items-center justify-between text-[11px]">
-                            <span className={`px-2 py-0.5 rounded font-extrabold text-[10px] ${
-                              notifList[0].type === "Request Declined"
-                                ? "bg-rose-200/80 text-rose-900 border border-rose-300"
-                                : "bg-blue-50 text-blue-700"
-                            }`}>
-                              Latest Notice: {notifList[0].type}
+                          <div className="flex items-center justify-between text-[10px] font-mono">
+                            <span className={notifList[0].type === "Request Declined" ? "text-rose-400 font-bold" : "text-sky-400"}>
+                              {notifList[0].type}
                             </span>
-                            <span className="text-slate-400">
-                              {new Date(notifList[0].timestamp).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                            <span className="text-slate-500">
+                              {new Date(notifList[0].timestamp).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                             </span>
                           </div>
-                          <div className={`font-bold text-xs ${
-                            notifList[0].type === "Request Declined" ? "text-rose-950" : "text-slate-900"
+                          <div className={`font-semibold text-xs ${
+                            notifList[0].type === "Request Declined" ? "text-rose-200" : "text-slate-100"
                           }`}>{notifList[0].title}</div>
-                          <p className={`text-xs whitespace-pre-line leading-relaxed ${
-                            notifList[0].type === "Request Declined" ? "text-rose-800" : "text-slate-600"
+                          <p className={`text-[11px] whitespace-pre-line leading-relaxed ${
+                            notifList[0].type === "Request Declined" ? "text-rose-200/80" : "text-slate-400"
                           }`}>
                             {notifList[0].message}
                           </p>
-                          <div className="text-[10px] text-slate-400 pt-0.5">
-                            From: {notifList[0].sentBy} &bull; To: {notifList[0].recipientEmail}
+                          <div className="text-[10px] font-mono text-slate-500 pt-0.5">
+                            From: {notifList[0].sentBy} · To: {notifList[0].recipientEmail}
                           </div>
                         </div>
 
-                        {/* Expanded historical notices */}
                         {isExpanded && notifList.length > 1 && (
-                          <div className="space-y-2 pt-1 border-t border-slate-200">
+                          <div className="space-y-1.5 pt-2 border-t border-slate-800">
                             {notifList.slice(1).map((notif) => (
-                              <div key={notif.id} className={`p-3 rounded-xl border space-y-1 text-xs ${
+                              <div key={notif.id} className={`p-2.5 rounded-sm border space-y-1 text-[11px] ${
                                 notif.type === "Request Declined"
-                                  ? "bg-rose-50/50 border-rose-200"
-                                  : "bg-white/80 border-slate-200"
+                                  ? "bg-rose-500/10 border-rose-500/30"
+                                  : "bg-slate-900 border-slate-800"
                               }`}>
-                                <div className="flex items-center justify-between text-[11px]">
-                                  <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${
-                                    notif.type === "Request Declined"
-                                      ? "bg-rose-100 text-rose-800 border border-rose-200"
-                                      : "bg-slate-100 text-slate-700"
-                                  }`}>
+                                <div className="flex items-center justify-between text-[10px] font-mono">
+                                  <span className={notif.type === "Request Declined" ? "text-rose-400 font-bold" : "text-slate-400"}>
                                     {notif.type}
                                   </span>
-                                  <span className="text-slate-400">
-                                    {new Date(notif.timestamp).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                  <span className="text-slate-500">
+                                    {new Date(notif.timestamp).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                                   </span>
                                 </div>
-                                <div className="font-bold text-slate-800">{notif.title}</div>
-                                <p className="text-slate-600 whitespace-pre-line leading-relaxed">{notif.message}</p>
-                                <div className="text-[10px] text-slate-400">
+                                <div className="font-semibold text-slate-200">{notif.title}</div>
+                                <p className="text-slate-400 whitespace-pre-line leading-relaxed">{notif.message}</p>
+                                <div className="text-[10px] font-mono text-slate-500">
                                   From: {notif.sentBy}
                                 </div>
                               </div>
@@ -1861,45 +1827,55 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                     )}
 
                     {/* Requisition Items Table */}
-                    <div className="space-y-2">
-                      <div className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                        Material Items Requested ({req.items.length})
+                    <div className="space-y-1.5">
+                      <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-[0.06em] tabular-nums">
+                        Material Items ({req.items.length})
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                         {req.items.map((item, i) => (
-                          <div key={i} className={`p-3 rounded-2xl border text-xs flex justify-between items-center ${item.isCustom ? "bg-indigo-50/50 border-indigo-200" : "bg-slate-50 border-slate-100"}`}>
-                            <div className="space-y-1">
-                              <div className="flex flex-wrap items-center gap-1.5">
+                          <div key={i} className="p-2.5 rounded-sm border border-slate-800 bg-slate-950 text-xs flex justify-between items-center gap-2">
+                            <div className="space-y-0.5 min-w-0">
+                              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] font-mono">
                                 {item.priority && (
                                   <span
-                                    className={`px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${
+                                    className={
                                       item.priority === "Emergency Restock"
-                                        ? "bg-rose-100 text-rose-800 border border-rose-300"
+                                        ? "text-rose-400 font-bold"
                                         : item.priority === "High Priority"
-                                        ? "bg-amber-100 text-amber-900 border border-amber-300"
-                                        : "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                                    }`}
+                                        ? "text-amber-400 font-bold"
+                                        : "text-emerald-400"
+                                    }
                                   >
-                                    {item.priority === "Emergency Restock" ? "🚨 Emergency" : item.priority === "High Priority" ? "🔥 High Priority" : "🟢 Normal"}
+                                    {item.priority === "Emergency Restock" ? "EMERGENCY" : item.priority === "High Priority" ? "HIGH" : "NORMAL"}
                                   </span>
                                 )}
                                 {item.isCustom && (
-                                  <span className="px-1.5 py-0.5 rounded bg-indigo-600 text-white font-extrabold text-[9px]">Custom</span>
+                                  <>
+                                    <span className="text-slate-700">·</span>
+                                    <span className="text-sky-400 font-bold">CUSTOM</span>
+                                  </>
                                 )}
-                                <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-bold text-[9px]">{item.category}</span>
+                                <span className="text-slate-700">·</span>
+                                <span className="text-slate-400">{item.category}</span>
                                 {item.brand && (
-                                  <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 font-semibold text-[9px]">{item.brand}</span>
+                                  <>
+                                    <span className="text-slate-700">·</span>
+                                    <span className="text-slate-300">{item.brand}</span>
+                                  </>
                                 )}
                                 {item.sku && (
-                                  <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-mono text-[9px]">SKU: {item.sku}</span>
+                                  <>
+                                    <span className="text-slate-700">·</span>
+                                    <span className="text-amber-400">{item.sku}</span>
+                                  </>
                                 )}
                               </div>
-                              <div className="font-bold text-slate-900">{item.itemTitle}</div>
-                              <div className="text-[11px] text-slate-500">{item.dimensions || item.specs || "Standard"}</div>
-                              {item.notes && <div className="text-[10px] text-indigo-700 italic">"{item.notes}"</div>}
+                              <div className="font-semibold text-white text-xs truncate">{item.itemTitle}</div>
+                              <div className="text-[10px] text-slate-500">{item.dimensions || item.specs || "Standard"}</div>
+                              {item.notes && <div className="text-[10px] text-sky-400/90 italic">&ldquo;{item.notes}&rdquo;</div>}
                             </div>
-                            <span className="font-extrabold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100 shrink-0 ml-2">
-                              {item.requestedQuantity} {item.unit || "units"}
+                            <span className="font-mono font-bold text-sky-400 tabular-nums shrink-0 text-xs">
+                              {item.requestedQuantity} <span className="text-[10px] font-normal text-slate-500">{item.unit || "u"}</span>
                             </span>
                           </div>
                         ))}
@@ -1907,27 +1883,27 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                     </div>
 
                     {/* Remarks & HQ Notes */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs bg-slate-50/80 p-3.5 rounded-2xl border border-slate-200">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs bg-slate-950 p-3 rounded-sm border border-slate-800">
                       <div>
-                        <span className="font-bold text-slate-700 block">Branch Purpose / Remarks:</span>
-                        <p className="text-slate-600 mt-0.5">{req.purpose || "N/A"}</p>
+                        <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 block">Branch Remarks</span>
+                        <p className="text-slate-300 mt-0.5 text-[11px]">{req.purpose || "N/A"}</p>
                       </div>
                       <div>
-                        <span className="font-bold text-slate-700 block">HQ Operations Status / Notes:</span>
-                        <p className="text-slate-600 mt-0.5">{req.hqNotes || (isApproved ? "Approved and dispatched from HQ Warehouse." : "Awaiting HQ Admin review.")}</p>
+                        <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 block">HQ Operations Notes</span>
+                        <p className="text-slate-300 mt-0.5 text-[11px]">{req.hqNotes || (isApproved ? "Approved and dispatched from HQ Warehouse." : "Awaiting HQ Admin review.")}</p>
                       </div>
                     </div>
 
                     {/* Actions */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-slate-100">
-                      <div className="flex items-center space-x-1.5 text-slate-500 text-xs">
-                        <Mail className="w-3.5 h-3.5 text-amber-500" />
-                        <span>HQ Recipient(s): <strong className="text-slate-700">{getRequisitionTargetDisplay(req.requesterEmail, user?.email)}</strong></span>
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-slate-800">
+                      <div className="flex items-center space-x-1.5 text-slate-500 text-[11px]">
+                        <Mail className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        <span>HQ: <strong className="text-slate-300">{getRequisitionTargetDisplay(req.requesterEmail, user?.email)}</strong></span>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
                         {gmailSentMap[req.id] && (
-                          <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-bold border border-emerald-200">
+                          <span className="inline-flex items-center space-x-1 text-emerald-400 text-[10px] font-mono">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             <span>Sent via Gmail</span>
                           </span>
@@ -1935,19 +1911,19 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                         <button
                           type="button"
                           onClick={() => openGmailConfirmDialog(req)}
-                          className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-all shadow-xs"
+                          className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold uppercase tracking-[0.04em] rounded-sm transition-colors"
                         >
                           <Mail className="w-3.5 h-3.5" />
-                          <span>Send via Gmail (PDF)</span>
+                          <span>Send via Gmail</span>
                         </button>
 
                         <button
                           type="button"
                           onClick={() => handleDownloadReqPdf(req)}
-                          className="inline-flex items-center space-x-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow-sm transition-all"
+                          className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-[11px] font-semibold uppercase tracking-[0.04em] rounded-sm transition-colors"
                         >
-                          <Download className="w-3.5 h-3.5 text-blue-400" />
-                          <span>Download PDF Slip</span>
+                          <Download className="w-3.5 h-3.5 text-sky-400" />
+                          <span>PDF Slip</span>
                         </button>
                       </div>
                     </div>
@@ -1961,26 +1937,26 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
 
       {/* GMAIL SEND CONFIRMATION MODAL */}
       {gmailConfirmModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl border border-slate-200 w-full max-w-xl p-6 sm:p-7 space-y-4 shadow-2xl text-xs">
-            <div className="flex items-start justify-between border-b border-slate-100 pb-3">
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-slate-900 rounded-sm border border-slate-700/80 w-full max-w-xl p-5 space-y-4 shadow-2xl text-xs">
+            <div className="flex items-start justify-between border-b border-slate-800 pb-3">
               <div className="flex items-center space-x-2.5">
-                <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-sm bg-sky-600/20 border border-sky-500/40 text-sky-400 flex items-center justify-center shrink-0">
                   <Mail className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-slate-900">
-                    Confirm &amp; Send Requisition via Gmail
+                  <h3 className="text-xs font-bold uppercase tracking-[0.06em] text-white">
+                    Confirm &amp; Send via Gmail
                   </h3>
-                  <p className="text-[11px] text-slate-500">
-                    With your permission, this sends the requisition email and attached PDF from your Google account.
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Sends the requisition email and attached PDF from your Google account.
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => !isSendingGmail && setGmailConfirmModal(null)}
-                className="text-slate-400 hover:text-slate-700 font-bold text-lg px-1"
+                className="text-slate-400 hover:text-white font-bold text-lg px-1 leading-none"
                 aria-label="Cancel Gmail send"
               >
                 &times;
@@ -1988,8 +1964,8 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
             </div>
 
             {gmailSendError && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start space-x-2">
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <div className="p-3 rounded-sm bg-rose-500/10 border border-rose-500/30 text-rose-200 flex items-start space-x-2">
+                <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
                 <span>{gmailSendError}</span>
               </div>
             )}
@@ -1997,7 +1973,7 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
             <div className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">To (HQ Gmail Targets)</label>
+                  <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400 mb-1">To (HQ Gmail)</label>
                   <input
                     type="text"
                     value={gmailConfirmModal.to}
@@ -2005,11 +1981,11 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                       setGmailConfirmModal((prev) => (prev ? { ...prev, to: e.target.value } : null))
                     }
                     placeholder="jade.gelv8@gmail.com, admingelv@gmail.com"
-                    className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black bg-white outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full p-2 border border-slate-700/80 rounded-sm text-slate-100 bg-slate-950 outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">CC (Optional)</label>
+                  <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400 mb-1">CC (Optional)</label>
                   <input
                     type="email"
                     value={gmailConfirmModal.cc}
@@ -2017,60 +1993,60 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                       setGmailConfirmModal((prev) => (prev ? { ...prev, cc: e.target.value } : null))
                     }
                     placeholder="branch@gelvinc.com"
-                    className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black bg-white outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full p-2 border border-slate-700/80 rounded-sm text-slate-100 bg-slate-950 outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Subject</label>
+                <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400 mb-1">Subject</label>
                 <input
                   type="text"
                   value={gmailConfirmModal.subject}
                   onChange={(e) =>
                     setGmailConfirmModal((prev) => (prev ? { ...prev, subject: e.target.value } : null))
                   }
-                  className="w-full p-2.5 border border-slate-300 rounded-xl font-semibold text-black bg-white outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full p-2 border border-slate-700/80 rounded-sm font-semibold text-slate-100 bg-slate-950 outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500"
                 />
               </div>
 
-              <div className="flex items-center justify-between p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900">
+              <div className="flex items-center justify-between p-2.5 rounded-sm bg-emerald-500/10 border border-emerald-500/30 text-emerald-200">
                 <div className="flex items-center space-x-2 min-w-0">
-                  <FileText className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span className="font-bold truncate">{gmailConfirmModal.pdfRes.filename}</span>
+                  <FileText className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span className="font-mono font-semibold truncate">{gmailConfirmModal.pdfRes.filename}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => downloadPdfResult(gmailConfirmModal.pdfRes)}
-                  className="text-emerald-700 hover:text-emerald-900 font-extrabold underline shrink-0 ml-2"
+                  className="text-emerald-300 hover:text-white font-semibold underline shrink-0 ml-2"
                 >
                   Save Copy
                 </button>
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Message Body</label>
+                <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400 mb-1">Message Body</label>
                 <textarea
                   rows={6}
                   value={gmailConfirmModal.body}
                   onChange={(e) =>
                     setGmailConfirmModal((prev) => (prev ? { ...prev, body: e.target.value } : null))
                   }
-                  className="w-full p-2.5 border border-slate-300 rounded-xl font-mono text-[11px] text-black bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full p-2.5 border border-slate-700/80 rounded-sm font-mono text-[11px] text-slate-200 bg-slate-950 outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500"
                 />
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-800">
               <a
                 href={`mailto:${encodeURIComponent(gmailConfirmModal.to)}?${
                   gmailConfirmModal.cc ? `cc=${encodeURIComponent(gmailConfirmModal.cc)}&` : ""
                 }subject=${encodeURIComponent(gmailConfirmModal.subject)}&body=${encodeURIComponent(
                   gmailConfirmModal.body
                 )}`}
-                className="text-[11px] font-bold text-slate-500 hover:text-blue-600 underline"
+                className="text-[11px] text-slate-400 hover:text-sky-400 underline"
               >
-                Open in default mail app instead
+                Open in default mail app
               </a>
 
               <div className="flex items-center space-x-2">
@@ -2078,7 +2054,7 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                   type="button"
                   disabled={isSendingGmail}
                   onClick={() => setGmailConfirmModal(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 font-bold disabled:opacity-50"
+                  className="px-3.5 py-1.5 rounded-sm border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 font-semibold disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -2086,15 +2062,15 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                   type="button"
                   disabled={isSendingGmail || !gmailConfirmModal.to.trim()}
                   onClick={handleConfirmSendGmail}
-                  className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-extrabold shadow-md flex items-center space-x-2"
+                  className="px-4 py-1.5 rounded-sm bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-semibold uppercase tracking-[0.04em] flex items-center space-x-1.5"
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span>
                     {isSendingGmail
-                      ? "Sending via Gmail..."
+                      ? "Sending..."
                       : hasGmailAccess
-                      ? "Confirm & Send to Gmail"
-                      : "Connect Google & Send to Gmail"}
+                      ? "Send via Gmail"
+                      : "Connect & Send"}
                   </span>
                 </button>
               </div>

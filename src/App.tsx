@@ -334,7 +334,7 @@ function MainApp() {
 
   if (activeTab === "landing") {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-blue-600 selection:text-white">
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-sky-600 selection:text-white">
         <Navbar
           activeTab={activeTab}
           setActiveTab={setActiveTab}
@@ -366,19 +366,20 @@ function MainApp() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-blue-600 selection:text-white">
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-sky-600 selection:text-white">
       {/* Top Notification Toast */}
       {authSuccessMessage && (
-        <div className="fixed top-20 right-4 z-50 max-w-md bg-emerald-600 text-white px-4 py-3 rounded-2xl shadow-xl border border-emerald-400/40 flex items-center justify-between space-x-3 animate-in slide-in-from-top-4 duration-300">
-          <div className="flex items-center space-x-2.5">
-            <CheckCircle2 className="w-5 h-5 flex-shrink-0 text-emerald-100" />
-            <span className="text-xs sm:text-sm font-semibold">{authSuccessMessage}</span>
+        <div className="fixed top-14 right-4 z-50 max-w-md bg-slate-900 text-emerald-300 px-3.5 py-2.5 rounded-sm border border-emerald-500/50 flex items-center justify-between gap-3 animate-in slide-in-from-top-4 duration-200">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-400" />
+            <span className="text-xs font-medium">{authSuccessMessage}</span>
           </div>
           <button
+            type="button"
             onClick={() => setAuthSuccessMessage(null)}
-            className="text-emerald-200 hover:text-white p-1 rounded-lg"
+            className="text-slate-400 hover:text-white p-0.5 rounded-sm cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-3.5 h-3.5" />
           </button>
         </div>
       )}
@@ -393,7 +394,7 @@ function MainApp() {
       />
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5">
         {activeTab === "catalog" && (
           <CatalogView
             items={items}
@@ -429,8 +430,8 @@ function MainApp() {
         {activeTab === "admin" && canUseAdminDb && (
           <Suspense
             fallback={
-              <div className="p-12 text-center bg-slate-900 border border-slate-800 rounded-3xl text-amber-300 text-xs font-bold">
-                Loading Admin Sub-Strain workspace...
+              <div className="p-8 text-center bg-slate-900 border border-slate-800 rounded-sm text-amber-300 text-xs font-semibold uppercase tracking-wider">
+                Loading Admin workspace...
               </div>
             }
           >
@@ -461,15 +462,16 @@ function MainApp() {
       </main>
 
       {/* Footer */}
-      <footer className="bg-slate-900 text-slate-400 border-t border-slate-800 py-8 text-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div>
-            <span className="font-bold text-white">GELV INC Advertising Supply Chain Portal</span> &bull; Tarpaulin, Panaflex &amp; Signage Management System
+      <footer className="bg-slate-900/90 text-slate-400 border-t border-slate-800 py-3.5 text-[11px]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
+          <div className="tracking-wide">
+            <span className="font-semibold uppercase tracking-[0.06em] text-slate-200">GELV INC</span>{" "}
+            <span className="text-sky-400 uppercase tracking-[0.05em]">Advertising</span>{" "}
+            <span className="text-slate-600 mx-1.5">&middot;</span>
+            <span>Tarpaulin, Panaflex &amp; Signage Supply Chain</span>
           </div>
-          <div className="flex items-center space-x-4">
-            <span>HQ &amp; Branch Supply Chain Network</span>
-            <span>&bull;</span>
-            <span>Google Account &amp; Email Authentication</span>
+          <div className="flex items-center gap-3 uppercase tracking-wider text-[10px] text-slate-500">
+            <span>HQ &amp; Branch Network</span>
           </div>
         </div>
       </footer>

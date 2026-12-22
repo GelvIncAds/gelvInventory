@@ -36,30 +36,32 @@ const AdminSubStrainShell: React.FC<Omit<AdminSubStrainRootProps, "initialSubTab
   return (
     <div className="space-y-4">
       {/* Admin Sub-Strain Isolation Context Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-slate-900/90 border border-amber-500/30 text-xs">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 font-bold border border-amber-500/30">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2 rounded-sm bg-slate-900 border border-amber-500/30 text-[11px]">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <span className="inline-flex items-center space-x-1.5 text-amber-400 font-semibold uppercase tracking-[0.06em]">
             <GitBranch className="w-3.5 h-3.5" />
-            <span>Admin Sub-Strain</span>
+            <span>Admin Console</span>
           </span>
-          <span className="font-mono text-[11px] text-slate-300 bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-700">
+          <span className="text-slate-700">·</span>
+          <span className="font-mono text-[10px] text-slate-300">
             {activePath}
           </span>
-          <span className="inline-flex items-center space-x-1 text-emerald-300 font-semibold">
-            <ShieldCheck className="w-3.5 h-3.5" />
+          <span className="text-slate-700">·</span>
+          <span className="inline-flex items-center space-x-1 text-emerald-400 font-mono text-[10px]">
+            <ShieldCheck className="w-3 h-3" />
             <span>{badgeText}</span>
-            <span className="text-slate-500">&bull;</span>
-            <span className="text-slate-300">{tierLabel}</span>
+            <span className="text-slate-600">·</span>
+            <span className="text-slate-400">{tierLabel}</span>
           </span>
         </div>
 
         <button
           type="button"
           onClick={onExitSubStrain}
-          className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold border border-slate-700 transition-colors"
+          className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold uppercase tracking-[0.04em] text-[10px] border border-slate-700 transition-colors"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Return to Main Catalog</span>
+          <ArrowLeft className="w-3 h-3" />
+          <span>Main Catalog</span>
         </button>
       </div>
 

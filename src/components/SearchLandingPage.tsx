@@ -132,18 +132,18 @@ export const SearchLandingPage: React.FC<SearchLandingPageProps> = ({
   };
 
   return (
-    <div className="relative flex-1 w-full bg-slate-950 text-slate-100 flex items-center justify-center px-4 sm:px-6 py-12 overflow-x-hidden">
+    <div className="relative flex-1 w-full bg-slate-950 text-slate-100 flex items-center justify-center px-4 sm:px-6 py-10 overflow-x-hidden">
       {/* Centered live search box */}
-      <div className="relative w-full max-w-2xl -mt-10 sm:-mt-16">
+      <div className="relative w-full max-w-2xl -mt-10 sm:-mt-14">
         <div
-          className={`flex items-center h-14 sm:h-16 px-4 sm:px-5 rounded-2xl bg-slate-900 border transition-all duration-150 ${
+          className={`flex items-center h-12 sm:h-13 px-3.5 sm:px-4 rounded-sm bg-slate-900 border transition-colors duration-150 ${
             hasQuery
-              ? "border-blue-500/70 ring-2 ring-blue-500/20"
-              : "border-slate-800 hover:border-slate-700 focus-within:border-blue-500/70 focus-within:ring-2 focus-within:ring-blue-500/20"
+              ? "border-sky-500/70 ring-1 ring-sky-500/25"
+              : "border-slate-700/90 hover:border-slate-600 focus-within:border-sky-500/70 focus-within:ring-1 focus-within:ring-sky-500/25"
           }`}
         >
           <Search
-            className="w-5 h-5 text-slate-400 shrink-0 mr-3.5"
+            className="w-4 h-4 text-sky-400 shrink-0 mr-3"
             aria-hidden="true"
           />
           <input
@@ -153,12 +153,12 @@ export const SearchLandingPage: React.FC<SearchLandingPageProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Search inventory..."
+            placeholder="Search inventory by title, SKU, brand, category, or branch..."
             aria-label="Search live inventory"
             aria-autocomplete="list"
             aria-expanded={hasQuery}
             aria-controls="landing-live-search-results"
-            className="flex-1 min-w-0 bg-transparent text-base sm:text-lg text-slate-100 placeholder:text-slate-500 focus:outline-none"
+            className="flex-1 min-w-0 bg-transparent text-sm sm:text-base text-slate-100 placeholder:text-slate-500 focus:outline-none"
           />
           {hasQuery && (
             <button
@@ -168,7 +168,7 @@ export const SearchLandingPage: React.FC<SearchLandingPageProps> = ({
                 inputRef.current?.focus();
               }}
               aria-label="Clear search"
-              className="ml-2 p-2 -mr-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 shrink-0"
+              className="ml-2 p-1.5 -mr-1 rounded-sm text-slate-400 hover:text-white hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-500 shrink-0 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -181,23 +181,23 @@ export const SearchLandingPage: React.FC<SearchLandingPageProps> = ({
             id="landing-live-search-results"
             role="listbox"
             aria-label="Inventory search results"
-            className="absolute left-0 right-0 top-full mt-2.5 z-30 rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl shadow-black/50 overflow-hidden"
+            className="absolute left-0 right-0 top-full mt-1.5 z-30 rounded-sm bg-slate-900 border border-slate-700/90 shadow-2xl shadow-black/60 overflow-hidden"
           >
             {visibleMatches.length === 0 ? (
-              <div className="px-5 py-8 text-center">
-                <p className="text-sm text-slate-300">
+              <div className="px-4 py-6 text-center">
+                <p className="text-xs sm:text-sm text-slate-300">
                   No inventory matches found for{" "}
                   <span className="font-semibold text-white">
                     &ldquo;{trimmedQuery}&rdquo;
                   </span>
                 </p>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-[11px] text-slate-500">
                   Try searching by SKU, material title, brand, category, or branch location.
                 </p>
               </div>
             ) : (
               <>
-                <ul className="max-h-[min(52vh,440px)] overflow-y-auto divide-y divide-slate-800/80">
+                <ul className="max-h-[min(52vh,420px)] overflow-y-auto divide-y divide-slate-800">
                   {visibleMatches.map((item, idx) => {
                     const condition = getItemStockCondition(item);
                     const isHighlighted = idx === activeIndex;
@@ -216,15 +216,15 @@ export const SearchLandingPage: React.FC<SearchLandingPageProps> = ({
                           type="button"
                           onMouseEnter={() => setActiveIndex(idx)}
                           onClick={() => onSelectItem(item)}
-                          className={`w-full px-4 sm:px-5 py-3.5 flex items-center gap-3.5 text-left transition-colors duration-100 focus-visible:outline-none ${
+                          className={`w-full px-3.5 sm:px-4 py-2.5 flex items-center gap-3 text-left transition-colors duration-100 focus-visible:outline-none cursor-pointer ${
                             isHighlighted
                               ? "bg-slate-800"
                               : "hover:bg-slate-800/70"
                           }`}
                         >
-                          <div className="w-11 h-11 rounded-lg bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center">
+                          <div className="w-9 h-9 rounded-sm bg-slate-800 border border-slate-700/80 overflow-hidden shrink-0 flex items-center justify-center">
                             {showFallback ? (
-                              <Package className="w-5 h-5 text-slate-500" aria-hidden="true" />
+                              <Package className="w-4 h-4 text-slate-500" aria-hidden="true" />
                             ) : (
                               <img
                                 src={item.imageUrl}
@@ -237,23 +237,23 @@ export const SearchLandingPage: React.FC<SearchLandingPageProps> = ({
                           </div>
 
                           <div className="min-w-0 flex-1">
-                            <p className="text-sm font-semibold text-white truncate">
+                            <p className="text-xs sm:text-sm font-semibold text-slate-100 truncate">
                               {item.title}
                             </p>
-                            <p className="mt-0.5 text-xs text-slate-400 truncate">
+                            <p className="mt-0.5 text-[11px] text-slate-400 truncate">
                               {metaParts.join(" · ")}
                             </p>
                           </div>
 
                           <div className="shrink-0 text-right pl-2">
-                            <p className="text-sm font-semibold text-slate-100 tabular-nums whitespace-nowrap">
+                            <p className="text-xs sm:text-sm font-semibold text-slate-100 font-mono tabular-nums whitespace-nowrap">
                               {item.stock}{" "}
-                              <span className="text-xs font-normal text-slate-400">
+                              <span className="text-[11px] font-sans font-normal text-slate-400">
                                 {item.unit || "units"}
                               </span>
                             </p>
                             <p
-                              className={`text-xs font-medium whitespace-nowrap ${getStockStatusColor(
+                              className={`text-[11px] uppercase tracking-wider font-medium whitespace-nowrap ${getStockStatusColor(
                                 condition.level
                               )}`}
                             >
@@ -266,17 +266,17 @@ export const SearchLandingPage: React.FC<SearchLandingPageProps> = ({
                   })}
                 </ul>
 
-                <div className="px-4 sm:px-5 py-2.5 border-t border-slate-800 flex items-center justify-between gap-4 bg-slate-900">
-                  <span className="text-xs text-slate-400 tabular-nums">
+                <div className="px-3.5 sm:px-4 py-2 border-t border-slate-800 flex items-center justify-between gap-4 bg-slate-950/60">
+                  <span className="text-[11px] uppercase tracking-wider text-slate-400 tabular-nums">
                     {matches.length} {matches.length === 1 ? "result" : "results"}
                   </span>
                   <button
                     type="button"
                     onClick={() => onOpenCatalog(trimmedQuery)}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-400 hover:text-blue-300 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:underline"
+                    className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-semibold text-sky-400 hover:text-sky-300 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:underline cursor-pointer"
                   >
                     <span>View in catalog</span>
-                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    <ArrowRight className="w-3 h-3" aria-hidden="true" />
                   </button>
                 </div>
               </>

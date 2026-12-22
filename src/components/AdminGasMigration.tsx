@@ -83,38 +83,38 @@ export const AdminGasMigration: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
+    <div className="space-y-4">
       {/* Header Banner */}
-      <div className="bg-slate-900 border border-emerald-500/30 rounded-3xl p-6 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
+      <div className="bg-slate-900 border border-slate-800 rounded-sm p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center space-x-2 text-[10px] font-semibold uppercase tracking-[0.06em] text-emerald-400">
             <FolderGit2 className="w-3.5 h-3.5" />
             <span>Google Apps Script (V8) Migration Bundle</span>
           </div>
-          <h2 className="text-xl font-black text-white">
+          <h2 className="text-base font-bold uppercase tracking-[0.03em] text-white">
             Ready-to-Deploy Google Apps Script System
           </h2>
           <p className="text-xs text-slate-400 max-w-2xl">
-            Full migration of the GELV INC Advertising system backed by <strong className="text-slate-200">Google Sheets</strong> (auto-provisioned workbook), <strong className="text-slate-200">Google Drive</strong> (per-employee JSON provisioning archive), and <strong className="text-slate-200">MailApp</strong> (HQ dispatch to <span className="font-mono text-emerald-300">jade.gelv8@gmail.com</span>).
+            Full migration of the GELV INC Advertising system backed by <strong className="text-slate-200">Google Sheets</strong> (auto-provisioned workbook), <strong className="text-slate-200">Google Drive</strong> (per-employee JSON provisioning archive), and <strong className="text-slate-200">MailApp</strong> (HQ dispatch to <span className="font-mono text-emerald-400">jade.gelv8@gmail.com</span>).
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={loadGasFiles}
-            className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 flex items-center space-x-1.5"
+            className="h-8 px-3 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold uppercase tracking-[0.05em] border border-slate-700/80 flex items-center space-x-1.5 transition-colors whitespace-nowrap"
           >
-            <RefreshCcw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
+            <RefreshCcw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin text-sky-400" : ""}`} />
             <span>Refresh Files</span>
           </button>
           <button
             type="button"
             disabled={files.length === 0}
             onClick={handleDownloadAll}
-            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-extrabold shadow-lg shadow-emerald-600/20 flex items-center space-x-1.5"
+            className="h-8 px-3 rounded-sm bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-[11px] font-semibold uppercase tracking-[0.05em] flex items-center space-x-1.5 transition-colors whitespace-nowrap"
           >
-            <Download className="w-4 h-4" />
+            <Download className="w-3.5 h-3.5" />
             <span>Download All GAS Files</span>
           </button>
         </div>
@@ -128,9 +128,9 @@ export const AdminGasMigration: React.FC = () => {
           { title: "RBAC & Temp Clearance", desc: "Admin Sub-Strain guard + Temporary Trainee Admin presets, expiry & revocation." },
           { title: "Branch Isolation & Mail", desc: "Branch-scoped trackers + MailApp alerts to jade.gelv8@gmail.com and requestors." },
         ].map((card) => (
-          <div key={card.title} className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-1">
-            <div className="flex items-center space-x-1.5 text-emerald-400 font-bold">
-              <CheckCircle2 className="w-3.5 h-3.5" />
+          <div key={card.title} className="bg-slate-900 border border-slate-800 rounded-sm p-3.5 space-y-1">
+            <div className="flex items-center space-x-1.5 text-emerald-400 text-[11px] font-semibold uppercase tracking-[0.04em]">
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
               <span>{card.title}</span>
             </div>
             <p className="text-[11px] text-slate-400 leading-relaxed">{card.desc}</p>
@@ -139,24 +139,24 @@ export const AdminGasMigration: React.FC = () => {
       </div>
 
       {error && (
-        <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-semibold">
+        <div className="p-3 rounded-sm bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-medium">
           {error}
         </div>
       )}
 
       {/* File Selector & Code Viewer */}
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
-        <div className="bg-slate-950/90 border-b border-slate-800 p-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
+      <div className="bg-slate-900 border border-slate-800 rounded-sm overflow-hidden">
+        <div className="bg-slate-950 border-b border-slate-800 p-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {files.map((file) => (
               <button
                 key={file.fileName}
                 type="button"
                 onClick={() => setSelectedFile(file.fileName)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center space-x-2 transition-all ${
+                className={`h-8 px-3 rounded-sm text-[11px] font-semibold flex items-center space-x-1.5 transition-colors border whitespace-nowrap ${
                   currentFile?.fileName === file.fileName
-                    ? "bg-blue-600 text-white shadow"
-                    : "bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800"
+                    ? "bg-sky-600 border-sky-500 text-white"
+                    : "bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800"
                 }`}
               >
                 {file.fileName.endsWith(".md") ? (
@@ -165,17 +165,17 @@ export const AdminGasMigration: React.FC = () => {
                   <FileCode2 className="w-3.5 h-3.5" />
                 )}
                 <span className="font-mono">{file.fileName}</span>
-                <span className="text-[10px] opacity-75">({file.lineCount}L)</span>
+                <span className="text-[10px] font-mono tabular-nums opacity-75">({file.lineCount}L)</span>
               </button>
             ))}
           </div>
 
           {currentFile && (
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-1.5">
               <button
                 type="button"
                 onClick={() => handleCopy(currentFile)}
-                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 flex items-center space-x-1.5"
+                className="h-8 px-2.5 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold uppercase tracking-[0.04em] border border-slate-700/80 flex items-center space-x-1.5 transition-colors whitespace-nowrap"
               >
                 {copiedFile === currentFile.fileName ? (
                   <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -187,7 +187,7 @@ export const AdminGasMigration: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleDownload(currentFile)}
-                className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center space-x-1.5"
+                className="h-8 px-2.5 rounded-sm bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold uppercase tracking-[0.04em] flex items-center space-x-1.5 transition-colors whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Download {currentFile.fileName}</span>
@@ -198,32 +198,32 @@ export const AdminGasMigration: React.FC = () => {
 
         {currentFile ? (
           <div>
-            <div className="px-4 py-2.5 bg-slate-900/70 border-b border-slate-800 flex flex-wrap items-center justify-between text-[11px] text-slate-400">
+            <div className="px-3.5 py-2 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
               <span>{currentFile.description}</span>
-              <span className="font-mono">
-                {(currentFile.sizeBytes / 1024).toFixed(1)} KB &bull; {currentFile.lineCount} lines
+              <span className="font-mono tabular-nums">
+                {(currentFile.sizeBytes / 1024).toFixed(1)} KB <span className="text-slate-700">·</span> {currentFile.lineCount} lines
               </span>
             </div>
-            <pre className="p-5 bg-slate-950 text-emerald-200/95 font-mono text-[11px] leading-relaxed overflow-auto max-h-[540px]">
+            <pre className="p-4 bg-slate-950 text-emerald-200/95 font-mono text-[11px] leading-relaxed overflow-auto max-h-[540px]">
               <code>{currentFile.content}</code>
             </pre>
           </div>
         ) : (
-          <div className="p-12 text-center text-slate-500 text-xs">
+          <div className="p-10 text-center text-slate-500 text-xs">
             {isLoading ? "Loading Google Apps Script migration files..." : "No migration files found."}
           </div>
         )}
       </div>
 
       {/* Quick Deploy Instructions */}
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl p-5 text-xs text-slate-300 space-y-2">
-        <div className="font-bold text-white flex items-center space-x-2">
-          <Terminal className="w-4 h-4 text-blue-400" />
+      <div className="bg-slate-900 border border-slate-800 rounded-sm p-4 text-xs text-slate-300 space-y-2">
+        <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white flex items-center space-x-2">
+          <Terminal className="w-3.5 h-3.5 text-sky-400" />
           <span>Quick Deployment Steps (script.google.com or clasp)</span>
         </div>
-        <ol className="list-decimal list-inside space-y-1 text-slate-400 leading-relaxed">
+        <ol className="list-decimal list-inside space-y-1 text-slate-400 text-[11px] leading-relaxed">
           <li>Open <span className="text-slate-200 font-semibold">script.google.com</span>, create a new project, enable <span className="font-mono text-slate-200">appsscript.json</span> in Project Settings, and paste <span className="font-mono text-slate-200">appsscript.json</span>, <span className="font-mono text-slate-200">Code.gs</span>, and HTML file <span className="font-mono text-slate-200">index</span>.</li>
-          <li>Run <span className="font-mono text-emerald-300">setupGelvDatabase()</span> once from the Apps Script editor to authorize Sheets, Drive, and Mail permissions and auto-create the database workbook.</li>
+          <li>Run <span className="font-mono text-emerald-400">setupGelvDatabase()</span> once from the Apps Script editor to authorize Sheets, Drive, and Mail permissions and auto-create the database workbook.</li>
           <li>Click <span className="text-slate-200 font-semibold">Deploy &rarr; New deployment &rarr; Web app</span> (Execute as: Me) to launch the live Google Apps Script portal.</li>
         </ol>
       </div>

@@ -76,7 +76,7 @@ function renderSourceIcon(type: NotebookSource["type"]) {
     case "portal_logs":
       return <FileText className="w-3.5 h-3.5 text-blue-400 shrink-0" />;
     case "portal_branches":
-      return <BookOpen className="w-3.5 h-3.5 text-indigo-400 shrink-0" />;
+      return <BookOpen className="w-3.5 h-3.5 text-sky-400 shrink-0" />;
     default:
       return <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />;
   }
@@ -579,41 +579,42 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
 
   if (isLoadingList) {
     return (
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl p-12 text-center space-y-3">
-        <Loader2 className="w-7 h-7 animate-spin text-indigo-400 mx-auto" />
-        <p className="text-sm font-semibold text-slate-300">Loading NotebookLM workspace...</p>
+      <div className="bg-slate-900 border border-slate-800 rounded-sm p-12 text-center space-y-3">
+        <Loader2 className="w-6 h-6 animate-spin text-sky-400 mx-auto" />
+        <p className="text-xs font-mono uppercase tracking-[0.06em] text-slate-400">Loading NotebookLM workspace...</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Top Bar */}
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-start sm:items-center space-x-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 to-blue-500 flex items-center justify-center text-white shadow-lg shadow-indigo-600/25 shrink-0">
-            <BookOpen className="w-6 h-6" />
+      <div className="bg-slate-900 border border-slate-800 rounded-sm px-4 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex items-start sm:items-center space-x-3">
+          <div className="w-9 h-9 rounded-sm bg-slate-950 border border-sky-500/40 flex items-center justify-center text-sky-400 shrink-0">
+            <BookOpen className="w-4 h-4" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-lg sm:text-xl font-black text-white tracking-tight">
+              <h1 className="text-sm sm:text-base font-bold uppercase tracking-[0.06em] text-white">
                 NotebookLM Workspace
               </h1>
-              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+              <span className="text-slate-600">·</span>
+              <span className="text-[10px] font-mono uppercase tracking-[0.06em] text-sky-400">
                 {backendMode === "static" ? "Static Source Mode" : "Source-Grounded"}
               </span>
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Ask grounded questions across live inventory, branch requisitions, audit logs, and custom docs — or export directly to Google NotebookLM.
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              Query live inventory, branch requisitions, audit logs, and custom docs — or export to Google NotebookLM.
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={handleCopyBundle}
-            className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold flex items-center space-x-1.5 transition-colors"
+            className="px-2.5 py-1.5 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/80 text-[11px] font-semibold uppercase tracking-[0.04em] flex items-center space-x-1.5 transition-colors whitespace-nowrap"
             title="Copy all enabled sources to paste into Google NotebookLM"
           >
             {copiedId === "bundle" ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
@@ -623,7 +624,7 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
           <button
             type="button"
             onClick={handleExportBundle}
-            className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold flex items-center space-x-1.5 transition-colors"
+            className="px-2.5 py-1.5 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/80 text-[11px] font-semibold uppercase tracking-[0.04em] flex items-center space-x-1.5 transition-colors whitespace-nowrap"
             title="Download Markdown file ready to upload to Google NotebookLM"
           >
             <Download className="w-3.5 h-3.5" />
@@ -634,7 +635,7 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
             href="https://notebooklm.google.com/"
             target="_blank"
             rel="noopener noreferrer"
-            className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs font-bold flex items-center space-x-1.5 shadow-md shadow-indigo-600/20 transition-all"
+            className="px-3 py-1.5 rounded-sm bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold uppercase tracking-[0.04em] flex items-center space-x-1.5 transition-colors whitespace-nowrap"
           >
             <span>Open NotebookLM</span>
             <ExternalLink className="w-3.5 h-3.5" />
@@ -644,7 +645,7 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
 
       {/* Status / Error Feedback */}
       {errorBanner && (
-        <div className="bg-rose-500/10 border border-rose-500/30 rounded-2xl px-4 py-3 flex items-start justify-between gap-3 text-xs text-rose-200">
+        <div className="bg-rose-500/10 border border-rose-500/30 rounded-sm px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs text-rose-200">
           <div className="flex items-start space-x-2">
             <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
             <span>{errorBanner}</span>
@@ -660,27 +661,27 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
       )}
 
       {statusNotice && (
-        <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl px-4 py-2.5 flex items-center space-x-2 text-xs font-semibold text-emerald-300">
-          <Check className="w-4 h-4" />
+        <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-sm px-3.5 py-2 flex items-center space-x-2 text-xs font-semibold text-emerald-300">
+          <Check className="w-3.5 h-3.5" />
           <span>{statusNotice}</span>
         </div>
       )}
 
       {/* 3-Column NotebookLM Workspace */}
       {activeNotebook && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* LEFT: Sources */}
-          <section className="lg:col-span-3 bg-slate-900 border border-slate-800 rounded-3xl p-4 space-y-4">
-            <div className="space-y-2.5">
+          <section className="lg:col-span-3 bg-slate-900 border border-slate-800 rounded-sm p-3.5 space-y-3.5">
+            <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                <h2 className="text-[11px] font-bold uppercase tracking-[0.07em] text-slate-300">
                   Notebook
                 </h2>
                 <div className="flex items-center space-x-1">
                   <button
                     type="button"
                     onClick={() => setShowNewNotebook(true)}
-                    className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
+                    className="p-1 rounded-sm bg-slate-800 hover:bg-slate-700 border border-slate-700/80 text-slate-300 hover:text-white transition-colors"
                     title="New notebook"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -689,7 +690,7 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                     <button
                       type="button"
                       onClick={handleDeleteNotebook}
-                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 transition-colors"
+                      className="p-1 rounded-sm bg-slate-800 hover:bg-rose-500/20 border border-slate-700/80 text-slate-400 hover:text-rose-300 transition-colors"
                       title="Delete notebook"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -701,7 +702,7 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
               <select
                 value={activeNotebook.id}
                 onChange={(e) => setActiveId(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs font-semibold text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full bg-slate-950 border border-slate-700/80 rounded-sm px-2.5 py-1.5 text-xs font-medium text-slate-100 outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500"
               >
                 {notebooks.map((nb) => (
                   <option key={nb.id} value={nb.id}>
@@ -711,12 +712,12 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
               </select>
             </div>
 
-            <div className="border-t border-slate-800 pt-3.5 space-y-3">
+            <div className="border-t border-slate-800 pt-3 space-y-2.5">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                <h3 className="text-[11px] font-bold uppercase tracking-[0.07em] text-slate-300 tabular-nums">
                   Sources ({enabledSourcesCount}/{activeNotebook.sources.length})
                 </h3>
-                <div className="flex items-center space-x-1.5">
+                <div className="flex items-center space-x-1">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -727,7 +728,7 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
+                    className="p-1 rounded-sm bg-slate-800 hover:bg-slate-700 border border-slate-700/80 text-slate-300 hover:text-white transition-colors"
                     title="Upload .txt, .md, .csv, or .json source"
                   >
                     <Upload className="w-3.5 h-3.5" />
@@ -735,7 +736,7 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                   <button
                     type="button"
                     onClick={() => setShowAddSource(true)}
-                    className="px-2 py-1 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 text-[11px] font-bold flex items-center space-x-1 transition-colors"
+                    className="px-2 py-1 rounded-sm bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 border border-sky-500/40 text-[10px] font-semibold uppercase tracking-[0.04em] flex items-center space-x-1 transition-colors"
                   >
                     <Plus className="w-3 h-3" />
                     <span>Add Note</span>
@@ -743,32 +744,32 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                 </div>
               </div>
 
-              <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
+              <div className="space-y-1.5 max-h-[380px] overflow-y-auto pr-1">
                 {activeNotebook.sources.map((src) => {
                   const isPortal = src.type.startsWith("portal_");
                   return (
                     <div
                       key={src.id}
-                      className={`p-2.5 rounded-xl border transition-colors flex items-start gap-2.5 ${
+                      className={`p-2 rounded-sm border transition-colors flex items-start gap-2 ${
                         src.enabled
-                          ? "bg-slate-950/90 border-indigo-500/40"
-                          : "bg-slate-950/40 border-slate-800 opacity-65"
+                          ? "bg-slate-950 border-sky-500/40"
+                          : "bg-slate-950/50 border-slate-800 opacity-60"
                       }`}
                     >
                       <input
                         type="checkbox"
                         checked={src.enabled}
                         onChange={() => handleToggleSource(src.id)}
-                        className="mt-0.5 accent-indigo-500 cursor-pointer shrink-0"
+                        className="mt-0.5 accent-sky-500 cursor-pointer shrink-0"
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center space-x-1.5">
                           {renderSourceIcon(src.type)}
-                          <span className="text-xs font-semibold text-slate-100 truncate">
+                          <span className="text-[11px] font-semibold text-slate-100 truncate">
                             {src.title}
                           </span>
                         </div>
-                        <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-2">
+                        <p className="text-[10px] text-slate-500 mt-0.5 line-clamp-2">
                           {isPortal ? "Live portal feed" : src.content}
                         </p>
                       </div>
@@ -790,44 +791,44 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
           </section>
 
           {/* CENTER: Grounded Chat */}
-          <section className="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-3xl flex flex-col min-h-[540px] max-h-[700px]">
-            <div className="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between shrink-0">
-              <div className="flex items-center space-x-2">
-                <MessageSquare className="w-4 h-4 text-indigo-400" />
-                <h2 className="text-sm font-bold text-white">{activeNotebook.title}</h2>
+          <section className="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-sm flex flex-col min-h-[540px] max-h-[700px]">
+            <div className="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between shrink-0">
+              <div className="flex items-center space-x-2 min-w-0">
+                <MessageSquare className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                <h2 className="text-xs font-bold uppercase tracking-[0.06em] text-slate-100 truncate">{activeNotebook.title}</h2>
               </div>
               {activeNotebook.messages.length > 0 && (
                 <button
                   type="button"
                   onClick={handleClearChat}
-                  className="text-[11px] font-semibold text-slate-400 hover:text-rose-300 transition-colors"
+                  className="text-[10px] font-mono uppercase tracking-[0.04em] text-slate-400 hover:text-rose-300 transition-colors shrink-0"
                 >
                   Clear chat
                 </button>
               )}
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+            <div className="flex-1 overflow-y-auto p-4 space-y-3">
               {activeNotebook.messages.length === 0 ? (
-                <div className="h-full flex flex-col justify-center items-center text-center py-8 space-y-5">
-                  <div className="w-12 h-12 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
-                    <Sparkles className="w-6 h-6" />
+                <div className="h-full flex flex-col justify-center items-center text-center py-8 space-y-4">
+                  <div className="w-10 h-10 rounded-sm bg-slate-950 border border-sky-500/40 flex items-center justify-center text-sky-400">
+                    <Sparkles className="w-5 h-5" />
                   </div>
                   <div className="space-y-1 max-w-sm">
-                    <h3 className="text-base font-bold text-white">
-                      Ask your live sources anything
+                    <h3 className="text-sm font-bold uppercase tracking-[0.04em] text-white">
+                      Ask your live sources
                     </h3>
-                    <p className="text-xs text-slate-400">
-                      Responses stay grounded in the {enabledSourcesCount} active source{enabledSourcesCount === 1 ? "" : "s"} selected on the left, with inline citations.
+                    <p className="text-[11px] text-slate-400">
+                      Grounded in the {enabledSourcesCount} active source{enabledSourcesCount === 1 ? "" : "s"} selected on the left, with inline citations.
                     </p>
                   </div>
-                  <div className="w-full grid grid-cols-1 gap-2 text-left">
+                  <div className="w-full grid grid-cols-1 gap-1.5 text-left">
                     {SUGGESTED_PROMPTS.map((prompt) => (
                       <button
                         key={prompt}
                         type="button"
                         onClick={() => void handleAsk(prompt)}
-                        className="px-3.5 py-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-indigo-500/40 text-xs text-slate-200 transition-colors text-left"
+                        className="px-3 py-2 rounded-sm bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-sky-500/50 text-xs text-slate-200 transition-colors text-left"
                       >
                         {prompt}
                       </button>
@@ -843,9 +844,9 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                     }`}
                   >
                     <div
-                      className={`max-w-[92%] rounded-2xl px-4 py-3 text-xs leading-relaxed whitespace-pre-wrap ${
+                      className={`max-w-[92%] rounded-sm px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap ${
                         msg.role === "user"
-                          ? "bg-indigo-600 text-white font-medium"
+                          ? "bg-sky-600 text-white font-medium"
                           : "bg-slate-950 border border-slate-800 text-slate-200"
                       }`}
                     >
@@ -853,9 +854,9 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                     </div>
 
                     {msg.role === "assistant" && (
-                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] text-slate-400">
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-slate-400">
                         {msg.citations && msg.citations.length > 0 && (
-                          <span className="truncate max-w-[260px]">
+                          <span className="truncate max-w-[260px] font-mono">
                             Sources: {msg.citations.join(", ")}
                           </span>
                         )}
@@ -870,7 +871,7 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                         <button
                           type="button"
                           onClick={() => void handleSaveMessageToNote(msg)}
-                          className="hover:text-indigo-300 flex items-center space-x-1"
+                          className="hover:text-sky-300 flex items-center space-x-1"
                         >
                           <BookmarkPlus className="w-3 h-3" />
                           <span>Save to note</span>
@@ -882,8 +883,8 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
               )}
 
               {isAsking && (
-                <div className="flex items-center space-x-2 text-xs text-indigo-300 bg-slate-950 border border-slate-800 rounded-2xl px-4 py-3 w-fit">
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                <div className="flex items-center space-x-2 text-xs text-sky-300 bg-slate-950 border border-slate-800 rounded-sm px-3.5 py-2.5 w-fit">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   <span>Analyzing enabled sources...</span>
                 </div>
               )}
@@ -895,9 +896,9 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                 e.preventDefault();
                 void handleAsk();
               }}
-              className="p-3.5 border-t border-slate-800 shrink-0"
+              className="p-3 border-t border-slate-800 shrink-0"
             >
-              <div className="flex items-center space-x-2 bg-slate-950 border border-slate-800 focus-within:border-indigo-500 rounded-2xl px-3 py-2">
+              <div className="flex items-center space-x-2 bg-slate-950 border border-slate-700/80 focus-within:border-sky-500 rounded-sm px-2.5 py-1.5">
                 <input
                   type="text"
                   value={question}
@@ -909,169 +910,169 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                 <button
                   type="submit"
                   disabled={isAsking || !question.trim()}
-                  className="p-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white transition-colors"
+                  className="p-1.5 rounded-sm bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white transition-colors"
                   title="Ask"
                 >
-                  <Send className="w-4 h-4" />
+                  <Send className="w-3.5 h-3.5" />
                 </button>
               </div>
             </form>
           </section>
 
           {/* RIGHT: Studio & Saved Notes */}
-          <section className="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-3xl p-4 space-y-4">
+          <section className="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-sm p-3.5 space-y-3.5">
             <div>
-              <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-300">
+              <h2 className="text-[11px] font-bold uppercase tracking-[0.07em] text-slate-300">
                 Studio Guides &amp; Audio Overview
               </h2>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                Generate NotebookLM artifacts directly from your selected sources.
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Generate artifacts directly from selected sources.
               </p>
             </div>
 
-            <div className="space-y-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="space-y-1.5">
+              <p className="text-[10px] font-mono uppercase tracking-[0.07em] text-slate-500">
                 Operations Reports
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   disabled={Boolean(generatingMode)}
                   onClick={() => void handleGenerateStudio("employee_report")}
-                  className="p-2.5 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-cyan-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
+                  className="p-2 rounded-sm bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-cyan-500/50 text-left space-y-0.5 transition-colors disabled:opacity-50"
                 >
                   <div className="flex items-center space-x-1.5 text-cyan-400">
                     {generatingMode === "employee_report" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Users className="w-3.5 h-3.5" />}
-                    <span className="text-xs font-bold text-white">Employee Report</span>
+                    <span className="text-[11px] font-bold text-slate-100">Employee Report</span>
                   </div>
-                  <p className="text-[10px] text-slate-400">Roles, statuses &amp; branches</p>
+                  <p className="text-[10px] text-slate-500">Roles, statuses &amp; branches</p>
                 </button>
 
                 <button
                   type="button"
                   disabled={Boolean(generatingMode)}
                   onClick={() => void handleGenerateStudio("inventory_report")}
-                  className="p-2.5 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
+                  className="p-2 rounded-sm bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/50 text-left space-y-0.5 transition-colors disabled:opacity-50"
                 >
                   <div className="flex items-center space-x-1.5 text-emerald-400">
                     {generatingMode === "inventory_report" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Package className="w-3.5 h-3.5" />}
-                    <span className="text-xs font-bold text-white">Inventory Report</span>
+                    <span className="text-[11px] font-bold text-slate-100">Inventory Report</span>
                   </div>
-                  <p className="text-[10px] text-slate-400">Critical &amp; low-stock SKUs</p>
+                  <p className="text-[10px] text-slate-500">Critical &amp; low-stock SKUs</p>
                 </button>
 
                 <button
                   type="button"
                   disabled={Boolean(generatingMode)}
                   onClick={() => void handleGenerateStudio("requisitions_report")}
-                  className="p-2.5 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-amber-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
+                  className="p-2 rounded-sm bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-amber-500/50 text-left space-y-0.5 transition-colors disabled:opacity-50"
                 >
                   <div className="flex items-center space-x-1.5 text-amber-400">
                     {generatingMode === "requisitions_report" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ListChecks className="w-3.5 h-3.5" />}
-                    <span className="text-xs font-bold text-white">Requisitions Report</span>
+                    <span className="text-[11px] font-bold text-slate-100">Requisitions</span>
                   </div>
-                  <p className="text-[10px] text-slate-400">HQ queue &amp; priorities</p>
+                  <p className="text-[10px] text-slate-500">HQ queue &amp; priorities</p>
                 </button>
 
                 <button
                   type="button"
                   disabled={Boolean(generatingMode)}
                   onClick={() => void handleGenerateStudio("operations_report")}
-                  className="p-2.5 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-indigo-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
+                  className="p-2 rounded-sm bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-sky-500/50 text-left space-y-0.5 transition-colors disabled:opacity-50"
                 >
-                  <div className="flex items-center space-x-1.5 text-indigo-400">
+                  <div className="flex items-center space-x-1.5 text-sky-400">
                     {generatingMode === "operations_report" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BarChart3 className="w-3.5 h-3.5" />}
-                    <span className="text-xs font-bold text-white">Full Ops Report</span>
+                    <span className="text-[11px] font-bold text-slate-100">Full Ops Report</span>
                   </div>
-                  <p className="text-[10px] text-slate-400">Combined HQ snapshot</p>
+                  <p className="text-[10px] text-slate-500">Combined HQ snapshot</p>
                 </button>
               </div>
             </div>
 
-            <div className="space-y-2">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="space-y-1.5">
+              <p className="text-[10px] font-mono uppercase tracking-[0.07em] text-slate-500">
                 Guides &amp; Audio
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   disabled={Boolean(generatingMode)}
                   onClick={() => void handleGenerateStudio("briefing")}
-                  className="p-2.5 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-blue-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
+                  className="p-2 rounded-sm bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-sky-500/50 text-left space-y-0.5 transition-colors disabled:opacity-50"
                 >
-                  <div className="flex items-center space-x-1.5 text-blue-400">
+                  <div className="flex items-center space-x-1.5 text-sky-400">
                     {generatingMode === "briefing" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
-                    <span className="text-xs font-bold text-white">Briefing Doc</span>
+                    <span className="text-[11px] font-bold text-slate-100">Briefing Doc</span>
                   </div>
-                  <p className="text-[10px] text-slate-400">Executive summary &amp; risks</p>
+                  <p className="text-[10px] text-slate-500">Executive summary &amp; risks</p>
                 </button>
 
                 <button
                   type="button"
                   disabled={Boolean(generatingMode)}
                   onClick={() => void handleGenerateStudio("faq")}
-                  className="p-2.5 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
+                  className="p-2 rounded-sm bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/50 text-left space-y-0.5 transition-colors disabled:opacity-50"
                 >
                   <div className="flex items-center space-x-1.5 text-emerald-400">
                     {generatingMode === "faq" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <HelpCircle className="w-3.5 h-3.5" />}
-                    <span className="text-xs font-bold text-white">FAQ Guide</span>
+                    <span className="text-[11px] font-bold text-slate-100">FAQ Guide</span>
                   </div>
-                  <p className="text-[10px] text-slate-400">Operations Q&amp;A sheet</p>
+                  <p className="text-[10px] text-slate-500">Operations Q&amp;A sheet</p>
                 </button>
 
                 <button
                   type="button"
                   disabled={Boolean(generatingMode)}
                   onClick={() => void handleGenerateStudio("restock_plan")}
-                  className="p-2.5 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-amber-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
+                  className="p-2 rounded-sm bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-amber-500/50 text-left space-y-0.5 transition-colors disabled:opacity-50"
                 >
                   <div className="flex items-center space-x-1.5 text-amber-400">
                     {generatingMode === "restock_plan" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ListChecks className="w-3.5 h-3.5" />}
-                    <span className="text-xs font-bold text-white">Restock Plan</span>
+                    <span className="text-[11px] font-bold text-slate-100">Restock Plan</span>
                   </div>
-                  <p className="text-[10px] text-slate-400">Prioritized SKU actions</p>
+                  <p className="text-[10px] text-slate-500">Prioritized SKU actions</p>
                 </button>
 
                 <button
                   type="button"
                   disabled={Boolean(generatingMode)}
                   onClick={() => void handleGenerateAudioOverview()}
-                  className="p-2.5 rounded-2xl bg-indigo-600/15 hover:bg-indigo-600/25 border border-indigo-500/40 text-left space-y-1 transition-colors disabled:opacity-50"
+                  className="p-2 rounded-sm bg-sky-600/15 hover:bg-sky-600/25 border border-sky-500/40 text-left space-y-0.5 transition-colors disabled:opacity-50"
                 >
-                  <div className="flex items-center space-x-1.5 text-indigo-300">
+                  <div className="flex items-center space-x-1.5 text-sky-300">
                     {generatingMode === "audio_overview" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Headphones className="w-3.5 h-3.5" />}
-                    <span className="text-xs font-bold text-white">Audio Overview</span>
+                    <span className="text-[11px] font-bold text-white">Audio Overview</span>
                   </div>
-                  <p className="text-[10px] text-indigo-200/80">2-host spoken podcast</p>
+                  <p className="text-[10px] text-sky-200/70">2-host spoken podcast</p>
                 </button>
               </div>
             </div>
 
-            <div className="border-t border-slate-800 pt-3.5 space-y-2.5">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-300">
+            <div className="border-t border-slate-800 pt-3 space-y-2">
+              <h3 className="text-[11px] font-bold uppercase tracking-[0.07em] text-slate-300 tabular-nums">
                 Notes &amp; Artifacts ({activeNotebook.notes.length})
               </h3>
 
               {activeNotebook.notes.length === 0 ? (
-                <div className="p-5 rounded-2xl bg-slate-950/60 border border-slate-800 text-center text-[11px] text-slate-500">
+                <div className="p-4 rounded-sm bg-slate-950/60 border border-slate-800 text-center text-[11px] text-slate-500">
                   Generated reports, briefings, FAQs, Audio Overviews, and saved answers appear here.
                 </div>
               ) : (
-                <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
+                <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
                   {activeNotebook.notes.map((note) => {
                     const isAudio = note.mode === "audio_overview";
                     const showScript = !isAudio || expandedTranscriptId === note.id;
                     return (
                       <article
                         key={note.id}
-                        className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-2.5"
+                        className="p-3 rounded-sm bg-slate-950 border border-slate-800 space-y-2"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <h4 className="text-xs font-bold text-white truncate">
                               {note.title}
                             </h4>
-                            <span className="text-[10px] text-slate-500">
+                            <span className="text-[10px] font-mono text-slate-500">
                               {new Date(note.createdAt).toLocaleString()}
                             </span>
                           </div>
@@ -1080,7 +1081,7 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                               <button
                                 type="button"
                                 onClick={() => handleDownloadNotePdf(note)}
-                                className="px-1.5 py-0.5 rounded-md bg-slate-900 hover:bg-indigo-600/30 border border-slate-700 hover:border-indigo-500/40 text-[10px] font-semibold text-slate-300 hover:text-white flex items-center space-x-1"
+                                className="px-1.5 py-0.5 rounded-sm bg-slate-900 hover:bg-sky-600/25 border border-slate-700 hover:border-sky-500/50 text-[10px] font-mono text-slate-300 hover:text-white flex items-center space-x-1"
                                 title="Download report as PDF"
                               >
                                 <Download className="w-3 h-3" />
@@ -1118,10 +1119,10 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                               <button
                                 type="button"
                                 onClick={() => handleToggleSpeechPlayback(note)}
-                                className={`w-full px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 transition-colors ${
+                                className={`w-full px-3 py-1.5 rounded-sm text-xs font-semibold flex items-center justify-center space-x-2 transition-colors ${
                                   speakingNoteId === note.id
                                     ? "bg-rose-600/20 text-rose-300 border border-rose-500/40"
-                                    : "bg-indigo-600/20 text-indigo-200 border border-indigo-500/40 hover:bg-indigo-600/30"
+                                    : "bg-sky-600/20 text-sky-200 border border-sky-500/40 hover:bg-sky-600/30"
                                 }`}
                               >
                                 {speakingNoteId === note.id ? (
@@ -1145,7 +1146,7 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                                     prev === note.id ? null : note.id
                                   )
                                 }
-                                className="text-indigo-300 hover:text-indigo-200 font-semibold"
+                                className="text-sky-400 hover:text-sky-300 font-semibold"
                               >
                                 {showScript ? "Hide transcript" : "Show transcript"}
                               </button>
@@ -1189,24 +1190,24 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
 
       {/* Add Note Source Modal */}
       {showAddSource && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleAddNoteSource}
-            className="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-3xl p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-lg bg-slate-900 border border-slate-700/80 rounded-sm p-5 space-y-4 shadow-2xl"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-white">Add Source Note</h3>
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="text-xs font-bold uppercase tracking-[0.06em] text-white">Add Source Note</h3>
               <button
                 type="button"
                 onClick={() => setShowAddSource(false)}
                 className="text-slate-400 hover:text-white"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400 mb-1">
                   Source Title
                 </label>
                 <input
@@ -1215,11 +1216,11 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                   value={newSourceTitle}
                   onChange={(e) => setNewSourceTitle(e.target.value)}
                   placeholder="e.g. Supplier Lead Times Q1"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full bg-slate-950 border border-slate-700/80 rounded-sm px-3 py-2 text-xs text-white outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400 mb-1">
                   Source Content
                 </label>
                 <textarea
@@ -1228,21 +1229,21 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                   value={newSourceContent}
                   onChange={(e) => setNewSourceContent(e.target.value)}
                   placeholder="Paste supplier memos, SOPs, pricing sheets, or branch notes..."
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full bg-slate-950 border border-slate-700/80 rounded-sm px-3 py-2 text-xs text-white outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500"
                 />
               </div>
             </div>
-            <div className="flex justify-end space-x-2">
+            <div className="flex justify-end space-x-2 pt-1">
               <button
                 type="button"
                 onClick={() => setShowAddSource(false)}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold"
+                className="px-3.5 py-1.5 rounded-sm bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-semibold"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
+                className="px-3.5 py-1.5 rounded-sm bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold uppercase tracking-[0.04em]"
               >
                 Add Source
               </button>
@@ -1253,23 +1254,23 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
 
       {/* New Notebook Modal */}
       {showNewNotebook && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleCreateNotebook}
-            className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-3xl p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-md bg-slate-900 border border-slate-700/80 rounded-sm p-5 space-y-4 shadow-2xl"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-white">Create Notebook</h3>
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="text-xs font-bold uppercase tracking-[0.06em] text-white">Create Notebook</h3>
               <button
                 type="button"
                 onClick={() => setShowNewNotebook(false)}
                 className="text-slate-400 hover:text-white"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400 mb-1">
                 Notebook Title
               </label>
               <input
@@ -1278,20 +1279,20 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                 value={newNotebookTitle}
                 onChange={(e) => setNewNotebookTitle(e.target.value)}
                 placeholder="e.g. Q1 Tarpaulin Procurement Review"
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full bg-slate-950 border border-slate-700/80 rounded-sm px-3 py-2 text-xs text-white outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500"
               />
             </div>
-            <div className="flex justify-end space-x-2">
+            <div className="flex justify-end space-x-2 pt-1">
               <button
                 type="button"
                 onClick={() => setShowNewNotebook(false)}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold"
+                className="px-3.5 py-1.5 rounded-sm bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-semibold"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
+                className="px-3.5 py-1.5 rounded-sm bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold uppercase tracking-[0.04em]"
               >
                 Create
               </button>

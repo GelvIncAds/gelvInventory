@@ -275,42 +275,40 @@ export const AdminAccountRecovery: React.FC<AdminAccountRecoveryProps> = ({
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* HEADER BANNER */}
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-indigo-500/5 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
+      <div className="bg-slate-900 border border-slate-800 rounded-sm p-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
-            <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-bold mb-2">
+            <div className="flex items-center space-x-1.5 text-sky-400 text-[10px] font-semibold uppercase tracking-[0.06em] mb-1">
               <KeyRound className="w-3.5 h-3.5" />
-              <span>Identity & Security Dispatch</span>
+              <span>Identity &amp; Security Dispatch</span>
             </div>
-            <h2 className="text-xl md:text-2xl font-black text-white tracking-tight">
-              Reset & Set Employee Passwords
+            <h2 className="text-base font-bold uppercase tracking-[0.03em] text-white">
+              Reset &amp; Set Employee Passwords
             </h2>
-            <p className="text-xs md:text-sm text-slate-400 mt-1 max-w-2xl">
+            <p className="text-xs text-slate-400 mt-0.5 max-w-2xl">
               Manually assign new corporate passwords for branch staff, dispatch email reset links, unlock restricted accounts, and generate emergency access credentials.
             </p>
           </div>
 
           <button
             onClick={fetchEmployees}
-            className="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold rounded-xl border border-slate-700 transition-colors flex items-center space-x-2 self-start md:self-auto"
+            className="h-8 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold uppercase tracking-[0.05em] rounded-sm border border-slate-700/80 transition-colors flex items-center space-x-1.5 self-start md:self-auto whitespace-nowrap"
           >
-            <RefreshCcw className={`w-4 h-4 ${isLoading ? "animate-spin text-indigo-400" : ""}`} />
+            <RefreshCcw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin text-sky-400" : ""}`} />
             <span>Sync Accounts</span>
           </button>
         </div>
       </div>
 
       {/* RECOVERY WORKBENCH */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Left Column: Account Selector */}
-        <div className="lg:col-span-5 space-y-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-xl">
-            <h3 className="text-sm font-black text-white flex items-center space-x-2 mb-3">
-              <Search className="w-4 h-4 text-indigo-400" />
+        <div className="lg:col-span-5">
+          <div className="bg-slate-900 border border-slate-800 rounded-sm p-4">
+            <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-300 flex items-center space-x-1.5 mb-2.5">
+              <Search className="w-3.5 h-3.5 text-sky-400" />
               <span>Select Employee for Password Update</span>
             </h3>
 
@@ -320,12 +318,12 @@ export const AdminAccountRecovery: React.FC<AdminAccountRecoveryProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Type name, email, or branch..."
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                className="w-full h-8 bg-slate-950 border border-slate-700/80 rounded-sm px-3 pr-8 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white text-xs font-bold"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white text-xs font-bold"
                 >
                   ✕
                 </button>
@@ -333,7 +331,7 @@ export const AdminAccountRecovery: React.FC<AdminAccountRecoveryProps> = ({
             </div>
 
             {/* List */}
-            <div className="space-y-2 max-h-[540px] overflow-y-auto pr-1">
+            <div className="divide-y divide-slate-800 border border-slate-800 rounded-sm bg-slate-950 max-h-[540px] overflow-y-auto">
               {filteredEmployees.map((emp) => {
                 const isSelected = selectedEmployee?.id === emp.id;
 
@@ -346,32 +344,32 @@ export const AdminAccountRecovery: React.FC<AdminAccountRecoveryProps> = ({
                       setLastSetPasswordData(null);
                       setEmailStatusMessage(null);
                     }}
-                    className={`p-3 rounded-2xl border transition-all cursor-pointer text-xs ${
+                    className={`p-3 transition-colors cursor-pointer text-xs border-l-2 ${
                       isSelected
-                        ? "bg-indigo-950/40 border-indigo-500/50 shadow-md ring-1 ring-indigo-500/30"
-                        : "bg-slate-950/60 border-slate-800/80 hover:bg-slate-800/50"
+                        ? "bg-sky-500/10 border-l-sky-400"
+                        : "border-l-transparent hover:bg-slate-900"
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="font-extrabold text-white flex items-center space-x-1.5">
-                        <span>{emp.name}</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="font-semibold text-white flex items-center space-x-1.5 min-w-0">
+                        <span className="truncate">{emp.name}</span>
                         {emp.status !== "Active" && (
-                          <span className="text-[10px] bg-rose-500/20 text-rose-300 px-1.5 py-0.2 rounded font-bold">
-                            {emp.status}
+                          <span className="text-[10px] font-semibold uppercase tracking-[0.04em] text-rose-400 shrink-0">
+                            · {emp.status}
                           </span>
                         )}
                       </div>
-                      <span className="text-[10px] font-mono text-slate-500">{emp.id}</span>
+                      <span className="text-[10px] font-mono text-slate-500 shrink-0">{emp.id}</span>
                     </div>
 
-                    <div className="text-slate-400 mt-1 flex items-center space-x-1 text-[11px]">
-                      <Mail className="w-3 h-3 text-slate-500" />
-                      <span>{emp.email}</span>
+                    <div className="text-slate-400 mt-0.5 flex items-center space-x-1 text-[11px] truncate">
+                      <Mail className="w-3 h-3 text-slate-500 shrink-0" />
+                      <span className="truncate">{emp.email}</span>
                     </div>
 
-                    <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-800/50 text-[11px]">
-                      <span className="text-indigo-300 font-semibold">{emp.branchName}</span>
-                      <span className="text-slate-500">{emp.role}</span>
+                    <div className="flex items-center justify-between mt-1.5 text-[10px]">
+                      <span className="text-sky-400 font-medium truncate">{emp.branchName}</span>
+                      <span className="text-slate-500 shrink-0 ml-2">{emp.role}</span>
                     </div>
                   </div>
                 );
@@ -381,41 +379,40 @@ export const AdminAccountRecovery: React.FC<AdminAccountRecoveryProps> = ({
         </div>
 
         {/* Right Column: Recovery Controls & Actions */}
-        <div className="lg:col-span-7 space-y-4">
+        <div className="lg:col-span-7">
           {selectedEmployee ? (
-            <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-6">
+            <div className="bg-slate-900 border border-slate-800 rounded-sm p-4 space-y-4">
               {/* Account Selected Header */}
-              <div className="flex items-start justify-between pb-4 border-b border-slate-800">
-                <div className="flex items-center space-x-3">
-                  <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center font-black text-base">
+              <div className="flex items-start justify-between pb-3 border-b border-slate-800 gap-3">
+                <div className="flex items-center space-x-3 min-w-0">
+                  <div className="w-10 h-10 rounded-sm bg-slate-950 border border-slate-700/80 text-sky-400 flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden">
                     {selectedEmployee.picture ? (
-                      <img src={selectedEmployee.picture} alt="" className="w-full h-full rounded-2xl object-cover" />
+                      <img src={selectedEmployee.picture} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
                     ) : (
                       selectedEmployee.name.charAt(0).toUpperCase()
                     )}
                   </div>
-                  <div>
-                    <h4 className="text-base font-black text-white flex items-center space-x-2">
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-bold text-white flex flex-wrap items-center gap-x-2">
                       <span>{selectedEmployee.name}</span>
+                      <span className="text-slate-700">·</span>
                       <span
-                        className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                          selectedEmployee.status === "Active"
-                            ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                            : "bg-rose-500/10 text-rose-400 border border-rose-500/20"
+                        className={`text-[10px] font-semibold uppercase tracking-[0.05em] ${
+                          selectedEmployee.status === "Active" ? "text-emerald-400" : "text-rose-400"
                         }`}
                       >
                         {selectedEmployee.status}
                       </span>
                     </h4>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      {selectedEmployee.email} • {selectedEmployee.role} ({selectedEmployee.branchName})
+                    <p className="text-[11px] text-slate-400 mt-0.5 truncate">
+                      {selectedEmployee.email} <span className="text-slate-700">·</span> {selectedEmployee.role} ({selectedEmployee.branchName})
                     </p>
                   </div>
                 </div>
 
                 <button
                   onClick={() => setSelectedEmployee(null)}
-                  className="text-slate-400 hover:text-white text-xs font-bold"
+                  className="text-slate-400 hover:text-white text-[11px] font-semibold uppercase tracking-[0.05em] shrink-0"
                 >
                   Deselect
                 </button>
@@ -424,53 +421,51 @@ export const AdminAccountRecovery: React.FC<AdminAccountRecoveryProps> = ({
               {/* Status & Feedback alert */}
               {emailStatusMessage && (
                 <div
-                  className={`p-3.5 rounded-2xl border flex items-start space-x-3 text-xs ${
+                  className={`p-3 rounded-sm border flex items-start space-x-2.5 text-xs ${
                     emailStatusMessage.type === "success"
                       ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
                       : "bg-rose-500/10 border-rose-500/30 text-rose-300"
                   }`}
                 >
                   <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />
-                  <div>
-                    <p className="font-bold">{emailStatusMessage.text}</p>
-                  </div>
+                  <p className="font-medium">{emailStatusMessage.text}</p>
                 </div>
               )}
 
               {/* Newly Set Password Credentials Card */}
               {lastSetPasswordData && (
-                <div className="bg-emerald-950/40 border border-emerald-500/40 rounded-2xl p-4 space-y-3">
+                <div className="bg-slate-950 border border-emerald-500/40 rounded-sm p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider flex items-center space-x-1.5">
+                    <span className="text-[10px] font-semibold text-emerald-400 uppercase tracking-[0.06em] flex items-center space-x-1.5">
                       <Key className="w-3.5 h-3.5" />
-                      <span>New Password Active & Ready</span>
+                      <span>New Password Active &amp; Ready</span>
                     </span>
-                    <span className="text-[10px] text-slate-400">Updated at {lastSetPasswordData.updatedAt}</span>
+                    <span className="text-[10px] font-mono text-slate-500">Updated {lastSetPasswordData.updatedAt}</span>
                   </div>
 
-                  <div className="bg-slate-950/80 rounded-xl p-3 border border-emerald-500/20 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-400 text-xs">Employee Email:</span>
-                      <span className="text-white font-mono font-bold text-xs">{lastSetPasswordData.email}</span>
+                  <div className="bg-slate-900 rounded-sm p-2.5 border border-slate-800 space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-400">Employee Email</span>
+                      <span className="text-white font-mono">{lastSetPasswordData.email}</span>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-400 text-xs">New Assigned Password:</span>
-                      <span className="text-emerald-400 font-mono font-black text-sm bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-400">New Password</span>
+                      <span className="text-emerald-400 font-mono font-bold">
                         {lastSetPasswordData.password}
                       </span>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between pt-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-[11px] text-slate-400">
                       Share these credentials with {lastSetPasswordData.name} to sign in immediately.
                     </p>
                     <button
                       type="button"
                       onClick={handleCopyCredentials}
-                      className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center space-x-1.5 shadow-lg transition-colors shrink-0"
+                      className="h-7 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-sm text-[10px] font-semibold uppercase tracking-[0.05em] flex items-center space-x-1.5 transition-colors shrink-0"
                     >
-                      {hasCopiedCredentials ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      {hasCopiedCredentials ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                       <span>{hasCopiedCredentials ? "Copied!" : "Copy Full Credentials"}</span>
                     </button>
                   </div>
@@ -478,31 +473,29 @@ export const AdminAccountRecovery: React.FC<AdminAccountRecoveryProps> = ({
               )}
 
               {/* PRIMARY SECTION: MANUALLY SET NEW PASSWORD */}
-              <div className="bg-slate-950/80 border border-indigo-500/30 rounded-2xl p-5 space-y-4 shadow-lg">
-                <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
+              <div className="bg-slate-950 border border-slate-800 rounded-sm p-4 space-y-3.5">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-2.5 gap-2">
                   <div className="flex items-center space-x-2">
-                    <div className="w-7 h-7 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center">
-                      <KeyRound className="w-4 h-4" />
-                    </div>
+                    <KeyRound className="w-4 h-4 text-sky-400 shrink-0" />
                     <div>
-                      <h5 className="font-black text-white text-sm">Manually Set New Password</h5>
+                      <h5 className="font-bold uppercase tracking-[0.04em] text-white text-xs">Manually Set New Password</h5>
                       <p className="text-[11px] text-slate-400">Directly override and assign a new login password for this employee</p>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={generateRandomPassword}
-                    className="px-2.5 py-1.5 bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 border border-indigo-500/30 rounded-lg text-xs font-bold flex items-center space-x-1.5 transition-colors"
+                    className="h-7 px-2.5 bg-slate-800 hover:bg-slate-700 text-sky-400 border border-slate-700/80 rounded-sm text-[10px] font-semibold uppercase tracking-[0.05em] flex items-center space-x-1.5 transition-colors whitespace-nowrap shrink-0"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+                    <Sparkles className="w-3 h-3" />
                     <span>Auto-Generate</span>
                   </button>
                 </div>
 
-                <form onSubmit={handleSetManualPassword} className="space-y-3.5 text-xs">
+                <form onSubmit={handleSetManualPassword} className="space-y-3 text-xs">
                   <div>
-                    <label className="block text-slate-300 font-bold mb-1.5">
-                      New Password * <span className="text-slate-500 font-normal">(Min. 6 alphanumeric characters)</span>
+                    <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400 mb-1">
+                      New Password * <span className="normal-case tracking-normal text-slate-500">(Min. 6 characters)</span>
                     </label>
                     <div className="relative">
                       <input
@@ -511,12 +504,12 @@ export const AdminAccountRecovery: React.FC<AdminAccountRecoveryProps> = ({
                         value={customNewPass}
                         onChange={(e) => setCustomNewPass(e.target.value)}
                         placeholder="Enter custom new password (e.g. Gelv#2026!kR)"
-                        className="w-full bg-white text-black font-semibold rounded-xl pl-3.5 pr-10 py-2.5 placeholder-slate-400 border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full h-9 bg-slate-900 text-white font-mono rounded-sm pl-3 pr-9 placeholder-slate-500 border border-slate-700/80 focus:outline-none focus:border-sky-500"
                       />
                       <button
                         type="button"
                         onClick={() => setShowCustomNewPass(!showCustomNewPass)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
                       >
                         {showCustomNewPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -524,7 +517,7 @@ export const AdminAccountRecovery: React.FC<AdminAccountRecoveryProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-slate-300 font-bold mb-1.5">
+                    <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400 mb-1">
                       Administrative Note / Audit Reason
                     </label>
                     <input
@@ -532,17 +525,17 @@ export const AdminAccountRecovery: React.FC<AdminAccountRecoveryProps> = ({
                       value={recoveryReason}
                       onChange={(e) => setRecoveryReason(e.target.value)}
                       placeholder="e.g. Requested password reset via branch coordinator"
-                      className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                      className="w-full h-9 bg-slate-900 border border-slate-700/80 rounded-sm px-3 text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
                     />
                   </div>
 
-                  <div className="flex items-center space-x-2 pt-1">
+                  <div className="flex items-center space-x-2 pt-0.5">
                     <input
                       type="checkbox"
                       id="clearRestrictionsCheck"
                       checked={clearRestrictionsOnPassSet}
                       onChange={(e) => setClearRestrictionsOnPassSet(e.target.checked)}
-                      className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 bg-slate-900 border-slate-700 cursor-pointer"
+                      className="w-3.5 h-3.5 rounded-sm accent-sky-500 bg-slate-900 border-slate-700 cursor-pointer"
                     />
                     <label htmlFor="clearRestrictionsCheck" className="text-slate-300 text-[11px] cursor-pointer">
                       Automatically activate account and remove any locks/suspensions upon setting password
@@ -552,37 +545,35 @@ export const AdminAccountRecovery: React.FC<AdminAccountRecoveryProps> = ({
                   <button
                     type="submit"
                     disabled={isProcessing || !customNewPass}
-                    className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-extrabold text-xs rounded-xl shadow-lg shadow-indigo-600/25 transition-all flex items-center justify-center space-x-2"
+                    className="w-full h-9 bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-semibold uppercase tracking-[0.05em] text-[11px] rounded-sm transition-colors flex items-center justify-center space-x-1.5"
                   >
-                    <CheckCircle2 className="w-4 h-4" />
+                    <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>{isProcessing ? "Updating Password in Database..." : "Save & Set New Password"}</span>
                   </button>
                 </form>
               </div>
 
               {/* SECONDARY ACTION OPTIONS: Email Reset & Immediate Unlock */}
-              <div className="space-y-3 pt-2 border-t border-slate-800/80">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Additional Recovery & Dispatch Tools
+              <div className="space-y-2 pt-2 border-t border-slate-800">
+                <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-[0.06em] block">
+                  Additional Recovery &amp; Dispatch Tools
                 </span>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {/* Dispatch Reset Email & Token */}
                   <button
                     type="button"
                     onClick={handleSendFirebaseReset}
                     disabled={isProcessing}
-                    className="p-3.5 rounded-2xl bg-slate-950 hover:bg-slate-800 text-slate-200 font-extrabold text-xs border border-slate-800 transition-all flex flex-col items-start text-left justify-between space-y-2"
+                    className="p-3 rounded-sm bg-slate-950 hover:bg-slate-800/80 text-slate-200 border border-slate-800 transition-colors flex flex-col items-start text-left space-y-1.5"
                   >
                     <div className="flex items-center justify-between w-full">
-                      <div className="w-7 h-7 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
-                        <Send className="w-3.5 h-3.5" />
-                      </div>
-                      <span className="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded-full font-bold">Email Dispatch</span>
+                      <Send className="w-3.5 h-3.5 text-sky-400" />
+                      <span className="text-[10px] uppercase tracking-[0.05em] text-slate-500 font-semibold">Email Dispatch</span>
                     </div>
                     <div>
-                      <div className="font-bold text-xs text-white">Send Password Reset Link</div>
-                      <div className="text-[10px] text-slate-400 mt-0.5">
+                      <div className="font-semibold text-xs text-white">Send Password Reset Link</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">
                         Emails instructions directly to {selectedEmployee.email}
                       </div>
                     </div>
@@ -593,17 +584,15 @@ export const AdminAccountRecovery: React.FC<AdminAccountRecoveryProps> = ({
                     type="button"
                     onClick={handleImmediateUnlock}
                     disabled={isProcessing}
-                    className="p-3.5 rounded-2xl bg-slate-950 hover:bg-slate-800 text-slate-200 font-extrabold text-xs border border-slate-800 transition-all flex flex-col items-start text-left justify-between space-y-2"
+                    className="p-3 rounded-sm bg-slate-950 hover:bg-slate-800/80 text-slate-200 border border-slate-800 transition-colors flex flex-col items-start text-left space-y-1.5"
                   >
                     <div className="flex items-center justify-between w-full">
-                      <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
-                        <Unlock className="w-3.5 h-3.5" />
-                      </div>
-                      <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-bold">Clear Lock</span>
+                      <Unlock className="w-3.5 h-3.5 text-emerald-400" />
+                      <span className="text-[10px] uppercase tracking-[0.05em] text-emerald-400 font-semibold">Clear Lock</span>
                     </div>
                     <div>
-                      <div className="font-bold text-xs text-white">Unlock & Clear Restrictions</div>
-                      <div className="text-[10px] text-slate-400 mt-0.5">
+                      <div className="font-semibold text-xs text-white">Unlock &amp; Clear Restrictions</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">
                         Restores status to Active without altering current credentials
                       </div>
                     </div>
@@ -612,37 +601,37 @@ export const AdminAccountRecovery: React.FC<AdminAccountRecoveryProps> = ({
               </div>
 
               {/* Meta information summary */}
-              <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800/80 space-y-2 text-[11px] text-slate-400">
-                <div className="flex justify-between">
-                  <span>Account Created:</span>
-                  <span className="text-slate-300 font-mono">
+              <div className="bg-slate-950 p-3 rounded-sm border border-slate-800 space-y-1.5 text-[11px] text-slate-400">
+                <div className="flex justify-between gap-2">
+                  <span>Account Created</span>
+                  <span className="text-slate-200 font-mono tabular-nums">
                     {new Date(selectedEmployee.createdAt).toLocaleDateString()}
                   </span>
                 </div>
-                <div className="flex justify-between">
-                  <span>Last Password Change:</span>
-                  <span className="text-slate-300 font-mono">
+                <div className="flex justify-between gap-2">
+                  <span>Last Password Change</span>
+                  <span className="text-slate-200 font-mono tabular-nums">
                     {selectedEmployee.lastPasswordReset ? new Date(selectedEmployee.lastPasswordReset).toLocaleString() : "Initial setup"}
                   </span>
                 </div>
-                <div className="flex justify-between">
-                  <span>Last Authenticated:</span>
-                  <span className="text-slate-300 font-mono">
+                <div className="flex justify-between gap-2">
+                  <span>Last Authenticated</span>
+                  <span className="text-slate-200 font-mono tabular-nums">
                     {selectedEmployee.lastLogin ? new Date(selectedEmployee.lastLogin).toLocaleString() : "Never"}
                   </span>
                 </div>
-                <div className="flex justify-between">
-                  <span>Authentication Mechanism:</span>
-                  <span className="text-slate-300">
+                <div className="flex justify-between gap-2">
+                  <span>Authentication Mechanism</span>
+                  <span className="text-slate-200">
                     {selectedEmployee.authProvider === "google" ? "Google OAuth (Single Sign-On)" : "Branch Corporate Password"}
                   </span>
                 </div>
               </div>
             </div>
           ) : (
-            <div className="bg-slate-900 border border-slate-800 rounded-3xl p-12 text-center shadow-xl">
-              <KeyRound className="w-12 h-12 mx-auto text-indigo-400/60 mb-3" />
-              <h4 className="text-base font-black text-white">No Employee Selected</h4>
+            <div className="bg-slate-900 border border-slate-800 rounded-sm p-10 text-center">
+              <KeyRound className="w-8 h-8 mx-auto text-sky-400/70 mb-2.5" />
+              <h4 className="text-sm font-bold uppercase tracking-[0.04em] text-white">No Employee Selected</h4>
               <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1 leading-relaxed">
                 Choose an employee from the directory on the left to manually set a new password, dispatch reset links, or manage security access.
               </p>

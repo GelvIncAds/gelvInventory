@@ -530,8 +530,8 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
 
   if (user && !hasAdminDbAccess(user.role, user.temporaryAdminClearance)) {
     return (
-      <div className="bg-slate-900 border border-rose-500/30 rounded-3xl p-8 text-center space-y-3 shadow-xl">
-        <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mx-auto">
+      <div className="bg-slate-900 border border-rose-500/30 rounded-sm p-8 text-center space-y-3">
+        <div className="w-12 h-12 rounded-sm bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mx-auto">
           <Lock className="w-6 h-6" />
         </div>
         <h3 className="text-lg font-black text-white">Employee Accounts &amp; Admin DB Restricted</h3>
@@ -545,12 +545,12 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
   return (
     <div className="space-y-6">
       {/* SECTION HEADER BANNER */}
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-blue-500/5 rounded-full blur-3xl pointer-events-none" />
+      <div className="bg-slate-900 border border-slate-800 rounded-sm p-6 relative overflow-hidden">
+        
         
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
           <div>
-            <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-bold mb-2">
+            <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-sm bg-sky-500/10 border border-sky-500/20 text-sky-400 text-xs font-bold mb-2">
               <Users className="w-3.5 h-3.5" />
               <span>GELV INC Personnel Management</span>
             </div>
@@ -565,25 +565,25 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={handleOpenAllProvisionedFiles}
-              className="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-blue-300 text-xs font-bold rounded-xl border border-slate-700 transition-colors flex items-center space-x-2 shadow-sm"
+              className="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-bold rounded-sm border border-slate-700 transition-colors flex items-center space-x-2"
               title="View & Download JSON files created for each provisioned user"
             >
-              <FileJson className="w-4 h-4 text-blue-400" />
+              <FileJson className="w-4 h-4 text-sky-400" />
               <span>Provisioned JSON Files</span>
             </button>
 
             <button
               onClick={fetchEmployees}
-              className="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold rounded-xl border border-slate-700 transition-colors flex items-center space-x-2"
+              className="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold rounded-sm border border-slate-700 transition-colors flex items-center space-x-2"
               title="Refresh Personnel Directory"
             >
-              <RefreshCcw className={`w-4 h-4 ${isLoading ? "animate-spin text-blue-400" : ""}`} />
+              <RefreshCcw className={`w-4 h-4 ${isLoading ? "animate-spin text-sky-400" : ""}`} />
               <span>Sync Directory</span>
             </button>
 
             <button
               onClick={handleOpenCreate}
-              className="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold rounded-xl shadow-lg shadow-blue-600/20 transition-all flex items-center space-x-2"
+              className="px-4 py-2.5 bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold rounded-sm transition-all flex items-center space-x-2"
             >
               <UserPlus className="w-4 h-4" />
               <span>Provision New Employee</span>
@@ -592,27 +592,27 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
         </div>
 
         {/* Quick Stats Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-slate-800/80">
-          <div className="bg-slate-950/60 p-3.5 rounded-2xl border border-slate-800/60">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-slate-800">
+          <div className="bg-slate-950 p-3.5 rounded-sm border border-slate-800">
             <span className="text-[11px] font-bold text-slate-400 block uppercase tracking-wider">Total Staff</span>
             <span className="text-xl font-black text-white mt-1 block">{employees.length}</span>
           </div>
-          <div className="bg-slate-950/60 p-3.5 rounded-2xl border border-slate-800/60">
+          <div className="bg-slate-950 p-3.5 rounded-sm border border-slate-800">
             <span className="text-[11px] font-bold text-emerald-400 block uppercase tracking-wider">Active Credentials</span>
             <span className="text-xl font-black text-emerald-400 mt-1 block">
               {employees.filter(e => e.status === "Active").length}
             </span>
           </div>
-          <div className="bg-slate-950/60 p-3.5 rounded-2xl border border-slate-800/60">
+          <div className="bg-slate-950 p-3.5 rounded-sm border border-slate-800">
             <span className="text-[11px] font-bold text-amber-400 block uppercase tracking-wider">Locked / Restricted</span>
             <span className="text-xl font-black text-amber-400 mt-1 block">
               {employees.filter(e => e.status === "Locked" || e.status === "Suspended").length}
             </span>
           </div>
-          <div className="bg-slate-950/60 p-3.5 rounded-2xl border border-indigo-500/30">
-            <span className="text-[11px] font-bold text-indigo-400 block uppercase tracking-wider">Admin DB Authorized</span>
+          <div className="bg-slate-950 p-3.5 rounded-sm border border-sky-500/30">
+            <span className="text-[11px] font-bold text-sky-400 block uppercase tracking-wider">Admin DB Authorized</span>
             <div className="flex items-baseline space-x-2 mt-1">
-              <span className="text-xl font-black text-indigo-300">
+              <span className="text-xl font-black text-sky-300">
                 {employees.filter(e => hasAdminDbAccess(e.role, e.temporaryAdminClearance)).length}
               </span>
               {employees.some(e => !hasAdminDbAccess(e.role) && hasActiveTemporaryClearance(e.temporaryAdminClearance)) && (
@@ -625,7 +625,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
         </div>
 
         {/* Role-Based Admin DB Policy Notice */}
-        <div className="mt-4 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+        <div className="mt-4 p-3.5 rounded-sm bg-amber-500/10 border border-amber-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
           <div className="flex items-start sm:items-center space-x-2.5 text-amber-200">
             <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
             <span>
@@ -639,7 +639,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
       </div>
 
       {/* FILTER & SEARCH BAR */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col md:flex-row gap-3 items-center justify-between">
+      <div className="bg-slate-900 border border-slate-800 rounded-sm p-4 flex flex-col md:flex-row gap-3 items-center justify-between">
         <div className="relative w-full md:w-80">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -647,12 +647,12 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search employee by name, email, role, phone..."
-            className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-colors"
+            className="w-full bg-slate-950 border border-slate-800 rounded-sm pl-9 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 transition-colors"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
-          <div className="flex items-center space-x-1.5 bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-800 text-xs">
+          <div className="flex items-center space-x-1.5 bg-slate-950 px-3 py-1.5 rounded-sm border border-slate-800 text-xs">
             <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
             <select
               value={accessFilter}
@@ -666,7 +666,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
             </select>
           </div>
 
-          <div className="flex items-center space-x-1.5 bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-800 text-xs">
+          <div className="flex items-center space-x-1.5 bg-slate-950 px-3 py-1.5 rounded-sm border border-slate-800 text-xs">
             <Building2 className="w-3.5 h-3.5 text-slate-400" />
             <select
               value={branchFilter}
@@ -682,7 +682,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
             </select>
           </div>
 
-          <div className="flex items-center space-x-1.5 bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-800 text-xs">
+          <div className="flex items-center space-x-1.5 bg-slate-950 px-3 py-1.5 rounded-sm border border-slate-800 text-xs">
             <Filter className="w-3.5 h-3.5 text-slate-400" />
             <select
               value={statusFilter}
@@ -699,11 +699,11 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
       </div>
 
       {/* EMPLOYEES TABLE */}
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
+      <div className="bg-slate-900 border border-slate-800 rounded-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-slate-950/80 border-b border-slate-800 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
+              <tr className="bg-slate-950/85 border-b border-slate-800 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
                 <th className="py-3.5 px-4">Employee & Contact</th>
                 <th className="py-3.5 px-4">Assigned Branch & Code</th>
                 <th className="py-3.5 px-4">Position / Role</th>
@@ -712,15 +712,15 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                 <th className="py-3.5 px-4 text-right">Administrative Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60 text-slate-300">
+            <tbody className="divide-y divide-slate-800 text-slate-300">
               {filteredEmployees.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-slate-500">
-                    <Users className="w-8 h-8 mx-auto mb-2 text-slate-600 opacity-60" />
+                    <Users className="w-8 h-8 mx-auto mb-2 text-slate-400 opacity-60" />
                     <p className="font-bold">No employee profiles matched your filter criteria.</p>
                     <button
                       onClick={() => { setSearchQuery(""); setBranchFilter("All"); setStatusFilter("All"); }}
-                      className="mt-2 text-blue-400 hover:underline text-xs font-semibold"
+                      className="mt-2 text-sky-400 hover:underline text-xs font-semibold"
                     >
                       Clear filters
                     </button>
@@ -734,9 +734,9 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                       {/* Name & Contact */}
                       <td className="py-3.5 px-4">
                         <div className="flex items-center space-x-3">
-                          <div className="w-9 h-9 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center shrink-0 font-black text-white text-xs">
+                          <div className="w-9 h-9 rounded-sm bg-slate-800 border border-slate-700 flex items-center justify-center shrink-0 font-black text-white text-xs">
                             {emp.picture ? (
-                              <img src={emp.picture} alt={emp.name} className="w-full h-full rounded-xl object-cover" />
+                              <img referrerPolicy="no-referrer" src={emp.picture} alt={emp.name} className="w-full h-full rounded-sm object-cover" />
                             ) : (
                               emp.name.charAt(0).toUpperCase()
                             )}
@@ -780,17 +780,17 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
 
                       {/* Role & Admin DB Clearance */}
                       <td className="py-3.5 px-4">
-                        <div className="font-bold text-blue-300">{emp.role}</div>
+                        <div className="font-bold text-sky-300">{emp.role}</div>
                         <div className="text-[11px] text-slate-500">{emp.department || "Operations"}</div>
                         <div className="mt-1 space-y-1">
                           {hasAdminDbAccess(emp.role) ? (
-                            <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold">
+                            <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-sm bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold">
                               <ShieldCheck className="w-3 h-3" />
                               <span>Admin DB Access</span>
                             </span>
                           ) : hasActiveTemporaryClearance(emp.temporaryAdminClearance) ? (
                             <div className="space-y-0.5">
-                              <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-violet-500/20 border border-violet-500/40 text-violet-200 text-[10px] font-bold">
+                              <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-sm bg-violet-500/20 border border-violet-500/40 text-violet-200 text-[10px] font-bold">
                                 <Clock className="w-3 h-3 text-violet-300" />
                                 <span>Temp Admin (Trainee)</span>
                               </span>
@@ -799,7 +799,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                               </div>
                             </div>
                           ) : (
-                            <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-slate-800/80 border border-slate-700 text-slate-400 text-[10px] font-semibold">
+                            <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-sm bg-slate-800/80 border border-slate-700 text-slate-400 text-[10px] font-semibold">
                               <Lock className="w-2.5 h-2.5" />
                               <span>Standard Only (No Admin DB)</span>
                             </span>
@@ -810,13 +810,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                       {/* Status */}
                       <td className="py-3.5 px-4">
                         <span
-                          className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold ${
-                            emp.status === "Active"
-                              ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                              : emp.status === "Locked"
-                              ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
-                              : "bg-rose-500/10 text-rose-400 border border-rose-500/20"
-                          }`}
+                          className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-sm text-[11px] font-bold ${ emp.status === "Active" ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" : emp.status === "Locked" ? "bg-amber-500/10 text-amber-400 border border-amber-500/20" : "bg-rose-500/10 text-rose-400 border border-rose-500/20" }`}
                         >
                           {emp.status === "Active" ? (
                             <CheckCircle2 className="w-3 h-3" />
@@ -829,7 +823,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
 
                       {/* Auth Provider */}
                       <td className="py-3.5 px-4">
-                        <span className="text-[11px] font-medium text-slate-400 bg-slate-950 px-2 py-1 rounded-md border border-slate-800/80">
+                        <span className="text-[11px] font-medium text-slate-400 bg-slate-950 px-2 py-1 rounded-sm border border-slate-800">
                           {emp.authProvider === "google" ? "Google OAuth" : "Corporate Passkey"}
                         </span>
                       </td>
@@ -846,11 +840,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                                   ? "Manage / Revoke Temporary Trainee Admin Clearance"
                                   : "Grant Temporary Admin Clearance (Trainee Admin)"
                               }
-                              className={`p-1.5 rounded-lg border transition-colors ${
-                                hasActiveTemporaryClearance(emp.temporaryAdminClearance)
-                                  ? "bg-violet-500/25 border-violet-400/50 text-violet-200 hover:bg-violet-500/35"
-                                  : "bg-violet-500/10 border-violet-500/20 text-violet-400 hover:bg-violet-500/20"
-                              }`}
+                              className={`p-1.5 rounded-sm border transition-colors ${ hasActiveTemporaryClearance(emp.temporaryAdminClearance) ? "bg-violet-500/25 border-violet-400/50 text-violet-200 hover:bg-violet-500/35" : "bg-violet-500/10 border-violet-500/20 text-violet-400 hover:bg-violet-500/20" }`}
                             >
                               <Clock className="w-3.5 h-3.5" />
                             </button>
@@ -860,7 +850,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                           <button
                             onClick={() => handleViewEmployeeJson(emp)}
                             title="View / Download Provisioning JSON Record File"
-                            className="p-1.5 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400 hover:bg-blue-500/20 transition-colors"
+                            className="p-1.5 rounded-sm bg-sky-500/10 border border-sky-500/20 text-sky-400 hover:bg-sky-500/20 transition-colors"
                           >
                             <FileJson className="w-3.5 h-3.5" />
                           </button>
@@ -869,7 +859,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                           <button
                             onClick={() => handleOpenSetPasswordModal(emp)}
                             title="Manually Set New Corporate Password"
-                            className="p-1.5 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 hover:bg-indigo-500/20 transition-colors"
+                            className="p-1.5 rounded-sm bg-sky-500/10 border border-sky-500/20 text-sky-400 hover:bg-sky-500/20 transition-colors"
                           >
                             <KeyRound className="w-3.5 h-3.5" />
                           </button>
@@ -878,11 +868,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                           <button
                             onClick={() => handleToggleStatus(emp)}
                             title={emp.status === "Active" ? "Lock Account Access" : "Unlock Account Access"}
-                            className={`p-1.5 rounded-lg border transition-colors ${
-                              emp.status === "Active"
-                                ? "bg-amber-500/10 border-amber-500/20 text-amber-400 hover:bg-amber-500/20"
-                                : "bg-emerald-500/10 border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/20"
-                            }`}
+                            className={`p-1.5 rounded-sm border transition-colors ${ emp.status === "Active" ? "bg-amber-500/10 border-amber-500/20 text-amber-400 hover:bg-amber-500/20" : "bg-emerald-500/10 border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/20" }`}
                           >
                             {emp.status === "Active" ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
                           </button>
@@ -891,7 +877,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                           <button
                             onClick={() => handleOpenEdit(emp)}
                             title="Edit Employee Information"
-                            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors"
+                            className="p-1.5 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>
@@ -900,7 +886,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                           <button
                             onClick={() => setDeletingEmployee(emp)}
                             title="Delete Employee Record"
-                            className="p-1.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 hover:bg-rose-500/20 transition-colors"
+                            className="p-1.5 rounded-sm bg-rose-500/10 border border-rose-500/20 text-rose-400 hover:bg-rose-500/20 transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -917,11 +903,11 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
 
       {/* CREATE / EDIT MODAL */}
       {(showCreateModal || editingEmployee) && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-xl max-h-[92vh] flex flex-col shadow-2xl relative overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-sm w-full max-w-xl max-h-[92vh] flex flex-col relative overflow-hidden">
             <div className="flex items-center justify-between p-6 pb-4 border-b border-slate-800 shrink-0">
               <div className="flex items-center space-x-2.5">
-                <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-sm bg-sky-500/10 border border-sky-500/20 text-sky-400 flex items-center justify-center">
                   {editingEmployee ? <Edit3 className="w-5 h-5" /> : <UserPlus className="w-5 h-5" />}
                 </div>
                 <div>
@@ -936,7 +922,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
               <button
                 type="button"
                 onClick={() => { setShowCreateModal(false); setEditingEmployee(null); }}
-                className="text-slate-400 hover:text-white p-1 rounded-lg text-lg font-bold"
+                className="text-slate-400 hover:text-white p-1 rounded-sm text-lg font-bold"
               >
                 ✕
               </button>
@@ -944,7 +930,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
 
             <div className="p-6 pt-4 overflow-y-auto flex-1">
             {formError && (
-              <div className="mb-4 p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-rose-300 text-xs font-semibold flex items-center space-x-2">
+              <div className="mb-4 p-3 bg-rose-500/10 border border-rose-500/20 rounded-sm text-rose-300 text-xs font-semibold flex items-center space-x-2">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>{formError}</span>
               </div>
@@ -960,7 +946,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     placeholder="e.g. Marco Reyes"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-600 focus:outline-none focus:border-blue-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-sm px-3.5 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
                   />
                 </div>
 
@@ -972,7 +958,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     placeholder="e.g. marco.gps@gelvinc.com"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-600 focus:outline-none focus:border-blue-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-sm px-3.5 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
                   />
                 </div>
               </div>
@@ -983,7 +969,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                   <select
                     value={formData.branchName}
                     onChange={(e) => handleBranchChange(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-blue-500 cursor-pointer"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-sm px-3.5 py-2.5 text-white focus:outline-none focus:border-sky-500 cursor-pointer"
                   >
                     {OFFICIAL_BRANCHES.map(b => (
                       <option key={b.code} value={b.name} className="bg-slate-900">
@@ -998,7 +984,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                   <select
                     value={formData.role}
                     onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-blue-500 cursor-pointer"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-sm px-3.5 py-2.5 text-white focus:outline-none focus:border-sky-500 cursor-pointer"
                   >
                     {ROLES_BY_HIERARCHY.map(r => (
                       <option key={r} value={r} className="bg-slate-900">
@@ -1010,11 +996,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                     const meta = getRoleAccessMeta(formData.role);
                     return (
                       <div
-                        className={`mt-2 px-3 py-2 rounded-xl border text-[11px] flex items-center space-x-2 ${
-                          meta.hasAccess
-                            ? "bg-amber-500/10 border-amber-500/30 text-amber-200"
-                            : "bg-slate-950 border-slate-800 text-slate-400"
-                        }`}
+                        className={`mt-2 px-3 py-2 rounded-sm border text-[11px] flex items-center space-x-2 ${ meta.hasAccess ? "bg-amber-500/10 border-amber-500/30 text-amber-200" : "bg-slate-950 border-slate-800 text-slate-400" }`}
                       >
                         {meta.hasAccess ? (
                           <ShieldCheck className="w-3.5 h-3.5 text-amber-400 shrink-0" />
@@ -1041,7 +1023,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                     value={formData.department}
                     onChange={(e) => setFormData({ ...formData, department: e.target.value })}
                     placeholder="e.g. Large Format Substrates"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-600 focus:outline-none focus:border-blue-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-sm px-3.5 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
                   />
                 </div>
 
@@ -1052,7 +1034,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                     placeholder="+63 917 XXX XXXX"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-600 focus:outline-none focus:border-blue-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-sm px-3.5 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
                   />
                 </div>
               </div>
@@ -1063,7 +1045,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                   <select
                     value={formData.status}
                     onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-blue-500 cursor-pointer"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-sm px-3.5 py-2.5 text-white focus:outline-none focus:border-sky-500 cursor-pointer"
                   >
                     <option value="Active" className="bg-slate-900">Active (Full Access)</option>
                     <option value="Locked" className="bg-slate-900">Locked (Suspended login)</option>
@@ -1078,13 +1060,13 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                     value={formData.recoveryNote}
                     onChange={(e) => setFormData({ ...formData, recoveryNote: e.target.value })}
                     placeholder="e.g. Door 0 printing operator"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-600 focus:outline-none focus:border-blue-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-sm px-3.5 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
                   />
                 </div>
               </div>
 
               {/* Corporate Login Password Field */}
-              <div className="bg-slate-950/80 p-4 rounded-2xl border border-slate-800 space-y-2">
+              <div className="bg-slate-950/85 p-4 rounded-sm border border-slate-800 space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="block text-slate-300 font-bold">
                     Corporate Login Password {editingEmployee ? "(Leave empty to keep existing)" : "*"}
@@ -1096,7 +1078,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                       setFormData({ ...formData, tempPassword: newP });
                       setShowFormPassword(true);
                     }}
-                    className="text-[11px] text-blue-400 hover:text-blue-300 font-bold flex items-center space-x-1"
+                    className="text-[11px] text-sky-400 hover:text-sky-300 font-bold flex items-center space-x-1"
                   >
                     <span>Auto-Generate</span>
                   </button>
@@ -1107,12 +1089,12 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                     value={formData.tempPassword}
                     onChange={(e) => setFormData({ ...formData, tempPassword: e.target.value })}
                     placeholder="e.g. GelvInc@2026 or custom password"
-                    className="w-full bg-white text-black font-semibold rounded-xl pl-3.5 pr-10 py-2.5 placeholder-slate-400 border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full bg-slate-950 text-white font-semibold rounded-sm pl-3.5 pr-10 py-2.5 placeholder-slate-400 border border-slate-700/80 focus:outline-none focus:ring-0"
                   />
                   <button
                     type="button"
                     onClick={() => setShowFormPassword(!showFormPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
                   >
                     {showFormPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -1124,7 +1106,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
 
               {/* Optional Trainee Temporary Clearance during Provisioning */}
               {!editingEmployee && !hasAdminDbAccess(formData.role) && (
-                <div className="bg-violet-950/30 border border-violet-500/30 rounded-2xl p-4 space-y-3">
+                <div className="bg-violet-950/30 border border-violet-500/30 rounded-sm p-4 space-y-3">
                   <label className="flex items-center justify-between cursor-pointer">
                     <div className="flex items-center space-x-2">
                       <Clock className="w-4 h-4 text-violet-400" />
@@ -1150,7 +1132,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                       <select
                         value={formData.tempClearanceHours}
                         onChange={(e) => setFormData({ ...formData, tempClearanceHours: Number(e.target.value) })}
-                        className="bg-slate-900 border border-violet-500/40 rounded-lg px-2.5 py-1 text-xs font-bold text-white outline-none"
+                        className="bg-slate-900 border border-violet-500/40 rounded-sm px-2.5 py-1 text-xs font-bold text-white outline-none"
                       >
                         <option value={2}>2 Hours</option>
                         <option value={8}>8 Hours (1 Shift)</option>
@@ -1167,14 +1149,14 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                 <button
                   type="button"
                   onClick={() => { setShowCreateModal(false); setEditingEmployee(null); }}
-                  className="px-4 py-2.5 rounded-xl border border-slate-700 text-slate-300 font-bold hover:bg-slate-800 transition-colors"
+                  className="px-4 py-2.5 rounded-sm border border-slate-700 text-slate-300 font-bold hover:bg-slate-800 transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold shadow-lg shadow-blue-600/20 transition-all flex items-center space-x-2"
+                  className="px-5 py-2.5 rounded-sm bg-sky-600 hover:bg-sky-500 text-white font-extrabold transition-all flex items-center space-x-2"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>{isSubmitting ? "Saving to Database..." : editingEmployee ? "Update Employee Profile" : "Save & Provision Account"}</span>
@@ -1188,11 +1170,11 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
 
       {/* QUICK MANUALLY SET PASSWORD MODAL */}
       {passwordModalEmployee && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-indigo-500/40 rounded-3xl w-full max-w-lg p-6 shadow-2xl relative animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-sky-500/40 rounded-sm w-full max-w-lg p-6 relative">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800">
               <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-sm bg-sky-500/10 border border-sky-500/20 text-sky-400 flex items-center justify-center">
                   <KeyRound className="w-5 h-5" />
                 </div>
                 <div>
@@ -1204,14 +1186,14 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
               </div>
               <button
                 onClick={() => { setPasswordModalEmployee(null); setAssignedCredsData(null); }}
-                className="text-slate-400 hover:text-white p-1 rounded-lg text-lg font-bold"
+                className="text-slate-400 hover:text-white p-1 rounded-sm text-lg font-bold"
               >
                 ✕
               </button>
             </div>
 
             {formError && (
-              <div className="mt-4 p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-rose-300 text-xs font-semibold flex items-center space-x-2">
+              <div className="mt-4 p-3 bg-rose-500/10 border border-rose-500/20 rounded-sm text-rose-300 text-xs font-semibold flex items-center space-x-2">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>{formError}</span>
               </div>
@@ -1219,12 +1201,12 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
 
             {assignedCredsData ? (
               <div className="mt-5 space-y-4 text-xs">
-                <div className="bg-emerald-950/40 border border-emerald-500/40 rounded-2xl p-4 space-y-3">
+                <div className="bg-emerald-950/40 border border-emerald-500/40 rounded-sm p-4 space-y-3">
                   <div className="flex items-center space-x-2 text-emerald-400 font-bold">
                     <CheckCircle2 className="w-4 h-4" />
                     <span>Password Successfully Set & Activated!</span>
                   </div>
-                  <div className="bg-slate-950 p-3 rounded-xl border border-emerald-500/20 space-y-2">
+                  <div className="bg-slate-950 p-3 rounded-sm border border-emerald-500/20 space-y-2">
                     <div className="flex justify-between">
                       <span className="text-slate-400">Employee Email:</span>
                       <span className="text-white font-mono font-bold">{assignedCredsData.email}</span>
@@ -1247,7 +1229,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                       setCopiedQuickCreds(true);
                       setTimeout(() => setCopiedQuickCreds(false), 3000);
                     }}
-                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl flex items-center space-x-1.5 transition-colors shadow-lg"
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-sm flex items-center space-x-1.5 transition-colors"
                   >
                     {copiedQuickCreds ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copiedQuickCreds ? "Credentials Copied!" : "Copy Credentials"}</span>
@@ -1256,7 +1238,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                   <button
                     type="button"
                     onClick={() => { setPasswordModalEmployee(null); setAssignedCredsData(null); }}
-                    className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl transition-colors"
+                    className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-sm transition-colors"
                   >
                     Done
                   </button>
@@ -1275,7 +1257,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                         setQuickPassword(generatePassword());
                         setShowQuickPassword(true);
                       }}
-                      className="text-[11px] text-indigo-400 hover:text-indigo-300 font-bold flex items-center space-x-1"
+                      className="text-[11px] text-sky-400 hover:text-sky-300 font-bold flex items-center space-x-1"
                     >
                       <span>Auto-Generate</span>
                     </button>
@@ -1287,12 +1269,12 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                       value={quickPassword}
                       onChange={(e) => setQuickPassword(e.target.value)}
                       placeholder="Enter new password (e.g. Gelv#2026!kR)"
-                      className="w-full bg-white text-black font-semibold rounded-xl pl-3.5 pr-10 py-2.5 placeholder-slate-400 border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full bg-slate-950 text-white font-semibold rounded-sm pl-3.5 pr-10 py-2.5 placeholder-slate-400 border border-slate-700/80 focus:outline-none focus:ring-0"
                     />
                     <button
                       type="button"
                       onClick={() => setShowQuickPassword(!showQuickPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
                     >
                       {showQuickPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -1308,11 +1290,11 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                     value={quickPasswordReason}
                     onChange={(e) => setQuickPasswordReason(e.target.value)}
                     placeholder="e.g. Employee requested password reset via branch manager"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-sm px-3.5 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
                   />
                 </div>
 
-                <div className="p-3 bg-slate-950 rounded-xl border border-slate-800/80 text-[11px] text-slate-400">
+                <div className="p-3 bg-slate-950 rounded-sm border border-slate-800 text-[11px] text-slate-400">
                   <p>Setting this password will immediately update the database and activate the account if currently locked or suspended.</p>
                 </div>
 
@@ -1320,14 +1302,14 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                   <button
                     type="button"
                     onClick={() => { setPasswordModalEmployee(null); }}
-                    className="px-4 py-2.5 rounded-xl border border-slate-700 text-slate-300 font-bold hover:bg-slate-800 transition-colors"
+                    className="px-4 py-2.5 rounded-sm border border-slate-700 text-slate-300 font-bold hover:bg-slate-800 transition-colors"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmitting || !quickPassword}
-                    className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold shadow-lg shadow-indigo-600/20 transition-all flex items-center space-x-2"
+                    className="px-5 py-2.5 rounded-sm bg-sky-600 hover:bg-sky-500 text-white font-extrabold transition-all flex items-center space-x-2"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     <span>{isSubmitting ? "Setting Password..." : "Save & Activate New Password"}</span>
@@ -1341,18 +1323,18 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
 
       {/* INDIVIDUAL PROVISIONED USER JSON MODAL */}
       {selectedUserJson && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-blue-500/30 rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95">
+        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-sky-500/30 rounded-sm w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
             {/* Header */}
-            <div className="p-5 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
+            <div className="p-5 border-b border-slate-800 flex items-center justify-between bg-slate-950">
               <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-sm bg-sky-500/10 border border-sky-500/20 text-sky-400 flex items-center justify-center">
                   <FileJson className="w-5 h-5" />
                 </div>
                 <div>
                   <div className="flex items-center space-x-2">
                     <h3 className="text-base font-extrabold text-white">Provisioned User JSON Record</h3>
-                    <span className="text-[10px] font-mono bg-blue-950/80 text-blue-300 border border-blue-800/60 px-2 py-0.5 rounded-full font-bold">
+                    <span className="text-[10px] font-mono bg-sky-950/80 text-sky-300 border border-sky-800/60 px-2 py-0.5 rounded-sm font-bold">
                       {selectedUserJson.fileName}
                     </span>
                   </div>
@@ -1370,7 +1352,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                     setCopiedJsonText(true);
                     setTimeout(() => setCopiedJsonText(false), 2500);
                   }}
-                  className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold border border-slate-700 transition-colors flex items-center space-x-1.5"
+                  className="px-3 py-1.5 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold border border-slate-700 transition-colors flex items-center space-x-1.5"
                 >
                   {copiedJsonText ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copiedJsonText ? "Copied!" : "Copy JSON"}</span>
@@ -1379,7 +1361,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                 <button
                   type="button"
                   onClick={() => handleDownloadJson(selectedUserJson.fileName, selectedUserJson.data)}
-                  className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold shadow-md transition-all flex items-center space-x-1.5"
+                  className="px-3 py-1.5 rounded-sm bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold transition-all flex items-center space-x-1.5"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download .json</span>
@@ -1388,7 +1370,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                 <button
                   type="button"
                   onClick={() => setSelectedUserJson(null)}
-                  className="w-8 h-8 rounded-xl bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center text-xs font-bold ml-1"
+                  className="w-8 h-8 rounded-sm bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center text-xs font-bold ml-1"
                 >
                   ✕
                 </button>
@@ -1396,14 +1378,14 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
             </div>
 
             {/* Code Block Content */}
-            <div className="p-5 overflow-y-auto max-h-[60vh] bg-slate-950 font-mono text-xs text-blue-200/90 leading-relaxed">
+            <div className="p-5 overflow-y-auto max-h-[60vh] bg-slate-950 font-mono text-xs text-sky-200/90 leading-relaxed">
               <pre className="whitespace-pre-wrap select-all">
                 {JSON.stringify(selectedUserJson.data, null, 2)}
               </pre>
             </div>
 
             {/* Footer */}
-            <div className="p-4 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between text-xs text-slate-400">
+            <div className="p-4 border-t border-slate-800 bg-slate-950 flex items-center justify-between text-xs text-slate-400">
               <span className="flex items-center space-x-1.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
                 <span>Saved path: <code className="text-slate-300 font-mono">.data/provisioned_users/{selectedUserJson.fileName}</code></span>
@@ -1411,7 +1393,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
               <button
                 type="button"
                 onClick={() => setSelectedUserJson(null)}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition-colors"
+                className="px-4 py-2 rounded-sm bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition-colors"
               >
                 Close Viewer
               </button>
@@ -1422,23 +1404,23 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
 
       {/* ALL PROVISIONED JSON FILES ARCHIVE MODAL */}
       {showAllProvisionedFilesModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95">
+        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-sm w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
             {/* Header */}
-            <div className="p-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
+            <div className="p-6 border-b border-slate-800 flex items-center justify-between bg-slate-950">
               <div className="flex items-center space-x-3">
-                <div className="w-11 h-11 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">
+                <div className="w-11 h-11 rounded-sm bg-sky-500/10 border border-sky-500/20 text-sky-400 flex items-center justify-center">
                   <FolderArchive className="w-5 h-5" />
                 </div>
                 <div>
                   <div className="flex items-center space-x-2">
                     <h3 className="text-lg font-extrabold text-white">Provisioned User JSON Archive</h3>
-                    <span className="text-xs font-bold bg-blue-600/20 text-blue-400 border border-blue-500/30 px-2 py-0.5 rounded-full font-mono">
+                    <span className="text-xs font-bold bg-sky-600/20 text-sky-400 border border-sky-500/30 px-2 py-0.5 rounded-sm font-mono">
                       {provisionedFilesList.length} Files
                     </span>
                   </div>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Physical location: <code className="text-blue-300 font-mono">.data/provisioned_users/</code> (Created on every user provision)
+                    Physical location: <code className="text-sky-300 font-mono">.data/provisioned_users/</code> (Created on every user provision)
                   </p>
                 </div>
               </div>
@@ -1448,15 +1430,15 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                   type="button"
                   onClick={handleOpenAllProvisionedFiles}
                   disabled={isLoadingFiles}
-                  className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold rounded-xl border border-slate-700 transition-colors flex items-center space-x-1.5"
+                  className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold rounded-sm border border-slate-700 transition-colors flex items-center space-x-1.5"
                 >
-                  <RefreshCcw className={`w-3.5 h-3.5 ${isLoadingFiles ? "animate-spin text-blue-400" : ""}`} />
+                  <RefreshCcw className={`w-3.5 h-3.5 ${isLoadingFiles ? "animate-spin text-sky-400" : ""}`} />
                   <span>Refresh</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowAllProvisionedFilesModal(false)}
-                  className="w-9 h-9 rounded-xl bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center text-sm font-bold"
+                  className="w-9 h-9 rounded-sm bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center text-sm font-bold"
                 >
                   ✕
                 </button>
@@ -1467,7 +1449,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
             <div className="p-6 overflow-y-auto max-h-[60vh]">
               {isLoadingFiles ? (
                 <div className="py-12 text-center text-slate-400 text-xs flex flex-col items-center justify-center space-y-3">
-                  <RefreshCcw className="w-6 h-6 animate-spin text-blue-400" />
+                  <RefreshCcw className="w-6 h-6 animate-spin text-sky-400" />
                   <span>Scanning .data/provisioned_users directory...</span>
                 </div>
               ) : provisionedFilesList.length === 0 ? (
@@ -1479,10 +1461,10 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                   {provisionedFilesList.map((file) => (
                     <div
                       key={file.fileName}
-                      className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800/80 hover:border-blue-500/30 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="p-4 rounded-sm bg-slate-950/85 border border-slate-800 hover:border-sky-500/30 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div className="flex items-start space-x-3.5">
-                        <div className="w-9 h-9 rounded-xl bg-blue-950/60 border border-blue-800/50 text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
+                        <div className="w-9 h-9 rounded-sm bg-sky-950/60 border border-sky-800/50 text-sky-400 flex items-center justify-center shrink-0 mt-0.5">
                           <FileCode className="w-4 h-4" />
                         </div>
                         <div>
@@ -1496,14 +1478,14 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                           </div>
                           <div className="text-xs text-slate-400 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                             <span className="text-slate-200 font-semibold">{file.name}</span>
-                            <span className="text-blue-400">({file.email})</span>
+                            <span className="text-sky-400">({file.email})</span>
                             <span className="text-slate-500">•</span>
                             <span className="text-slate-300">{file.role}</span>
                             <span className="text-slate-500">•</span>
                             <span className="text-slate-400">{file.branchName}</span>
                           </div>
                           <div className="text-[11px] text-slate-500 mt-1 flex items-center space-x-1.5">
-                            <Clock className="w-3 h-3 text-slate-600" />
+                            <Clock className="w-3 h-3 text-slate-400" />
                             <span>Provisioned: {new Date(file.provisionedAt).toLocaleString()}</span>
                             <span>•</span>
                             <span>By: {file.provisionedBy}</span>
@@ -1517,7 +1499,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                           onClick={() => {
                             setSelectedUserJson({ fileName: file.fileName, data: file.content || file });
                           }}
-                          className="px-3 py-1.5 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/20 text-xs font-bold transition-colors flex items-center space-x-1.5"
+                          className="px-3 py-1.5 rounded-sm bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 border border-sky-500/20 text-xs font-bold transition-colors flex items-center space-x-1.5"
                         >
                           <Eye className="w-3.5 h-3.5" />
                           <span>View JSON</span>
@@ -1525,7 +1507,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                         <button
                           type="button"
                           onClick={() => handleDownloadJson(file.fileName, file.content || file)}
-                          className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition-colors flex items-center space-x-1.5"
+                          className="px-3 py-1.5 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition-colors flex items-center space-x-1.5"
                         >
                           <Download className="w-3.5 h-3.5" />
                           <span>Download</span>
@@ -1538,12 +1520,12 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
             </div>
 
             {/* Footer */}
-            <div className="p-4 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between text-xs text-slate-400">
+            <div className="p-4 border-t border-slate-800 bg-slate-950 flex items-center justify-between text-xs text-slate-400">
               <span>Automatic JSON serialization executes synchronously whenever a user is provisioned or auto-registered.</span>
               <button
                 type="button"
                 onClick={() => setShowAllProvisionedFilesModal(false)}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition-colors"
+                className="px-4 py-2 rounded-sm bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition-colors"
               >
                 Close Archive
               </button>
@@ -1554,9 +1536,9 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
 
       {/* DELETE CONFIRM MODAL */}
       {deletingEmployee && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-rose-500/30 rounded-3xl w-full max-w-md p-6 shadow-2xl text-center">
-            <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mx-auto mb-3">
+        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-rose-500/30 rounded-sm w-full max-w-md p-6 text-center">
+            <div className="w-12 h-12 rounded-sm bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mx-auto mb-3">
               <UserX className="w-6 h-6" />
             </div>
             <h3 className="text-lg font-black text-white">Delete Employee Account?</h3>
@@ -1567,14 +1549,14 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
             <div className="flex items-center justify-center space-x-3 mt-6">
               <button
                 onClick={() => setDeletingEmployee(null)}
-                className="px-4 py-2.5 rounded-xl border border-slate-700 text-slate-300 font-bold text-xs hover:bg-slate-800 transition-colors"
+                className="px-4 py-2.5 rounded-sm border border-slate-700 text-slate-300 font-bold text-xs hover:bg-slate-800 transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleConfirmDelete}
                 disabled={isSubmitting}
-                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow-lg shadow-rose-600/20 transition-all"
+                className="px-5 py-2.5 rounded-sm bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs transition-all"
               >
                 {isSubmitting ? "Removing..." : "Yes, Delete Account"}
               </button>
@@ -1585,11 +1567,11 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
 
       {/* TEMPORARY TRAINEE ADMIN CLEARANCE MODAL */}
       {tempClearanceEmployee && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-violet-500/40 rounded-3xl w-full max-w-lg p-6 shadow-2xl relative animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-violet-500/40 rounded-sm w-full max-w-lg p-6 relative">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800">
               <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-xl bg-violet-500/15 border border-violet-500/30 text-violet-300 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-sm bg-violet-500/15 border border-violet-500/30 text-violet-300 flex items-center justify-center">
                   <Clock className="w-5 h-5" />
                 </div>
                 <div>
@@ -1601,14 +1583,14 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
               </div>
               <button
                 onClick={() => setTempClearanceEmployee(null)}
-                className="text-slate-400 hover:text-white p-1 rounded-lg text-lg font-bold"
+                className="text-slate-400 hover:text-white p-1 rounded-sm text-lg font-bold"
               >
                 ✕
               </button>
             </div>
 
             {tempClearanceError && (
-              <div className="mt-4 p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-rose-300 text-xs font-semibold flex items-center space-x-2">
+              <div className="mt-4 p-3 bg-rose-500/10 border border-rose-500/20 rounded-sm text-rose-300 text-xs font-semibold flex items-center space-x-2">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>{tempClearanceError}</span>
               </div>
@@ -1616,7 +1598,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
 
             {/* Current Active Clearance Banner */}
             {hasActiveTemporaryClearance(tempClearanceEmployee.temporaryAdminClearance) && (
-              <div className="mt-4 p-4 rounded-2xl bg-violet-950/50 border border-violet-500/40 space-y-2.5 text-xs">
+              <div className="mt-4 p-4 rounded-sm bg-violet-950/50 border border-violet-500/40 space-y-2.5 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center space-x-1.5 font-extrabold text-violet-200">
                     <ShieldCheck className="w-4 h-4 text-violet-400" />
@@ -1637,7 +1619,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => handleRevokeTempClearance(tempClearanceEmployee)}
-                  className="w-full py-2 px-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 font-bold text-xs transition-colors"
+                  className="w-full py-2 px-3 rounded-sm bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 font-bold text-xs transition-colors"
                 >
                   {isSubmitting ? "Revoking..." : "Revoke Temporary Clearance Now"}
                 </button>
@@ -1670,11 +1652,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                         key={opt.hours}
                         type="button"
                         onClick={() => setTempDurationHours(opt.hours)}
-                        className={`py-2 px-2 rounded-xl font-bold border transition-all ${
-                          tempDurationHours === opt.hours
-                            ? "bg-violet-600 border-violet-400 text-white shadow-md shadow-violet-600/20"
-                            : "bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700"
-                        }`}
+                        className={`py-2 px-2 rounded-sm font-bold border transition-all ${ tempDurationHours === opt.hours ? "bg-violet-600 border-violet-400 text-white" : "bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700" }`}
                       >
                         {opt.label}
                       </button>
@@ -1686,7 +1664,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                     required
                     value={tempCustomExpiresAt}
                     onChange={(e) => setTempCustomExpiresAt(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-violet-500"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-sm px-3.5 py-2.5 text-white focus:outline-none focus:border-violet-500"
                   />
                 )}
               </div>
@@ -1700,11 +1678,11 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                   value={tempClearanceReason}
                   onChange={(e) => setTempClearanceReason(e.target.value)}
                   placeholder="e.g. Trainee Admin Onboarding & Supervised Operations"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-600 focus:outline-none focus:border-violet-500"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-sm px-3.5 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-violet-500"
                 />
               </div>
 
-              <div className="p-3 bg-slate-950 rounded-xl border border-slate-800/80 text-[11px] text-slate-400 leading-relaxed">
+              <div className="p-3 bg-slate-950 rounded-sm border border-slate-800 text-[11px] text-slate-400 leading-relaxed">
                 Trainee accounts receive temporary access to the Admin DB sub-strain and all-branch requisition tracking until expiration. Access automatically reverts to standard branch-only permissions once expired or revoked.
               </div>
 
@@ -1712,14 +1690,14 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                 <button
                   type="button"
                   onClick={() => setTempClearanceEmployee(null)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-700 text-slate-300 font-bold hover:bg-slate-800 transition-colors"
+                  className="px-4 py-2.5 rounded-sm border border-slate-700 text-slate-300 font-bold hover:bg-slate-800 transition-colors"
                 >
                   Close
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-extrabold shadow-lg shadow-violet-600/20 transition-all flex items-center space-x-2"
+                  className="px-5 py-2.5 rounded-sm bg-violet-600 hover:bg-violet-500 text-white font-extrabold transition-all flex items-center space-x-2"
                 >
                   <ShieldCheck className="w-4 h-4" />
                   <span>
@@ -1738,8 +1716,8 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
 
       {/* TOAST NOTIFICATION */}
       {feedbackToast && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-950 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-800 flex items-center space-x-3 animate-in fade-in slide-in-from-bottom-5">
-          <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${feedbackToast.type === 'success' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}`}>
+        <div className="fixed bottom-6 right-6 z-50 bg-slate-950 text-white px-4 py-3 rounded-sm border border-slate-800 flex items-center space-x-3">
+          <div className={`w-8 h-8 rounded-sm flex items-center justify-center ${feedbackToast.type === 'success' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}`}>
             <CheckCircle2 className="w-5 h-5" />
           </div>
           <div className="text-xs font-semibold text-slate-200">

@@ -117,17 +117,17 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
 
   if (!user) {
     return (
-      <div className="max-w-xl mx-auto py-16 text-center animate-in fade-in">
-        <div className="w-16 h-16 rounded-3xl bg-slate-900 border border-slate-800 text-slate-500 flex items-center justify-center mx-auto mb-4">
-          <User className="w-8 h-8" />
+      <div className="max-w-lg mx-auto py-16 text-center animate-in fade-in">
+        <div className="w-12 h-12 rounded-sm bg-slate-900 border border-slate-800 text-slate-500 flex items-center justify-center mx-auto mb-4">
+          <User className="w-6 h-6" />
         </div>
-        <h2 className="text-xl font-bold text-white mb-2">No Active User Session</h2>
-        <p className="text-sm text-slate-400 mb-6">
-          Please sign in with your Google Account or corporate employee credentials to view your profile.
+        <h2 className="text-sm font-bold uppercase tracking-[0.06em] text-white mb-1.5">No Active User Session</h2>
+        <p className="text-xs text-slate-400 mb-5">
+          Sign in with your Google account or corporate credentials to view your profile.
         </p>
         <button
           onClick={() => onNavigate("catalog")}
-          className="px-6 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold rounded-2xl transition-colors shadow-lg shadow-blue-600/30"
+          className="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold uppercase tracking-[0.05em] rounded-sm transition-colors"
         >
           Return to Inventory Catalog
         </button>
@@ -160,66 +160,64 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in duration-300 pb-12">
-      
-      {/* Profile Header Hero Card */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-slate-900 to-blue-950/80 border border-slate-800 p-6 sm:p-8 shadow-2xl">
-        {/* Subtle Background Elements */}
-        <div className="absolute top-0 right-0 -mt-8 -mr-8 w-64 h-64 rounded-full bg-blue-600/10 blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-0 right-24 -mb-8 w-48 h-48 rounded-full bg-indigo-500/10 blur-2xl pointer-events-none"></div>
-
-        <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-          {/* Avatar and Primary Identity */}
-          <div className="flex items-center space-x-5">
-            <div className="relative">
+    <div className="max-w-5xl mx-auto space-y-5 animate-in fade-in duration-200 pb-10">
+      {/* Profile Header Card */}
+      <div className="rounded-sm bg-slate-900 border border-slate-800 p-5">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-center space-x-4">
+            <div className="relative shrink-0">
               <img
                 src={user.picture}
                 alt={user.name}
-                className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover ring-4 ring-blue-500/30 shadow-xl bg-slate-800"
+                referrerPolicy="no-referrer"
+                className="w-16 h-16 rounded-sm object-cover border border-slate-700 bg-slate-800"
               />
-              <div className="absolute -bottom-1 -right-1 bg-emerald-500 text-slate-950 p-1 rounded-lg shadow-md" title="Account Active & Verified">
-                <ShieldCheck className="w-4 h-4" />
+              <div className="absolute -bottom-1 -right-1 bg-emerald-500 text-slate-950 p-0.5 rounded-sm" title="Account Active & Verified">
+                <ShieldCheck className="w-3.5 h-3.5" />
               </div>
             </div>
 
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <h1 className="text-lg font-bold text-white tracking-tight">
                   {user.name}
                 </h1>
+                <span className="text-slate-700">·</span>
                 {hasAdminDbAccess(user.role, user.temporaryAdminClearance) && isAdmin ? (
                   hasActiveTemporaryClearance(user.temporaryAdminClearance) && !hasAdminDbAccess(user.role) ? (
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-violet-500/20 text-violet-300 border border-violet-500/40">
-                      Trainee Temp Admin (Until {new Date(user.temporaryAdminClearance!.expiresAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })})
+                    <span className="text-[10px] font-mono uppercase tracking-[0.05em] text-amber-400">
+                      Temp Admin (Until {new Date(user.temporaryAdminClearance!.expiresAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })})
                     </span>
                   ) : (
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                    <span className="text-[10px] font-mono uppercase tracking-[0.05em] text-amber-400">
                       Admin DB Authorized
                     </span>
                   )
                 ) : (
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">
-                    Standard Branch Access
+                  <span className="text-[10px] font-mono uppercase tracking-[0.05em] text-slate-400">
+                    Branch Access
                   </span>
                 )}
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                  Active Account
+                <span className="text-slate-700">·</span>
+                <span className="text-[10px] font-mono uppercase tracking-[0.05em] text-emerald-400 inline-flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  Active
                 </span>
               </div>
 
-              <p className="text-sm text-slate-300 font-mono mt-1 flex items-center gap-1.5">
-                <Mail className="w-4 h-4 text-slate-400" />
+              <p className="text-xs text-slate-400 font-mono mt-1 flex items-center gap-1.5">
+                <Mail className="w-3.5 h-3.5 text-slate-500" />
                 <span>{user.email}</span>
               </p>
 
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3 mt-3 text-xs text-slate-400">
-                <span className="flex items-center gap-1 bg-slate-800/80 px-2.5 py-1 rounded-xl border border-slate-700/60 font-semibold text-slate-200">
-                  <Building2 className="w-3.5 h-3.5 text-blue-400" />
-                  <span>{user.branchName || "GELV INC HQ"} ({user.branchCode || "GELV-01"})</span>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px] text-slate-300">
+                <span className="inline-flex items-center gap-1.5">
+                  <Building2 className="w-3.5 h-3.5 text-sky-400" />
+                  <span>{user.branchName || "GELV INC HQ"} <span className="font-mono text-slate-500">({user.branchCode || "GELV-01"})</span></span>
                 </span>
-                <span className="flex items-center gap-1 bg-slate-800/80 px-2.5 py-1 rounded-xl border border-slate-700/60 font-semibold text-blue-300">
-                  <Briefcase className="w-3.5 h-3.5 text-indigo-400" />
+                <span className="text-slate-700">·</span>
+                <span className="inline-flex items-center gap-1.5 text-sky-300">
+                  <Briefcase className="w-3.5 h-3.5 text-sky-400" />
                   <span>{user.role || "Branch Manager"}</span>
                 </span>
               </div>
@@ -227,184 +225,177 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
           </div>
 
           {/* Header Action Buttons */}
-          <div className="flex flex-wrap sm:flex-col gap-2 w-full sm:w-auto">
+          <div className="flex flex-wrap sm:flex-col gap-1.5 w-full sm:w-auto shrink-0">
             <button
               onClick={() => onNavigate("settings")}
-              className="flex-1 sm:flex-initial px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition-colors flex items-center justify-center space-x-2 shadow-sm"
+              className="flex-1 sm:flex-initial px-3.5 py-1.5 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold uppercase tracking-[0.04em] border border-slate-700 transition-colors flex items-center justify-center space-x-1.5"
             >
-              <Settings className="w-4 h-4 text-slate-400" />
-              <span>Site Settings</span>
+              <Settings className="w-3.5 h-3.5 text-slate-400" />
+              <span>Settings</span>
             </button>
             <button
               onClick={async () => {
                 await logout();
                 onNavigate("catalog");
               }}
-              className="flex-1 sm:flex-initial px-4 py-2.5 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-bold transition-colors flex items-center justify-center space-x-2"
+              className="flex-1 sm:flex-initial px-3.5 py-1.5 rounded-sm bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors flex items-center justify-center space-x-1.5"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="w-3.5 h-3.5" />
               <span>Log Out</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* Main Grid: Details & Provisioning Record */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        
-        {/* Left 2 Columns: Credentials & Branch Details */}
-        <div className="lg:col-span-2 space-y-6">
-          
-          {/* Official Affiliation & Employment Credentials Card */}
-          <div className="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-6">
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">
-                  <Shield className="w-5 h-5" />
-                </div>
+      {/* Main Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div className="lg:col-span-2 space-y-5">
+          {/* Credentials Card */}
+          <div className="bg-slate-900 border border-slate-800 rounded-sm p-5">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
+              <div className="flex items-center space-x-2.5">
+                <Shield className="w-4 h-4 text-sky-400" />
                 <div>
-                  <h3 className="text-base font-bold text-white">Employment & Branch Credentials</h3>
-                  <p className="text-xs text-slate-400">Official company record and authorized role</p>
+                  <h3 className="text-xs font-bold uppercase tracking-[0.07em] text-white">Employment &amp; Branch Credentials</h3>
+                  <p className="text-[11px] text-slate-500">Official company record and authorized role</p>
                 </div>
               </div>
-              <span className="text-xs font-mono bg-blue-950 text-blue-300 border border-blue-800/80 px-2.5 py-1 rounded-xl font-bold">
+              <span className="text-[10px] font-mono text-sky-400">
                 {user.branchCode || "GELV-01"}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800/80">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                  Official Role / Position
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="p-3 rounded-sm bg-slate-950 border border-slate-800">
+                <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-[0.06em] block mb-1">
+                  Official Role
                 </span>
-                <span className="text-sm font-extrabold text-white flex items-center gap-2">
-                  <Briefcase className="w-4 h-4 text-blue-400" />
+                <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                  <Briefcase className="w-3.5 h-3.5 text-sky-400" />
                   {user.role || "Branch Personnel"}
                 </span>
               </div>
 
-              <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800/80">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+              <div className="p-3 rounded-sm bg-slate-950 border border-slate-800">
+                <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-[0.06em] block mb-1">
                   Assigned Branch
                 </span>
-                <span className="text-sm font-extrabold text-white flex items-center gap-2">
-                  <Building2 className="w-4 h-4 text-amber-400" />
+                <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                  <Building2 className="w-3.5 h-3.5 text-amber-400" />
                   {user.branchName || "GELV INC Advertising"}
                 </span>
                 {branchInfo?.location && (
-                  <p className="text-xs text-slate-400 mt-1 flex items-center gap-1 truncate">
-                    <MapPin className="w-3 h-3 text-slate-500 shrink-0" />
+                  <p className="text-[10px] text-slate-500 mt-1 flex items-center gap-1 truncate">
+                    <MapPin className="w-3 h-3 shrink-0" />
                     <span className="truncate">{branchInfo.location}</span>
                   </p>
                 )}
               </div>
 
-              <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800/80">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                  Authentication Type
+              <div className="p-3 rounded-sm bg-slate-950 border border-slate-800">
+                <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-[0.06em] block mb-1">
+                  Authentication
                 </span>
-                <span className="text-sm font-extrabold text-white flex items-center gap-2">
-                  <KeyRound className="w-4 h-4 text-emerald-400" />
-                  {user.picture.includes("google") ? "Google SSO Authentication" : "Enterprise Email & Password"}
+                <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5 text-emerald-400" />
+                  {user.picture.includes("google") ? "Google SSO" : "Email & Password"}
                 </span>
               </div>
 
-              <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800/80">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+              <div className="p-3 rounded-sm bg-slate-950 border border-slate-800">
+                <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-[0.06em] block mb-1">
                   System User ID
                 </span>
-                <span className="text-xs font-mono font-bold text-slate-300 truncate block">
+                <span className="text-[11px] font-mono text-slate-300 truncate block">
                   {user.id || "ID-AUTO-RESOLVED"}
                 </span>
               </div>
             </div>
 
-            {/* Quick Navigation Action Grid */}
-            <div className="mt-6 pt-6 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="mt-4 pt-4 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
                 onClick={() => onNavigate("requests")}
-                className="p-3.5 rounded-2xl bg-blue-600/10 hover:bg-blue-600/20 border border-blue-500/30 text-blue-300 text-xs font-bold transition-all flex items-center justify-between group"
+                className="p-2.5 rounded-sm bg-sky-600/15 hover:bg-sky-600/25 border border-sky-500/40 text-sky-300 text-xs font-semibold transition-colors flex items-center justify-between"
               >
-                <div className="flex items-center space-x-2.5">
-                  <Building2 className="w-4 h-4 text-blue-400" />
+                <div className="flex items-center space-x-2">
+                  <Building2 className="w-3.5 h-3.5 text-sky-400" />
                   <span>Submit Branch Requisition</span>
                 </div>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
 
               <button
                 onClick={() => onNavigate("catalog")}
-                className="p-3.5 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 text-slate-200 text-xs font-bold transition-all flex items-center justify-between group"
+                className="p-2.5 rounded-sm bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition-colors flex items-center justify-between"
               >
-                <div className="flex items-center space-x-2.5">
-                  <Package className="w-4 h-4 text-amber-400" />
+                <div className="flex items-center space-x-2">
+                  <Package className="w-3.5 h-3.5 text-amber-400" />
                   <span>Explore Inventory Catalog</span>
                 </div>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
 
-          {/* Recent Branch Activity / Requisitions */}
-          <div className="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-4">
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center">
-                  <FileText className="w-5 h-5" />
-                </div>
+          {/* Recent Branch Requisitions */}
+          <div className="bg-slate-900 border border-slate-800 rounded-sm p-5">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-3.5">
+              <div className="flex items-center space-x-2.5">
+                <FileText className="w-4 h-4 text-amber-400" />
                 <div>
-                  <h3 className="text-base font-bold text-white">Recent Branch Requisitions</h3>
-                  <p className="text-xs text-slate-400">Requisitions submitted from your profile &amp; branch</p>
+                  <h3 className="text-xs font-bold uppercase tracking-[0.07em] text-white">Recent Branch Requisitions</h3>
+                  <p className="text-[11px] text-slate-500">Submitted from your profile &amp; branch</p>
                 </div>
               </div>
               <button
                 onClick={() => onNavigate("requests")}
-                className="text-xs font-bold text-blue-400 hover:text-blue-300 transition-colors flex items-center gap-1"
+                className="text-[11px] font-semibold uppercase tracking-[0.04em] text-sky-400 hover:text-sky-300 transition-colors flex items-center gap-1"
               >
                 <span>View All</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-3 h-3" />
               </button>
             </div>
 
             {isLoadingRequests ? (
-              <div className="py-8 text-center text-slate-400 text-xs flex items-center justify-center space-x-2">
-                <RefreshCcw className="w-4 h-4 animate-spin text-blue-400" />
+              <div className="py-6 text-center text-slate-400 text-xs flex items-center justify-center space-x-2">
+                <RefreshCcw className="w-3.5 h-3.5 animate-spin text-sky-400" />
                 <span>Loading activity history...</span>
               </div>
             ) : userRequests.length === 0 ? (
-              <div className="py-8 text-center text-slate-500 text-xs">
-                No branch requisitions recorded yet. Use the Request Portal to order supply materials.
+              <div className="py-6 text-center text-slate-500 text-xs">
+                No branch requisitions recorded yet.
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="divide-y divide-slate-800 border border-slate-800 rounded-sm bg-slate-950">
                 {userRequests.map((req) => (
                   <div
                     key={req.id}
-                    className="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                    className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
                   >
-                    <div>
-                      <div className="flex items-center space-x-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span className="font-mono font-bold text-white">{req.id}</span>
+                        <span className="text-slate-700">·</span>
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          className={`font-mono text-[10px] uppercase ${
                             req.status === "Approved & Dispatched" || req.status === "Completed"
-                              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                              ? "text-emerald-400"
                               : req.status === "Declined"
-                              ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
-                              : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                              ? "text-rose-400"
+                              : "text-amber-400"
                           }`}
                         >
                           {req.status}
                         </span>
-                        <span className="text-slate-500">•</span>
-                        <span className="text-slate-400">{req.items?.length || 0} items</span>
+                        <span className="text-slate-700">·</span>
+                        <span className="text-slate-500 tabular-nums">{req.items?.length || 0} items</span>
                       </div>
-                      <p className="text-slate-400 mt-1">
-                        Purpose: <span className="text-slate-300 font-medium">{req.purpose || "Branch Operations"}</span>
+                      <p className="text-[11px] text-slate-400 mt-0.5 truncate">
+                        {req.purpose || "Branch Operations"}
                       </p>
                     </div>
 
-                    <div className="text-slate-500 text-[11px] shrink-0">
+                    <div className="text-slate-500 font-mono text-[10px] shrink-0">
                       {new Date(req.createdAt).toLocaleDateString()}
                     </div>
                   </div>
@@ -412,41 +403,35 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
               </div>
             )}
           </div>
-
         </div>
 
-        {/* Right Column: User Provisioning JSON Record Card */}
-        <div className="space-y-6">
-          <div className="bg-slate-900/90 border border-blue-500/30 rounded-3xl p-6 shadow-xl flex flex-col">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-4">
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">
-                  <FileJson className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-white">Provisioning JSON File</h3>
-                  <p className="text-[11px] text-slate-400">Created upon user account provisioning</p>
-                </div>
+        {/* Right Column: Provisioning JSON Record */}
+        <div className="space-y-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-sm p-5 flex flex-col">
+            <div className="flex items-center space-x-2.5 pb-3 border-b border-slate-800 mb-3">
+              <FileJson className="w-4 h-4 text-sky-400" />
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-[0.07em] text-white">Provisioning JSON</h3>
+                <p className="text-[10px] text-slate-500">Account provisioning record</p>
               </div>
             </div>
 
-            <div className="text-xs text-slate-400 mb-3 space-y-1">
-              <div className="flex items-center justify-between">
-                <span>File Name:</span>
-                <span className="font-mono text-blue-300 font-bold truncate max-w-[170px]">
+            <div className="text-[11px] text-slate-400 mb-2.5 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span>File:</span>
+                <span className="font-mono text-sky-300 truncate max-w-[170px]">
                   {provisioningJson?.fileName || "employee.json"}
                 </span>
               </div>
-              <div className="flex items-center justify-between">
-                <span>Storage Path:</span>
-                <span className="font-mono text-slate-300 text-[11px]">.data/provisioned_users/</span>
+              <div className="flex items-center justify-between gap-2">
+                <span>Path:</span>
+                <span className="font-mono text-slate-500 text-[10px]">.data/provisioned_users/</span>
               </div>
             </div>
 
-            {/* Code Block Container */}
-            <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800/90 font-mono text-[11px] text-blue-200/90 max-h-72 overflow-y-auto mb-4 select-all">
+            <div className="p-3 rounded-sm bg-slate-950 border border-slate-800 font-mono text-[10px] text-sky-200/90 max-h-72 overflow-y-auto mb-3 select-all">
               {isLoadingJson ? (
-                <div className="py-8 text-center text-slate-500">Loading JSON payload...</div>
+                <div className="py-6 text-center text-slate-500">Loading JSON payload...</div>
               ) : (
                 <pre className="whitespace-pre-wrap">
                   {provisioningJson?.data ? JSON.stringify(provisioningJson.data, null, 2) : "No JSON generated"}
@@ -454,21 +439,20 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
               )}
             </div>
 
-            {/* Buttons */}
             <div className="grid grid-cols-2 gap-2 mt-auto">
               <button
                 type="button"
                 onClick={handleCopyJson}
-                className="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition-colors flex items-center justify-center space-x-1.5"
+                className="py-1.5 px-3 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold border border-slate-700 transition-colors flex items-center justify-center space-x-1.5"
               >
                 {copiedJson ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedJson ? "Copied!" : "Copy JSON"}</span>
+                <span>{copiedJson ? "Copied" : "Copy"}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleDownloadJson}
-                className="py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold shadow-md transition-all flex items-center justify-center space-x-1.5"
+                className="py-1.5 px-3 rounded-sm bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold transition-colors flex items-center justify-center space-x-1.5"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Download</span>
@@ -476,20 +460,17 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
             </div>
           </div>
 
-          {/* Quick Support / Contact Card */}
-          <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-5 text-xs text-slate-400 space-y-2">
-            <div className="flex items-center space-x-2 text-slate-200 font-bold">
-              <Sparkles className="w-4 h-4 text-blue-400" />
-              <span>GELV INC Corporate Network</span>
+          <div className="bg-slate-900 border border-slate-800 rounded-sm p-4 text-[11px] text-slate-400 space-y-1.5">
+            <div className="flex items-center space-x-2 text-slate-200 font-semibold uppercase tracking-[0.05em]">
+              <Sparkles className="w-3.5 h-3.5 text-sky-400" />
+              <span>GELV INC Network</span>
             </div>
             <p className="leading-relaxed">
-              Need assistance updating your assigned branch or designation? Contact HQ Operations Administrator.
+              Contact HQ Operations Administrator to update your assigned branch or designation.
             </p>
           </div>
         </div>
-
       </div>
-
     </div>
   );
 };

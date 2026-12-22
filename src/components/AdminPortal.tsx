@@ -679,8 +679,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
   if (user && !hasAdminDbAccess(user.role, user.temporaryAdminClearance)) {
     return (
-      <div className="max-w-xl mx-auto py-16 text-center space-y-4 bg-slate-900 border border-rose-500/30 rounded-3xl p-8 shadow-xl">
-        <div className="w-14 h-14 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 flex items-center justify-center mx-auto">
+      <div className="max-w-xl mx-auto py-16 text-center space-y-4 bg-slate-900 border border-rose-500/30 rounded-sm p-8">
+        <div className="w-14 h-14 rounded-sm bg-rose-500/10 border border-rose-500/30 text-rose-400 flex items-center justify-center mx-auto">
           <ShieldAlert className="w-7 h-7" />
         </div>
         <h2 className="text-xl font-black text-white">Admin DB Access Restricted</h2>
@@ -692,20 +692,20 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="space-y-6">
       
       {/* Admin Header Banner */}
-      <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-amber-500/10 rounded-full blur-2xl pointer-events-none"></div>
+      <div className="bg-slate-900 text-white rounded-sm p-6 sm:p-8 border border-slate-800 relative overflow-hidden">
+        
 
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-2">
-            <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-bold">
+            <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-sm bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-bold">
               <ShieldAlert className="w-3.5 h-3.5" />
               <span>Database Administrator Console</span>
             </div>
             {user && !hasAdminDbAccess(user.role) && hasActiveTemporaryClearance(user.temporaryAdminClearance) && (
-              <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-violet-500/20 border border-violet-400/40 text-violet-200 text-xs font-bold ml-2">
+              <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-sm bg-violet-500/20 border border-violet-400/40 text-violet-200 text-xs font-bold ml-2">
                 <Clock className="w-3.5 h-3.5 text-violet-300" />
                 <span>
                   Trainee Temp Clearance (Expires{" "}
@@ -732,7 +732,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={handleExportJSON}
-              className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl border border-slate-700 transition-colors flex items-center space-x-1.5"
+              className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-sm border border-slate-700 transition-colors flex items-center space-x-1.5"
             >
               <Download className="w-4 h-4 text-slate-400" />
               <span>Export DB (JSON)</span>
@@ -746,7 +746,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     await fetchAuditLogs();
                   }
                 }}
-                className="px-3.5 py-2 bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 text-xs font-bold rounded-xl border border-rose-500/40 transition-colors flex items-center space-x-1.5"
+                className="px-3.5 py-2 bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 text-xs font-bold rounded-sm border border-rose-500/40 transition-colors flex items-center space-x-1.5"
               >
                 <RefreshCcw className="w-4 h-4" />
                 <span>Reset Factory Seed</span>
@@ -760,11 +760,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           {/* 1. EMPLOYEE ACCOUNTS SUBSECTION */}
           <button
             onClick={() => setActiveAdminTab("employees")}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 ${
-              activeAdminTab === "employees"
-                ? "bg-blue-600 text-white shadow-lg shadow-blue-600/30"
-                : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-            }`}
+            className={`px-4 py-2 rounded-sm text-xs font-bold transition-all flex items-center space-x-2 ${ activeAdminTab === "employees" ? "bg-sky-600 text-white" : "bg-slate-800 text-slate-300 hover:bg-slate-700" }`}
           >
             <Users className="w-4 h-4" />
             <span>Employee Accounts Portal</span>
@@ -773,11 +769,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           {/* 2. INVENTORY CATALOGS SUBSECTION */}
           <button
             onClick={() => setActiveAdminTab("catalog-manager")}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 ${
-              activeAdminTab === "catalog-manager"
-                ? "bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/30"
-                : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-            }`}
+            className={`px-4 py-2 rounded-sm text-xs font-bold transition-all flex items-center space-x-2 ${ activeAdminTab === "catalog-manager" ? "bg-amber-500 text-slate-950" : "bg-slate-800 text-slate-300 hover:bg-slate-700" }`}
           >
             <Layers className="w-4 h-4" />
             <span>Inventory Catalogs</span>
@@ -786,11 +778,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           {/* 3. RESET & RECOVERY SUBSECTION */}
           <button
             onClick={() => setActiveAdminTab("recovery")}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 ${
-              activeAdminTab === "recovery"
-                ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/30"
-                : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-            }`}
+            className={`px-4 py-2 rounded-sm text-xs font-bold transition-all flex items-center space-x-2 ${ activeAdminTab === "recovery" ? "bg-sky-600 text-white" : "bg-slate-800 text-slate-300 hover:bg-slate-700" }`}
           >
             <KeyRound className="w-4 h-4" />
             <span>Reset & Recovery Hub</span>
@@ -801,11 +789,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           {/* Quick Manual Stock Editor */}
           <button
             onClick={() => setActiveAdminTab("stock")}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 ${
-              activeAdminTab === "stock"
-                ? "bg-slate-700 text-white shadow"
-                : "bg-slate-800/70 text-slate-400 hover:bg-slate-800"
-            }`}
+            className={`px-3.5 py-2 rounded-sm text-xs font-bold transition-all flex items-center space-x-2 ${ activeAdminTab === "stock" ? "bg-slate-700 text-white" : "bg-slate-800/70 text-slate-400 hover:bg-slate-800" }`}
           >
             <Database className="w-3.5 h-3.5" />
             <span>Stock Editor</span>
@@ -814,11 +798,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           {/* Add New Material */}
           <button
             onClick={() => setActiveAdminTab("add")}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 ${
-              activeAdminTab === "add"
-                ? "bg-slate-700 text-white shadow"
-                : "bg-slate-800/70 text-slate-400 hover:bg-slate-800"
-            }`}
+            className={`px-3.5 py-2 rounded-sm text-xs font-bold transition-all flex items-center space-x-2 ${ activeAdminTab === "add" ? "bg-slate-700 text-white" : "bg-slate-800/70 text-slate-400 hover:bg-slate-800" }`}
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add Substrate</span>
@@ -830,11 +810,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               setActiveAdminTab("logs");
               fetchAuditLogs();
             }}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 ${
-              activeAdminTab === "logs"
-                ? "bg-slate-700 text-white shadow"
-                : "bg-slate-800/70 text-slate-400 hover:bg-slate-800"
-            }`}
+            className={`px-3.5 py-2 rounded-sm text-xs font-bold transition-all flex items-center space-x-2 ${ activeAdminTab === "logs" ? "bg-slate-700 text-white" : "bg-slate-800/70 text-slate-400 hover:bg-slate-800" }`}
           >
             <History className="w-3.5 h-3.5" />
             <span>Audit Logs ({auditLogs.length})</span>
@@ -846,11 +822,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               setActiveAdminTab("inquiries");
               fetchInquiries();
             }}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 ${
-              activeAdminTab === "inquiries"
-                ? "bg-slate-700 text-white shadow"
-                : "bg-slate-800/70 text-slate-400 hover:bg-slate-800"
-            }`}
+            className={`px-3.5 py-2 rounded-sm text-xs font-bold transition-all flex items-center space-x-2 ${ activeAdminTab === "inquiries" ? "bg-slate-700 text-white" : "bg-slate-800/70 text-slate-400 hover:bg-slate-800" }`}
           >
             <FileText className="w-3.5 h-3.5" />
             <span>Inquiries ({inquiries.length})</span>
@@ -862,16 +834,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               setActiveAdminTab("branch-requests");
               fetchBranchRequests();
             }}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 ${
-              activeAdminTab === "branch-requests"
-                ? "bg-slate-700 text-white shadow"
-                : "bg-slate-800/70 text-slate-400 hover:bg-slate-800"
-            }`}
+            className={`px-3.5 py-2 rounded-sm text-xs font-bold transition-all flex items-center space-x-2 ${ activeAdminTab === "branch-requests" ? "bg-slate-700 text-white" : "bg-slate-800/70 text-slate-400 hover:bg-slate-800" }`}
           >
             <Building2 className="w-3.5 h-3.5" />
             <span>Requisitions ({branchRequests.length})</span>
             {branchRequests.filter((b) => b.status === "Pending HQ Review").length > 0 && (
-              <span className="ml-1 px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 font-black text-[9px]">
+              <span className="ml-1 px-1.5 py-0.2 rounded-sm bg-amber-400 text-slate-950 font-black text-[9px]">
                 {branchRequests.filter((b) => b.status === "Pending HQ Review").length}
               </span>
             )}
@@ -880,11 +848,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           {/* Google Apps Script Migration Bundle */}
           <button
             onClick={() => setActiveAdminTab("gas-migration")}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 ${
-              activeAdminTab === "gas-migration"
-                ? "bg-emerald-600 text-white shadow-lg shadow-emerald-600/30"
-                : "bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/20"
-            }`}
+            className={`px-3.5 py-2 rounded-sm text-xs font-bold transition-all flex items-center space-x-2 ${ activeAdminTab === "gas-migration" ? "bg-emerald-600 text-white" : "bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/20" }`}
           >
             <FileCode2 className="w-3.5 h-3.5" />
             <span>Apps Script Migration</span>
@@ -927,14 +891,14 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
       {/* Main Tab Content: ENHANCED DIRECT DATABASE STOCK & RECALIBRATION EDITOR */}
       {activeAdminTab === "stock" && (
-        <div className="bg-white text-slate-900 rounded-3xl border border-slate-200 p-6 shadow-sm space-y-6">
+        <div className="bg-slate-900 text-white rounded-sm border border-slate-800 p-5 space-y-6">
           {/* Header */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-5">
             <div>
               <div className="flex items-center space-x-2">
                 <Database className="w-5 h-5 text-amber-500" />
-                <h2 className="text-xl font-bold text-slate-900">Direct Database Stock Hub</h2>
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-extrabold text-[10px]">
+                <h2 className="text-xl font-bold text-white">Direct Database Stock Hub</h2>
+                <span className="px-2.5 py-0.5 rounded-sm bg-amber-500/15 text-amber-300 font-extrabold text-[10px]">
                   Real-Time DB Sync
                 </span>
               </div>
@@ -947,7 +911,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               <button
                 type="button"
                 onClick={() => setShowCsvImportModal(true)}
-                className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs rounded-xl flex items-center space-x-1.5 shadow-sm transition-colors"
+                className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs rounded-sm flex items-center space-x-1.5 transition-colors"
                 title="Import Stock CSV with per-item thresholds & stock conditions"
               >
                 <Upload className="w-3.5 h-3.5" />
@@ -957,7 +921,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               <button
                 type="button"
                 onClick={handleExportCsv}
-                className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-amber-300 font-bold text-xs rounded-xl flex items-center space-x-1.5 transition-colors"
+                className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-amber-300 font-bold text-xs rounded-sm flex items-center space-x-1.5 transition-colors"
                 title="Download Current Stock or CSV Import Template"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5" />
@@ -966,7 +930,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
               <button
                 onClick={onRefresh}
-                className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl flex items-center space-x-1.5 transition-colors"
+                className="px-3.5 py-2 bg-slate-800/80 hover:bg-slate-700 text-slate-300 font-bold text-xs rounded-sm flex items-center space-x-1.5 transition-colors"
                 title="Refresh DB"
               >
                 <RefreshCcw className="w-3.5 h-3.5" />
@@ -977,53 +941,53 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
           {/* Quick Metrics Bar */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl cursor-pointer hover:bg-slate-100 transition-colors"
+            <div className="p-3.5 bg-slate-950 border border-slate-800 rounded-sm cursor-pointer hover:bg-slate-800/60 transition-colors"
                  onClick={() => setStockStatusFilter("All")}>
               <div className="text-[11px] font-semibold text-slate-500 flex items-center justify-between">
                 <span>Total Materials</span>
                 <Layers className="w-3.5 h-3.5 text-slate-400" />
               </div>
-              <div className="text-xl font-extrabold text-slate-900 mt-1">{items.length} <span className="text-xs font-normal text-slate-500">SKUs</span></div>
+              <div className="text-xl font-extrabold text-white mt-1">{items.length} <span className="text-xs font-normal text-slate-500">SKUs</span></div>
             </div>
 
-            <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl">
+            <div className="p-3.5 bg-slate-950 border border-slate-800 rounded-sm">
               <div className="text-[11px] font-semibold text-slate-500 flex items-center justify-between">
                 <span>Total Stock Units</span>
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
               </div>
-              <div className="text-xl font-extrabold text-emerald-700 mt-1">
+              <div className="text-xl font-extrabold text-emerald-400 mt-1">
                 {items.reduce((sum, item) => sum + item.stock, 0)} <span className="text-xs font-normal text-slate-500">Units</span>
               </div>
             </div>
 
-            <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-2xl cursor-pointer hover:bg-amber-100/70 transition-colors"
+            <div className="p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-sm cursor-pointer hover:bg-amber-500/20 transition-colors"
                  onClick={() => setStockStatusFilter("Low")}>
-              <div className="text-[11px] font-semibold text-amber-800 flex items-center justify-between">
+              <div className="text-[11px] font-semibold text-amber-300 flex items-center justify-between">
                 <span>Needs Ordering</span>
                 <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
               </div>
-              <div className="text-xl font-extrabold text-amber-900 mt-1">
+              <div className="text-xl font-extrabold text-amber-300 mt-1">
                 {items.filter((i) => {
                   const cond = getItemStockCondition(i);
                   return cond.needsOrdering && !cond.isCritical;
-                }).length} <span className="text-xs font-normal text-amber-700">Below Threshold</span>
+                }).length} <span className="text-xs font-normal text-amber-400">Below Threshold</span>
               </div>
             </div>
 
-            <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl cursor-pointer hover:bg-rose-100/70 transition-colors"
+            <div className="p-3.5 bg-rose-500/10 border border-rose-500/30 rounded-sm cursor-pointer hover:bg-rose-500/20 transition-colors"
                  onClick={() => setStockStatusFilter("Critical")}>
-              <div className="text-[11px] font-semibold text-rose-800 flex items-center justify-between">
+              <div className="text-[11px] font-semibold text-rose-300 flex items-center justify-between">
                 <span>Critical Condition</span>
                 <XCircle className="w-3.5 h-3.5 text-rose-600" />
               </div>
-              <div className="text-xl font-extrabold text-rose-900 mt-1">
-                {items.filter((i) => getItemStockCondition(i).isCritical).length} <span className="text-xs font-normal text-rose-700">Urgent / Sold Out</span>
+              <div className="text-xl font-extrabold text-rose-300 mt-1">
+                {items.filter((i) => getItemStockCondition(i).isCritical).length} <span className="text-xs font-normal text-rose-400">Urgent / Sold Out</span>
               </div>
             </div>
           </div>
 
           {/* Search, Filter & Quick Controls Bar */}
-          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200 text-xs">
+          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-slate-950 p-3.5 rounded-sm border border-slate-800 text-xs">
             {/* Search Input */}
             <div className="relative flex-1 min-w-[200px]">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1032,12 +996,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 placeholder="Search material, SKU, brand, category..."
                 value={stockSearchQuery}
                 onChange={(e) => setStockSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 bg-white text-black placeholder:text-slate-400 border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+                className="w-full pl-9 pr-3 py-2 bg-slate-950 text-white placeholder:text-slate-400 border border-slate-800 rounded-sm font-medium outline-none focus:ring-0 focus:border-amber-500"
               />
               {stockSearchQuery && (
                 <button
                   onClick={() => setStockSearchQuery("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 text-xs"
                 >
                   ✕
                 </button>
@@ -1050,7 +1014,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               <select
                 value={stockCategoryFilter}
                 onChange={(e) => setStockCategoryFilter(e.target.value)}
-                className="py-2 px-3 bg-white text-black border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500"
+                className="py-2 px-3 bg-slate-950 text-white border border-slate-800 rounded-sm font-medium outline-none focus:ring-0"
               >
                 <option value="All">All Categories</option>
                 <option value="Tarpaulin">Tarpaulin</option>
@@ -1068,7 +1032,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               <select
                 value={stockStatusFilter}
                 onChange={(e) => setStockStatusFilter(e.target.value as any)}
-                className="py-2 px-3 bg-white text-black border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500"
+                className="py-2 px-3 bg-slate-950 text-white border border-slate-800 rounded-sm font-medium outline-none focus:ring-0"
               >
                 <option value="All">All Stock Levels</option>
                 <option value="Critical">Critical Condition / Sold Out</option>
@@ -1081,7 +1045,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               <select
                 value={stockSortBy}
                 onChange={(e) => setStockSortBy(e.target.value as any)}
-                className="py-2 px-3 bg-white text-black border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-500"
+                className="py-2 px-3 bg-slate-950 text-white border border-slate-800 rounded-sm font-medium outline-none focus:ring-0"
               >
                 <option value="stock-asc">Stock: Low &rarr; High</option>
                 <option value="stock-desc">Stock: High &rarr; Low</option>
@@ -1091,10 +1055,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           </div>
 
           {/* Stock Items Table */}
-          <div className="overflow-x-auto rounded-2xl border border-slate-200">
+          <div className="overflow-x-auto rounded-sm border border-slate-800">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider bg-slate-50/80">
+                <tr className="border-b border-slate-800 text-slate-500 font-bold uppercase tracking-wider bg-slate-950">
                   <th className="p-3.5">Material</th>
                   <th className="p-3.5">Category / Specs</th>
                   <th className="p-3.5 min-w-[180px]">Live Stock &amp; Threshold</th>
@@ -1102,15 +1066,15 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   <th className="p-3.5">Recalibration Hub</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 font-medium">
+              <tbody className="divide-y divide-slate-800 font-medium">
                 {items.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="p-12 text-center">
                       <div className="max-w-md mx-auto space-y-3">
-                        <div className="w-14 h-14 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-center mx-auto text-amber-600 shadow-xs">
+                        <div className="w-14 h-14 bg-amber-500/10 border border-amber-500/30 rounded-sm flex items-center justify-center mx-auto text-amber-600">
                           <PackagePlus className="w-7 h-7" />
                         </div>
-                        <h3 className="text-base font-bold text-slate-900">Database is in Clean Slate</h3>
+                        <h3 className="text-base font-bold text-white">Database is in Clean Slate</h3>
                         <p className="text-xs text-slate-500 leading-relaxed">
                           Import a Stock CSV file to populate product names, stock counts, per-item low stock thresholds, and ordering alerts, or add materials manually.
                         </p>
@@ -1118,7 +1082,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           <button
                             type="button"
                             onClick={() => setShowCsvImportModal(true)}
-                            className="inline-flex items-center space-x-2 px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs rounded-xl shadow-sm transition-colors"
+                            className="inline-flex items-center space-x-2 px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs rounded-sm transition-colors"
                           >
                             <Upload className="w-4 h-4" />
                             <span>Import Stock CSV</span>
@@ -1126,7 +1090,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           <button
                             type="button"
                             onClick={() => setActiveAdminTab("add")}
-                            className="inline-flex items-center space-x-2 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-sm transition-colors"
+                            className="inline-flex items-center space-x-2 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-sm transition-colors"
                           >
                             <Plus className="w-4 h-4" />
                             <span>Add Material Manually</span>
@@ -1172,25 +1136,25 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     const cond = getItemStockCondition(item);
 
                     return (
-                      <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
+                      <tr key={item.id} className="hover:bg-slate-800/60 transition-colors">
                         {/* 1. Asset Image & Title */}
                         <td className="p-3.5">
                           <div className="flex items-center space-x-3">
-                            <img
+                            <img referrerPolicy="no-referrer"
                               src={item.imageUrl}
                               alt={item.title}
-                              className="w-12 h-12 rounded-xl object-cover bg-slate-100 border border-slate-200 shrink-0"
+                              className="w-12 h-12 rounded-sm object-cover bg-slate-800/80 border border-slate-800 shrink-0"
                             />
                             <div>
                               <div className="flex items-center space-x-2">
-                                <span className="font-extrabold text-slate-900 text-sm line-clamp-1">{item.title}</span>
+                                <span className="font-extrabold text-white text-sm line-clamp-1">{item.title}</span>
                                 {item.brand && (
-                                  <span className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded bg-blue-50 border border-blue-200 text-[10px] font-bold text-blue-700">
+                                  <span className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded bg-sky-500/10 border border-sky-500/30 text-[10px] font-bold text-sky-400">
                                     {item.brand}
                                   </span>
                                 )}
                                 {item.sku && (
-                                  <span className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono font-bold text-slate-700">
+                                  <span className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-800 text-[10px] font-mono font-bold text-slate-300">
                                     {item.sku}
                                   </span>
                                 )}
@@ -1201,7 +1165,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
                         {/* 2. Category */}
                         <td className="p-3.5">
-                          <span className="inline-block px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-800 font-bold text-[11px] border border-slate-200">
+                          <span className="inline-block px-2.5 py-0.5 rounded-sm bg-slate-800/80 text-slate-200 font-bold text-[11px] border border-slate-800">
                             {item.category}
                           </span>
                           {item.dimensions && (
@@ -1215,23 +1179,23 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         <td className="p-3.5">
                           <div className="space-y-1">
                             <div className="flex items-center space-x-2">
-                              <span className="font-black text-base text-slate-900 font-mono">{item.stock}</span>
+                              <span className="font-black text-base text-white font-mono">{item.stock}</span>
                               <span className="text-[11px] text-slate-500 font-semibold">{item.unit || "units"}</span>
                             </div>
 
                             <div className="flex flex-wrap items-center gap-1.5">
                               {cond.level === "sold-out" || cond.level === "critical" ? (
-                                <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-rose-100 text-rose-900 font-extrabold text-[10px] border border-rose-200">
+                                <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-sm bg-rose-500/15 text-rose-300 font-extrabold text-[10px] border border-rose-500/30">
                                   <XCircle className="w-3 h-3 text-rose-600" />
                                   <span>{cond.label}</span>
                                 </span>
                               ) : cond.level === "needs-ordering" ? (
-                                <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-extrabold text-[10px] border border-amber-200">
+                                <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-sm bg-amber-500/15 text-amber-300 font-extrabold text-[10px] border border-amber-500/30">
                                   <AlertTriangle className="w-3 h-3 text-amber-600" />
                                   <span>Needs Ordering</span>
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-bold text-[10px]">
+                                <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-sm bg-emerald-500/15 text-emerald-300 font-bold text-[10px]">
                                   <CheckCircle2 className="w-3 h-3" />
                                   <span>In Stock</span>
                                 </span>
@@ -1252,7 +1216,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                               <button
                                 onClick={() => handleQuickStepDelta(item, -1)}
                                 disabled={item.stock <= 0 || isSaving}
-                                className="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs flex items-center justify-center border border-rose-200 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                                className="w-7 h-7 rounded-sm bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 font-bold text-xs flex items-center justify-center border border-rose-500/30 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                                 title="Quick remove -1 unit"
                               >
                                 -1
@@ -1261,7 +1225,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                               <button
                                 onClick={() => handleQuickStepDelta(item, -5)}
                                 disabled={item.stock <= 0 || isSaving}
-                                className="w-7 h-7 rounded-lg bg-rose-50/60 hover:bg-rose-100 text-rose-700 font-bold text-[10px] flex items-center justify-center border border-rose-200 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                                className="w-7 h-7 rounded-sm bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 font-bold text-[10px] flex items-center justify-center border border-rose-500/30 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                                 title="Quick remove -5 units"
                               >
                                 -5
@@ -1272,13 +1236,13 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                                 min="0"
                                 value={currentVal}
                                 onChange={(e) => handleStockInputChange(item.id, parseInt(e.target.value) || 0)}
-                                className="w-14 py-1 px-1 text-center font-extrabold text-xs border rounded-lg border-slate-300 focus:border-amber-500 outline-none bg-white text-black font-mono"
+                                className="w-14 py-1 px-1 text-center font-extrabold text-xs border rounded-sm border-slate-700/80 focus:border-amber-500 outline-none bg-slate-950 text-white font-mono"
                               />
 
                               <button
                                 onClick={() => handleQuickStepDelta(item, 1)}
                                 disabled={isSaving}
-                                className="w-7 h-7 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs flex items-center justify-center border border-emerald-200 transition-colors disabled:opacity-40"
+                                className="w-7 h-7 rounded-sm bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 font-bold text-xs flex items-center justify-center border border-emerald-500/30 transition-colors disabled:opacity-40"
                                 title="Quick add +1 unit"
                               >
                                 +1
@@ -1287,7 +1251,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                               <button
                                 onClick={() => handleQuickStepDelta(item, 5)}
                                 disabled={isSaving}
-                                className="w-7 h-7 rounded-lg bg-emerald-50/60 hover:bg-emerald-100 text-emerald-700 font-bold text-[10px] flex items-center justify-center border border-emerald-200 transition-colors disabled:opacity-40"
+                                className="w-7 h-7 rounded-sm bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 font-bold text-[10px] flex items-center justify-center border border-emerald-500/30 transition-colors disabled:opacity-40"
                                 title="Quick add +5 units"
                               >
                                 +5
@@ -1299,7 +1263,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                               <button
                                 onClick={() => handleSaveStock(item.id)}
                                 disabled={isSaving}
-                                className="w-full py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-[11px] rounded-lg shadow transition-all flex items-center justify-center space-x-1"
+                                className="w-full py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-[11px] rounded-sm transition-all flex items-center justify-center space-x-1"
                               >
                                 <Save className="w-3 h-3" />
                                 <span>{isSaving ? "Saving..." : "Save Custom Stock"}</span>
@@ -1314,7 +1278,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                             {/* Primary Dedicated Calibration Modal Button */}
                             <button
                               onClick={() => handleOpenCalibration(item, "recalibrate")}
-                              className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-400 hover:text-amber-300 font-extrabold text-xs rounded-xl shadow transition-all flex items-center space-x-1.5 border border-slate-700"
+                              className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-400 hover:text-amber-300 font-extrabold text-xs rounded-sm transition-all flex items-center space-x-1.5 border border-slate-700"
                               title="Open Stock Recalibration & Adjustment Hub"
                             >
                               <Target className="w-3.5 h-3.5 text-amber-400" />
@@ -1324,7 +1288,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                             {/* Quick Inflow Restock Button */}
                             <button
                               onClick={() => handleOpenCalibration(item, "add")}
-                              className="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg border border-emerald-200 transition-colors"
+                              className="p-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 rounded-sm border border-emerald-500/30 transition-colors"
                               title="Add Inbound Shipment (+)"
                             >
                               <PackagePlus className="w-4 h-4" />
@@ -1333,7 +1297,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                             {/* Quick Outflow Deduction Button */}
                             <button
                               onClick={() => handleOpenCalibration(item, "remove")}
-                              className="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg border border-rose-200 transition-colors"
+                              className="p-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 rounded-sm border border-rose-500/30 transition-colors"
                               title="Deduct Damaged/Issued Material (-)"
                             >
                               <PackageMinus className="w-4 h-4" />
@@ -1346,7 +1310,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                                   onDeleteItem(item.id);
                                 }
                               }}
-                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-500/20 rounded-sm transition-colors"
                               title="Delete Item"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -1368,7 +1332,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               setActiveAdminTab("add");
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
-            className="fixed bottom-6 right-6 z-40 px-5 py-3.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs sm:text-sm rounded-2xl shadow-2xl border border-amber-300/70 flex items-center space-x-2 transition-all hover:scale-105 active:scale-95"
+            className="fixed bottom-6 right-6 z-40 px-5 py-3.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs sm:text-sm rounded-sm border border-amber-500/30 flex items-center space-x-2 transition-all"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>Add a stock manually</span>
@@ -1378,10 +1342,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
       {/* Add New Material Tab */}
       {activeAdminTab === "add" && (
-        <div className="bg-white text-slate-900 rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm max-w-3xl mx-auto space-y-6">
+        <div className="bg-slate-900 text-white rounded-sm border border-slate-800 p-5 sm:p-8 max-w-3xl mx-auto space-y-6">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-xl font-bold text-slate-900">Add New Material to Database</h2>
+              <h2 className="text-xl font-bold text-white">Add New Material to Database</h2>
               <p className="text-xs text-slate-500">Insert a new printing media substrate and live stock units directly into the database.</p>
             </div>
             <button
@@ -1399,7 +1363,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               }}
               aria-label="Cancel adding stock"
               title="Cancel"
-              className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors shrink-0 border border-slate-200"
+              className="w-9 h-9 rounded-sm bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition-colors shrink-0 border border-slate-800"
             >
               <X className="w-4 h-4" />
             </button>
@@ -1408,7 +1372,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           <form onSubmit={handleAddItemSubmit} className="space-y-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1 flex items-center justify-between">
+                <label className="block font-semibold text-slate-300 mb-1 flex items-center justify-between">
                   <span className="flex items-center space-x-1.5">
                     <Barcode className="w-3.5 h-3.5 text-amber-600" />
                     <span>Item Code (SKU)</span>
@@ -1420,7 +1384,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   value={newSku}
                   onChange={(e) => setNewSku(e.target.value)}
                   placeholder="e.g. TARP-13OZ-10X164"
-                  className="w-full p-2.5 border border-slate-300 rounded-xl font-mono text-xs uppercase tracking-wider font-bold text-black placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-amber-500 bg-slate-50/50 focus:bg-white placeholder:normal-case placeholder:font-normal placeholder:tracking-normal"
+                  className="w-full p-2.5 border border-slate-700/80 rounded-sm font-mono text-xs uppercase tracking-wider font-bold text-white placeholder:text-slate-400 outline-none focus:ring-0 bg-slate-950 focus:bg-slate-950 placeholder:normal-case placeholder:font-normal placeholder:tracking-normal"
                 />
                 {(() => {
                   const typedSku = newSku.trim().toUpperCase();
@@ -1428,7 +1392,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   const match = items.find((i) => (i.sku || "").trim().toUpperCase() === typedSku);
                   if (!match) return null;
                   return (
-                    <p className="mt-1 text-[11px] font-semibold text-amber-700">
+                    <p className="mt-1 text-[11px] font-semibold text-amber-400">
                       SKU already exists ({match.title}) — saving will auto-delete this duplicate entry.
                     </p>
                   );
@@ -1436,9 +1400,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1 flex items-center justify-between">
+                <label className="block font-semibold text-slate-300 mb-1 flex items-center justify-between">
                   <span className="flex items-center space-x-1.5">
-                    <Store className="w-3.5 h-3.5 text-blue-600" />
+                    <Store className="w-3.5 h-3.5 text-sky-600" />
                     <span>Brand / Manufacturer</span>
                   </span>
                   <span className="text-[10px] text-slate-400 font-normal">Optional</span>
@@ -1448,16 +1412,16 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   value={newBrand}
                   onChange={(e) => setNewBrand(e.target.value)}
                   placeholder="e.g. 3M, Avery, Starflex, Roland"
-                  className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-amber-500 bg-slate-50/50 focus:bg-white"
+                  className="w-full p-2.5 border border-slate-700/80 rounded-sm font-medium text-white placeholder:text-slate-400 outline-none focus:ring-0 bg-slate-950 focus:bg-slate-950"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Category *</label>
+                <label className="block font-semibold text-slate-300 mb-1">Category *</label>
                 <select
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value as AdCategory)}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black outline-none focus:ring-2 focus:ring-amber-500 bg-white"
+                  className="w-full p-2.5 border border-slate-700/80 rounded-sm font-medium text-white outline-none focus:ring-0 bg-slate-950"
                 >
                   <option value="Tarpaulin">Tarpaulin</option>
                   <option value="Panaflex">Panaflex</option>
@@ -1472,19 +1436,19 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               </div>
 
               <div className="sm:col-span-3">
-                <label className="block font-semibold text-slate-700 mb-1">Material Title *</label>
+                <label className="block font-semibold text-slate-300 mb-1">Material Title *</label>
                 <input
                   type="text"
                   required
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder="e.g. Heavy-Duty Outdoor Tarpaulin (15oz)"
-                  className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full p-2.5 border border-slate-700/80 rounded-sm font-medium text-white placeholder:text-slate-400 bg-slate-950 outline-none focus:ring-0"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Initial Stock Units *</label>
+                <label className="block font-semibold text-slate-300 mb-1">Initial Stock Units *</label>
                 <input
                   type="number"
                   required
@@ -1492,12 +1456,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   value={newStock}
                   onChange={(e) => setNewStock(e.target.value)}
                   placeholder="10"
-                  className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full p-2.5 border border-slate-700/80 rounded-sm font-medium text-white placeholder:text-slate-400 bg-slate-950 outline-none focus:ring-0"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Low Stock Threshold (Needs Ordering &le;)</label>
+                <label className="block font-semibold text-slate-300 mb-1">Low Stock Threshold (Needs Ordering &le;)</label>
                 <input
                   type="number"
                   required
@@ -1505,12 +1469,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   value={newLowThreshold}
                   onChange={(e) => setNewLowThreshold(e.target.value)}
                   placeholder="5"
-                  className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full p-2.5 border border-slate-700/80 rounded-sm font-medium text-white placeholder:text-slate-400 bg-slate-950 outline-none focus:ring-0"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Critical Threshold (&le;)</label>
+                <label className="block font-semibold text-slate-300 mb-1">Critical Threshold (&le;)</label>
                 <input
                   type="number"
                   required
@@ -1518,37 +1482,37 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   value={newCriticalThreshold}
                   onChange={(e) => setNewCriticalThreshold(e.target.value)}
                   placeholder="2"
-                  className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full p-2.5 border border-slate-700/80 rounded-sm font-medium text-white placeholder:text-slate-400 bg-slate-950 outline-none focus:ring-0"
                 />
               </div>
 
               <div className="sm:col-span-3">
-                <label className="block font-semibold text-slate-700 mb-1">Image URL (Optional)</label>
+                <label className="block font-semibold text-slate-300 mb-1">Image URL (Optional)</label>
                 <input
                   type="url"
                   value={newImageUrl}
                   onChange={(e) => setNewImageUrl(e.target.value)}
                   placeholder="https://images.unsplash.com/..."
-                  className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full p-2.5 border border-slate-700/80 rounded-sm font-medium text-white placeholder:text-slate-400 bg-slate-950 outline-none focus:ring-0"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Material Description &amp; Usage Notes</label>
+              <label className="block font-semibold text-slate-300 mb-1">Material Description &amp; Usage Notes</label>
               <textarea
                 rows={3}
                 value={newDescription}
                 onChange={(e) => setNewDescription(e.target.value)}
                 placeholder="High-tensile heavy-duty flex tarpaulin printed with solvent weather-proof UV inks..."
-                className="w-full p-2.5 border border-slate-300 rounded-xl font-medium text-black placeholder:text-slate-400 bg-white outline-none focus:ring-2 focus:ring-amber-500"
+                className="w-full p-2.5 border border-slate-700/80 rounded-sm font-medium text-white placeholder:text-slate-400 bg-slate-950 outline-none focus:ring-0"
               />
             </div>
 
             <button
               type="submit"
               disabled={isAdding}
-              className="w-full py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm rounded-xl shadow-md transition-colors flex items-center justify-center space-x-2"
+              className="w-full py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm rounded-sm transition-colors flex items-center justify-center space-x-2"
             >
               <Plus className="w-4 h-4" />
               <span>{isAdding ? "Saving Material..." : "Save New Material to Database"}</span>
@@ -1559,8 +1523,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
       {/* Audit Logs Tab */}
       {activeAdminTab === "logs" && (
-        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
-          <h2 className="text-lg font-bold text-slate-900">Database Audit Trail & Stock Logs</h2>
+        <div className="bg-slate-900 rounded-sm border border-slate-800 p-5 space-y-4">
+          <h2 className="text-lg font-bold text-white">Database Audit Trail & Stock Logs</h2>
           <p className="text-xs text-slate-500">Every manual admin edit and user Google Account reservation is logged here in real-time.</p>
 
           <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
@@ -1568,14 +1532,14 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               <p className="text-xs text-slate-400 py-8 text-center">No database audit logs recorded yet.</p>
             ) : (
               auditLogs.map((log) => (
-                <div key={log.id} className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div key={log.id} className="p-3.5 bg-slate-950 rounded-sm border border-slate-800 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="space-y-1">
-                    <div className="font-bold text-slate-900">{log.itemTitle}</div>
-                    <div className="text-slate-600 font-medium">{log.reason}</div>
+                    <div className="font-bold text-white">{log.itemTitle}</div>
+                    <div className="text-slate-400 font-medium">{log.reason}</div>
                     <div className="text-[10px] text-slate-400">By: {log.updatedBy} &bull; {new Date(log.timestamp).toLocaleString()}</div>
                   </div>
 
-                  <div className="flex items-center space-x-2 bg-white px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold font-mono">
+                  <div className="flex items-center space-x-2 bg-slate-950 px-3 py-1.5 rounded-sm border border-slate-800 text-xs font-bold font-mono">
                     <span className="text-slate-500">{log.previousStock} units</span>
                     <span className="text-slate-400">&rarr;</span>
                     <span className={log.newStock > log.previousStock ? "text-emerald-600" : "text-amber-600"}>
@@ -1591,15 +1555,15 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
       {/* User Reservations & PDF Request Forms Tab */}
       {activeAdminTab === "inquiries" && (
-        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <div className="bg-slate-900 rounded-sm border border-slate-800 p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h2 className="text-lg font-bold text-slate-900">Admin Request Forms & Dispatched PDF Inbox</h2>
+              <h2 className="text-lg font-bold text-white">Admin Request Forms & Dispatched PDF Inbox</h2>
               <p className="text-xs text-slate-500">
                 All submitted request forms automatically generate PDFs and dispatch copies to all connected site administrators.
               </p>
             </div>
-            <span className="px-3 py-1 bg-amber-100 text-amber-900 text-xs font-bold rounded-xl border border-amber-200">
+            <span className="px-3 py-1 bg-amber-500/15 text-amber-300 text-xs font-bold rounded-sm border border-amber-500/30">
               Auto-Dispatched to: jade.gelv8@gmail.com, admin@gelvinc.com
             </span>
           </div>
@@ -1613,24 +1577,24 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 const recipients = inq.sentToAdmins || ["jade.gelv8@gmail.com", "admin@gelvinc.com"];
 
                 return (
-                  <div key={inq.id} className="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div key={inq.id} className="p-4 bg-slate-950 rounded-sm border border-slate-800 text-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="space-y-1.5 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-extrabold text-slate-900 text-sm">{inq.itemTitle}</span>
-                        <span className="px-2 py-0.5 bg-blue-100 text-blue-800 font-bold text-[10px] rounded-md flex items-center space-x-1">
+                        <span className="font-extrabold text-white text-sm">{inq.itemTitle}</span>
+                        <span className="px-2 py-0.5 bg-sky-500/15 text-sky-300 font-bold text-[10px] rounded-sm flex items-center space-x-1">
                           <FileText className="w-3 h-3" />
                           <span>PDF Form Generated</span>
                         </span>
-                        <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-bold text-[10px] rounded-md">
+                        <span className="px-2 py-0.5 bg-emerald-500/15 text-emerald-300 font-bold text-[10px] rounded-sm">
                           {inq.status}
                         </span>
                       </div>
 
-                      <div className="text-blue-600 font-semibold">
+                      <div className="text-sky-600 font-semibold">
                         Client: {inq.userName} ({inq.userEmail})
                       </div>
 
-                      <div className="text-slate-600">
+                      <div className="text-slate-400">
                         {inq.requestedUnits} unit(s) for {inq.durationDays} day(s) starting {inq.startDate} &bull; Ref: <span className="font-mono">{inq.id}</span>
                       </div>
 
@@ -1640,10 +1604,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row md:flex-col items-start md:items-end justify-between gap-2 border-t md:border-t-0 md:border-l pt-3 md:pt-0 md:pl-4 border-slate-200">
+                    <div className="flex flex-col sm:flex-row md:flex-col items-start md:items-end justify-between gap-2 border-t md:border-t-0 md:border-l pt-3 md:pt-0 md:pl-4 border-slate-800">
                       <div className="text-right">
                         <span className="text-[10px] text-slate-400 block">Total Investment</span>
-                        <span className="text-base font-extrabold text-slate-900">${inq.totalAmount.toLocaleString()}</span>
+                        <span className="text-base font-extrabold text-white">${inq.totalAmount.toLocaleString()}</span>
                       </div>
 
                       <button
@@ -1651,7 +1615,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           const pdfRes = generateRequestPDF(inq, matchedItem);
                           pdfRes.doc.save(`Admin_Copy_${pdfRes.filename}`);
                         }}
-                        className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow transition-colors flex items-center space-x-1.5"
+                        className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-sm transition-colors flex items-center space-x-1.5"
                       >
                         <Download className="w-3.5 h-3.5 text-amber-400" />
                         <span>Download Admin PDF</span>
@@ -1667,14 +1631,14 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
       {/* TAB 5: BRANCH REQUISITIONS TO HQ */}
       {activeAdminTab === "branch-requests" && (
-        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-6">
+        <div className="bg-slate-900 rounded-sm border border-slate-800 p-5 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
             <div>
               <div className="flex items-center space-x-2">
                 <Building2 className="w-5 h-5 text-amber-600" />
-                <h2 className="text-lg font-bold text-slate-900">Branch Requisition Orders to HQ</h2>
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px] flex items-center space-x-1">
-                  <Mail className="w-3 h-3 text-amber-700" />
+                <h2 className="text-lg font-bold text-white">Branch Requisition Orders to HQ</h2>
+                <span className="px-2.5 py-0.5 rounded-sm bg-amber-500/15 text-amber-300 font-bold text-[10px] flex items-center space-x-1">
+                  <Mail className="w-3 h-3 text-amber-400" />
                   <span>HQ Inboxes: jade.gelv8@gmail.com, admingelv@gmail.com</span>
                 </span>
               </div>
@@ -1685,7 +1649,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
             <button
               onClick={fetchBranchRequests}
-              className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl flex items-center space-x-1.5 transition-colors self-start sm:self-auto"
+              className="px-3.5 py-1.5 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-sm flex items-center space-x-1.5 transition-colors self-start sm:self-auto"
             >
               <RefreshCcw className="w-3.5 h-3.5" />
               <span>Refresh Orders</span>
@@ -1695,7 +1659,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           {/* 5 Official Branches Filter Bar */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+              <span className="text-xs font-bold text-slate-300 uppercase tracking-wider">
                 Filter by 5 Official Branches
               </span>
               <span className="text-xs text-slate-500">
@@ -1711,11 +1675,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               <button
                 type="button"
                 onClick={() => setBranchFilterBranch("All")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                  branchFilterBranch === "All"
-                    ? "bg-slate-900 text-white shadow-sm"
-                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                }`}
+                className={`px-3 py-1.5 rounded-sm text-xs font-bold transition-all ${ branchFilterBranch === "All" ? "bg-slate-900 text-white" : "bg-slate-800/80 text-slate-300 hover:bg-slate-700" }`}
               >
                 All Branches ({branchRequests.length})
               </button>
@@ -1730,19 +1690,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     key={b.code}
                     type="button"
                     onClick={() => setBranchFilterBranch(b.name)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center space-x-1.5 ${
-                      isSelected
-                        ? "bg-blue-600 text-white shadow-sm"
-                        : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                    }`}
+                    className={`px-3 py-1.5 rounded-sm text-xs font-bold transition-all flex items-center space-x-1.5 ${ isSelected ? "bg-sky-600 text-white" : "bg-slate-800/80 text-slate-300 hover:bg-slate-700" }`}
                   >
                     <span>{b.name}</span>
                     <span
-                      className={`text-[10px] px-1.5 py-0.2 rounded-md ${
-                        isSelected
-                          ? "bg-white/20 text-white"
-                          : "bg-slate-200 text-slate-700"
-                      }`}
+                      className={`text-[10px] px-1.5 py-0.2 rounded-sm ${ isSelected ? "bg-slate-800 text-white" : "bg-slate-800 text-slate-300" }`}
                     >
                       {count}
                     </span>
@@ -1758,7 +1710,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 placeholder="Search requisition ref ID, item titles, requester name..."
                 value={branchSearchQuery}
                 onChange={(e) => setBranchSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 bg-slate-50 border rounded-xl text-xs text-slate-800 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+                className="w-full pl-9 pr-4 py-2 bg-slate-950 border rounded-sm text-xs text-slate-200 focus:bg-slate-950 focus:ring-0 outline-none"
               />
             </div>
           </div>
@@ -1781,7 +1733,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
               if (filteredList.length === 0) {
                 return (
-                  <p className="text-xs text-slate-400 py-12 text-center bg-slate-50 rounded-2xl border border-slate-200">
+                  <p className="text-xs text-slate-400 py-12 text-center bg-slate-950 rounded-sm border border-slate-800">
                     No branch requisitions found matching the selected filter.
                   </p>
                 );
@@ -1797,24 +1749,18 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 return (
                   <div
                     key={req.id}
-                    className="p-5 bg-white rounded-3xl border border-slate-200 shadow-sm space-y-4 text-xs transition-all hover:border-blue-300"
+                    className="p-5 bg-slate-950 rounded-sm border border-slate-800 space-y-4 text-xs transition-all hover:border-sky-500/50"
                   >
                     {/* Header Row */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3 border-slate-100">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3 border-slate-800">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-extrabold text-slate-900 text-base">{req.id}</span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-900 font-extrabold text-[10px]">
+                          <span className="font-extrabold text-white text-base">{req.id}</span>
+                          <span className="px-2.5 py-0.5 rounded-sm bg-sky-500/15 text-sky-300 font-extrabold text-[10px]">
                             {req.branchName} ({req.branchCode})
                           </span>
                           <span
-                            className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] ${
-                              req.priority === "Emergency Restock"
-                                ? "bg-red-100 text-red-800"
-                                : req.priority === "High Priority"
-                                ? "bg-amber-100 text-amber-800"
-                                : "bg-slate-100 text-slate-700"
-                            }`}
+                            className={`px-2.5 py-0.5 rounded-sm font-bold text-[10px] ${ req.priority === "Emergency Restock" ? "bg-rose-500/15 text-rose-300" : req.priority === "High Priority" ? "bg-amber-500/15 text-amber-300" : "bg-slate-800/80 text-slate-300" }`}
                           >
                             {req.priority}
                           </span>
@@ -1822,13 +1768,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           {/* Live Shipping Status Badge */}
                           {req.shippingStatus && (
                             <span
-                              className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] flex items-center space-x-1 ${
-                                isShipped
-                                  ? "bg-indigo-100 text-indigo-800 border border-indigo-200"
-                                  : isDelivered
-                                  ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
-                                  : "bg-amber-100 text-amber-800 border border-amber-200"
-                              }`}
+                              className={`px-2.5 py-0.5 rounded-sm font-bold text-[10px] flex items-center space-x-1 ${ isShipped ? "bg-sky-500/15 text-sky-300 border border-sky-500/30" : isDelivered ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30" : "bg-amber-500/15 text-amber-300 border border-amber-500/30" }`}
                             >
                               <Truck className="w-3 h-3 inline mr-1" />
                               <span>{req.shippingStatus}</span>
@@ -1842,7 +1782,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           </span>
                           <span>&bull;</span>
                           <span>
-                            Email: <strong className="text-blue-600">{req.requesterEmail}</strong>
+                            Email: <strong className="text-sky-600">{req.requesterEmail}</strong>
                           </span>
                           <span>&bull;</span>
                           <span>
@@ -1853,13 +1793,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
                       <div className="flex items-center space-x-2">
                         <span
-                          className={`px-3 py-1 rounded-full text-xs font-extrabold uppercase ${
-                            isApproved
-                              ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                              : isDeclined
-                              ? "bg-red-100 text-red-800 border border-red-300"
-                              : "bg-amber-100 text-amber-900 border border-amber-300"
-                          }`}
+                          className={`px-3 py-1 rounded-sm text-xs font-extrabold uppercase ${ isApproved ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30" : isDeclined ? "bg-rose-500/15 text-rose-300 border border-rose-500/30" : "bg-amber-500/15 text-amber-300 border border-amber-500/30" }`}
                         >
                           {req.status}
                         </span>
@@ -1868,16 +1802,16 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
                     {/* Shipping & Courier Info Banner (if shipping active) */}
                     {(req.courierName || req.trackingNumber || req.estimatedDeliveryDate || isShipped) && (
-                      <div className="p-3 bg-indigo-50/60 border border-indigo-100 rounded-2xl flex flex-wrap items-center justify-between gap-3 text-indigo-950">
+                      <div className="p-3 bg-sky-500/10 border border-sky-500/30 rounded-sm flex flex-wrap items-center justify-between gap-3 text-sky-300">
                         <div className="flex items-center space-x-2">
-                          <div className="w-7 h-7 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
+                          <div className="w-7 h-7 rounded-sm bg-sky-600 text-white flex items-center justify-center">
                             <Truck className="w-3.5 h-3.5" />
                           </div>
                           <div>
                             <div className="font-bold text-xs">
                               {req.courierName || "GELV Logistics Fleet"}
                             </div>
-                            <div className="text-[11px] text-indigo-700">
+                            <div className="text-[11px] text-sky-400">
                               Waybill / Tracking: <span className="font-mono font-bold">{req.trackingNumber || "Assigned on dispatch"}</span> &bull; Estimated Delivery: <strong>{req.estimatedDeliveryDate || "Upcoming"}</strong>
                             </div>
                           </div>
@@ -1885,7 +1819,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
                         <button
                           onClick={() => handleOpenDispatchModal(req, "ship")}
-                          className="px-2.5 py-1 bg-white hover:bg-indigo-100 border border-indigo-200 text-indigo-700 rounded-lg font-bold text-[11px] transition-colors flex items-center space-x-1"
+                          className="px-2.5 py-1 bg-slate-950 hover:bg-sky-500/20 border border-sky-500/30 text-sky-400 rounded-sm font-bold text-[11px] transition-colors flex items-center space-x-1"
                         >
                           <Edit3 className="w-3 h-3" />
                           <span>Update Shipping</span>
@@ -1895,7 +1829,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
                     {/* Items requested with HQ stock status */}
                     <div className="space-y-2">
-                      <div className="font-bold text-slate-800 text-xs flex items-center justify-between">
+                      <div className="font-bold text-slate-200 text-xs flex items-center justify-between">
                         <span>Requested Material Line Items ({req.items.length}):</span>
                         <span className="text-[11px] text-slate-500">Live Central Inventory Check</span>
                       </div>
@@ -1905,28 +1839,22 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           const hasStock = hqItem && hqItem.stock >= item.requestedQuantity;
 
                           return (
-                            <div key={idx} className="p-3 bg-slate-50 rounded-2xl border border-slate-200/80 flex justify-between items-center">
+                            <div key={idx} className="p-3 bg-slate-950 rounded-sm border border-slate-800 flex justify-between items-center">
                               <div className="space-y-1">
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   {item.priority && (
                                     <span
-                                      className={`px-2 py-0.5 rounded-full text-[9px] font-extrabold ${
-                                        item.priority === "Emergency Restock"
-                                          ? "bg-rose-100 text-rose-800 border border-rose-300"
-                                          : item.priority === "High Priority"
-                                          ? "bg-amber-100 text-amber-900 border border-amber-300"
-                                          : "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                                      }`}
+                                      className={`px-2 py-0.5 rounded-sm text-[9px] font-extrabold ${ item.priority === "Emergency Restock" ? "bg-rose-500/15 text-rose-300 border border-rose-500/30" : item.priority === "High Priority" ? "bg-amber-500/15 text-amber-300 border border-amber-500/30" : "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30" }`}
                                     >
                                       {item.priority === "Emergency Restock" ? "🚨 Emergency" : item.priority === "High Priority" ? "🔥 High Priority" : "🟢 Normal"}
                                     </span>
                                   )}
-                                  <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-bold text-[9px]">{item.category}</span>
+                                  <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 font-bold text-[9px]">{item.category}</span>
                                   {item.brand && (
-                                    <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 font-semibold text-[9px]">{item.brand}</span>
+                                    <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 font-semibold text-[9px]">{item.brand}</span>
                                   )}
                                 </div>
-                                <div className="font-bold text-slate-900">{item.itemTitle}</div>
+                                <div className="font-bold text-white">{item.itemTitle}</div>
                                 <div className="text-[11px] text-slate-500 flex items-center space-x-1.5">
                                   <span>
                                     HQ Warehouse Stock:{" "}
@@ -1937,12 +1865,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                                   {item.notes && (
                                     <>
                                       <span>&bull;</span>
-                                      <span className="italic text-indigo-700">"{item.notes}"</span>
+                                      <span className="italic text-sky-400">"{item.notes}"</span>
                                     </>
                                   )}
                                 </div>
                               </div>
-                              <div className="bg-amber-100/70 text-amber-900 border border-amber-200 px-3 py-1.5 rounded-xl font-extrabold text-xs shrink-0 ml-2">
+                              <div className="bg-amber-500/15 text-amber-300 border border-amber-500/30 px-3 py-1.5 rounded-sm font-extrabold text-xs shrink-0 ml-2">
                                 {item.requestedQuantity} {item.unit || "units"}
                               </div>
                             </div>
@@ -1952,7 +1880,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     </div>
 
                     {/* Purpose / Remarks */}
-                    <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200/80 text-slate-600 flex justify-between items-center">
+                    <div className="bg-slate-950 p-3 rounded-sm border border-slate-800 text-slate-400 flex justify-between items-center">
                       <div>
                         <strong>Branch Purpose:</strong> {req.purpose || "N/A"}
                       </div>
@@ -1965,23 +1893,23 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
                     {/* Notification Timeline Snippet (if any notices sent) */}
                     {notifCount > 0 && (
-                      <div className="p-3 bg-blue-50/50 border border-blue-100 rounded-2xl space-y-1.5">
+                      <div className="p-3 bg-sky-500/10 border border-sky-500/30 rounded-sm space-y-1.5">
                         <div className="flex items-center justify-between">
-                          <div className="flex items-center space-x-1.5 font-bold text-blue-900 text-[11px]">
-                            <Bell className="w-3.5 h-3.5 text-blue-600" />
+                          <div className="flex items-center space-x-1.5 font-bold text-sky-300 text-[11px]">
+                            <Bell className="w-3.5 h-3.5 text-sky-600" />
                             <span>Notification History ({notifCount} notice{notifCount > 1 ? "s" : ""} dispatched):</span>
                           </div>
                           <button
                             onClick={() => handleOpenDispatchModal(req, "view")}
-                            className="text-[10px] text-blue-600 hover:underline font-bold"
+                            className="text-[10px] text-sky-600 hover:underline font-bold"
                           >
                             View All Notices &rarr;
                           </button>
                         </div>
                         {req.notifications?.slice(0, 1).map((n) => (
-                          <div key={n.id} className="text-[11px] text-slate-600 bg-white p-2 rounded-xl border border-blue-100 flex items-center justify-between">
+                          <div key={n.id} className="text-[11px] text-slate-400 bg-slate-950 p-2 rounded-sm border border-sky-500/30 flex items-center justify-between">
                             <div className="truncate pr-2">
-                              <strong className="text-blue-800">[{n.type}]</strong> {n.title} - <span className="text-slate-500">{n.message}</span>
+                              <strong className="text-sky-300">[{n.type}]</strong> {n.title} - <span className="text-slate-500">{n.message}</span>
                             </div>
                             <span className="text-[10px] text-slate-400 whitespace-nowrap">
                               {new Date(n.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -1999,15 +1927,15 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                             const pdfRes = generateBranchRequestPDF(req);
                             pdfRes.doc.save(`HQ_Copy_${pdfRes.filename}`);
                           }}
-                          className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl flex items-center space-x-1.5 shadow-sm transition-all"
+                          className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-sm flex items-center space-x-1.5 transition-all"
                         >
-                          <Download className="w-3.5 h-3.5 text-blue-400" />
+                          <Download className="w-3.5 h-3.5 text-sky-400" />
                           <span>Download Slip PDF</span>
                         </button>
 
                         <button
                           onClick={() => handleOpenDispatchModal(req, "notify")}
-                          className="px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs rounded-xl border border-blue-200 transition-all flex items-center space-x-1.5"
+                          className="px-3 py-2 bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 font-bold text-xs rounded-sm border border-sky-500/30 transition-all flex items-center space-x-1.5"
                         >
                           <Mail className="w-3.5 h-3.5" />
                           <span>Send Notice to Requestor</span>
@@ -2018,7 +1946,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         {!isApproved && (
                           <button
                             onClick={() => handleOpenDispatchModal(req, "approve")}
-                            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow transition-all flex items-center space-x-1.5"
+                            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-sm transition-all flex items-center space-x-1.5"
                           >
                             <CheckCircle2 className="w-4 h-4" />
                             <span>Approve &amp; Notify Requestor</span>
@@ -2028,7 +1956,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         {isApproved && !isDelivered && (
                           <button
                             onClick={() => handleOpenDispatchModal(req, "ship")}
-                            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow transition-all flex items-center space-x-1.5"
+                            className="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs rounded-sm transition-all flex items-center space-x-1.5"
                           >
                             <Truck className="w-4 h-4" />
                             <span>{isShipped ? "Update Shipping Info" : "Mark Shipped & Dispatch"}</span>
@@ -2038,7 +1966,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         {!isDeclined && !isApproved && (
                           <button
                             onClick={() => handleOpenDispatchModal(req, "decline")}
-                            className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold text-xs rounded-xl border border-rose-200 transition-all flex items-center space-x-1"
+                            className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 font-bold text-xs rounded-sm border border-rose-500/30 transition-all flex items-center space-x-1"
                           >
                             <XCircle className="w-4 h-4 text-rose-600" />
                             <span>Decline</span>
@@ -2056,22 +1984,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
       {/* DISPATCH, SHIPPING & NOTIFICATION MODAL */}
       {dispatchModalReq && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-2xl w-full overflow-hidden animate-in fade-in zoom-in-95 duration-150 my-8">
+        <div className="fixed inset-0 bg-slate-950/85 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-slate-900 rounded-sm border border-slate-700/80 max-w-2xl w-full overflow-hidden my-8">
             {/* Modal Header */}
-            <div className={`p-5 text-white flex items-center justify-between transition-colors ${
-              dispatchActionType === "decline" ? "bg-rose-950 border-b border-rose-900" : "bg-slate-900"
-            }`}>
+            <div className={`p-5 text-white flex items-center justify-between transition-colors ${ dispatchActionType === "decline" ? "bg-rose-950 border-b border-rose-900" : "bg-slate-900" }`}>
               <div className="flex items-center space-x-3">
-                <div className={`w-10 h-10 rounded-2xl flex items-center justify-center text-white font-bold shadow-md ${
-                  dispatchActionType === "decline"
-                    ? "bg-rose-600"
-                    : dispatchActionType === "approve"
-                    ? "bg-emerald-600"
-                    : dispatchActionType === "ship"
-                    ? "bg-indigo-600"
-                    : "bg-blue-600"
-                }`}>
+                <div className={`w-10 h-10 rounded-sm flex items-center justify-center text-white font-bold ${ dispatchActionType === "decline" ? "bg-rose-600" : dispatchActionType === "approve" ? "bg-emerald-600" : dispatchActionType === "ship" ? "bg-sky-600" : "bg-sky-600" }`}>
                   {dispatchActionType === "approve" ? (
                     <CheckCircle2 className="w-5 h-5" />
                   ) : dispatchActionType === "ship" ? (
@@ -2101,25 +2019,21 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               </div>
               <button
                 onClick={() => setDispatchModalReq(null)}
-                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 flex items-center justify-center transition-colors"
+                className="w-8 h-8 rounded-sm bg-slate-800 hover:bg-slate-800 text-slate-300 flex items-center justify-center transition-colors"
               >
                 ✕
               </button>
             </div>
 
             {/* Action Tabs in Modal */}
-            <div className="flex border-b border-slate-100 bg-slate-50 px-5 pt-3 gap-2 overflow-x-auto text-xs">
+            <div className="flex border-b border-slate-800 bg-slate-950 px-5 pt-3 gap-2 overflow-x-auto text-xs">
               <button
                 onClick={() => {
                   setDispatchActionType("approve");
                   setNotifyShippingStatus("Preparing for Dispatch");
                   setNotifySubject(`[HQ Approved & Prepared] Material Requisition ${dispatchModalReq.id}`);
                 }}
-                className={`pb-2.5 px-3 font-bold border-b-2 transition-all flex items-center space-x-1.5 whitespace-nowrap ${
-                  dispatchActionType === "approve"
-                    ? "border-emerald-600 text-emerald-700"
-                    : "border-transparent text-slate-500 hover:text-slate-800"
-                }`}
+                className={`pb-2.5 px-3 font-bold border-b-2 transition-all flex items-center space-x-1.5 whitespace-nowrap ${ dispatchActionType === "approve" ? "border-emerald-600 text-emerald-400" : "border-transparent text-slate-500 hover:text-white" }`}
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>1. Approve &amp; Prepare</span>
@@ -2131,11 +2045,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   setNotifyShippingStatus("Shipped Out & En Route");
                   setNotifySubject(`[HQ Shipped Out] Requisition ${dispatchModalReq.id} is En Route`);
                 }}
-                className={`pb-2.5 px-3 font-bold border-b-2 transition-all flex items-center space-x-1.5 whitespace-nowrap ${
-                  dispatchActionType === "ship"
-                    ? "border-indigo-600 text-indigo-700"
-                    : "border-transparent text-slate-500 hover:text-slate-800"
-                }`}
+                className={`pb-2.5 px-3 font-bold border-b-2 transition-all flex items-center space-x-1.5 whitespace-nowrap ${ dispatchActionType === "ship" ? "border-sky-600 text-sky-400" : "border-transparent text-slate-500 hover:text-white" }`}
               >
                 <Truck className="w-3.5 h-3.5" />
                 <span>2. Mark Shipped Out</span>
@@ -2143,11 +2053,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
               <button
                 onClick={() => setDispatchActionType("notify")}
-                className={`pb-2.5 px-3 font-bold border-b-2 transition-all flex items-center space-x-1.5 whitespace-nowrap ${
-                  dispatchActionType === "notify"
-                    ? "border-blue-600 text-blue-700"
-                    : "border-transparent text-slate-500 hover:text-slate-800"
-                }`}
+                className={`pb-2.5 px-3 font-bold border-b-2 transition-all flex items-center space-x-1.5 whitespace-nowrap ${ dispatchActionType === "notify" ? "border-sky-600 text-sky-400" : "border-transparent text-slate-500 hover:text-white" }`}
               >
                 <Mail className="w-3.5 h-3.5" />
                 <span>3. Direct Memo</span>
@@ -2158,11 +2064,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   setDispatchActionType("decline");
                   handleApplyDeclinePreset("out_of_stock", dispatchModalReq);
                 }}
-                className={`pb-2.5 px-3 font-bold border-b-2 transition-all flex items-center space-x-1.5 whitespace-nowrap ${
-                  dispatchActionType === "decline"
-                    ? "border-rose-600 text-rose-700 bg-rose-50/50"
-                    : "border-transparent text-slate-500 hover:text-rose-700"
-                }`}
+                className={`pb-2.5 px-3 font-bold border-b-2 transition-all flex items-center space-x-1.5 whitespace-nowrap ${ dispatchActionType === "decline" ? "border-rose-600 text-rose-400 bg-rose-500/10" : "border-transparent text-slate-500 hover:text-rose-400" }`}
               >
                 <XCircle className="w-3.5 h-3.5 text-rose-600" />
                 <span>4. Decline Request</span>
@@ -2170,11 +2072,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
               <button
                 onClick={() => setDispatchActionType("view")}
-                className={`pb-2.5 px-3 font-bold border-b-2 transition-all flex items-center space-x-1.5 whitespace-nowrap ${
-                  dispatchActionType === "view"
-                    ? "border-slate-800 text-slate-900"
-                    : "border-transparent text-slate-500 hover:text-slate-800"
-                }`}
+                className={`pb-2.5 px-3 font-bold border-b-2 transition-all flex items-center space-x-1.5 whitespace-nowrap ${ dispatchActionType === "view" ? "border-sky-400 text-white" : "border-transparent text-slate-500 hover:text-white" }`}
               >
                 <History className="w-3.5 h-3.5" />
                 <span>5. History ({dispatchModalReq.notifications?.length || 0})</span>
@@ -2184,30 +2082,22 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             {/* Modal Body */}
             <div className="p-6 space-y-4 max-h-[65vh] overflow-y-auto text-xs">
               {/* Recipient & Branch Info Box */}
-              <div className={`p-3.5 rounded-2xl flex flex-wrap items-center justify-between gap-2 border ${
-                dispatchActionType === "decline"
-                  ? "bg-rose-50/70 border-rose-200/80"
-                  : "bg-blue-50/70 border-blue-200/80"
-              }`}>
+              <div className={`p-3.5 rounded-sm flex flex-wrap items-center justify-between gap-2 border ${ dispatchActionType === "decline" ? "bg-rose-500/10 border-rose-500/30" : "bg-sky-500/10 border-sky-500/30" }`}>
                 <div>
-                  <div className={`text-[11px] font-bold uppercase tracking-wider ${
-                    dispatchActionType === "decline" ? "text-rose-700" : "text-blue-600"
-                  }`}>
+                  <div className={`text-[11px] font-bold uppercase tracking-wider ${ dispatchActionType === "decline" ? "text-rose-400" : "text-sky-600" }`}>
                     Recipient / Requestor
                   </div>
-                  <div className="font-extrabold text-slate-900 text-sm">
-                    {dispatchModalReq.requesterName} <span className="font-normal text-xs text-slate-600">({dispatchModalReq.requesterRole})</span>
+                  <div className="font-extrabold text-white text-sm">
+                    {dispatchModalReq.requesterName} <span className="font-normal text-xs text-slate-400">({dispatchModalReq.requesterRole})</span>
                   </div>
-                  <div className={`text-xs font-mono font-medium ${
-                    dispatchActionType === "decline" ? "text-rose-700" : "text-blue-700"
-                  }`}>
+                  <div className={`text-xs font-mono font-medium ${ dispatchActionType === "decline" ? "text-rose-400" : "text-sky-400" }`}>
                     {dispatchModalReq.requesterEmail}
                   </div>
                 </div>
 
                 <div className="text-right">
                   <div className="text-[11px] text-slate-500">Destination Branch:</div>
-                  <div className="font-bold text-slate-800">{dispatchModalReq.branchName}</div>
+                  <div className="font-bold text-slate-200">{dispatchModalReq.branchName}</div>
                   <div className="text-[11px] text-slate-500">Required By: <strong>{dispatchModalReq.requiredByDate}</strong></div>
                 </div>
               </div>
@@ -2215,34 +2105,30 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               {/* VIEW LOGS TAB */}
               {dispatchActionType === "view" ? (
                 <div className="space-y-3">
-                  <div className="font-bold text-slate-900 text-xs flex items-center justify-between">
+                  <div className="font-bold text-white text-xs flex items-center justify-between">
                     <span>Dispatched Notifications &amp; Timeline:</span>
                     <span className="text-slate-500">{dispatchModalReq.notifications?.length || 0} notices sent</span>
                   </div>
 
                   {(!dispatchModalReq.notifications || dispatchModalReq.notifications.length === 0) ? (
-                    <div className="py-8 text-center bg-slate-50 rounded-2xl border border-slate-200 text-slate-400">
+                    <div className="py-8 text-center bg-slate-950 rounded-sm border border-slate-800 text-slate-400">
                       No notifications have been recorded for this requisition yet.
                     </div>
                   ) : (
                     <div className="space-y-2">
                       {dispatchModalReq.notifications.map((notif) => (
-                        <div key={notif.id} className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 space-y-1.5">
+                        <div key={notif.id} className="p-3.5 bg-slate-950 rounded-sm border border-slate-800 space-y-1.5">
                           <div className="flex items-center justify-between">
-                            <span className={`px-2 py-0.5 font-extrabold rounded-md text-[10px] ${
-                              notif.type === "Request Declined"
-                                ? "bg-rose-100 text-rose-900 border border-rose-200"
-                                : "bg-blue-100 text-blue-900"
-                            }`}>
+                            <span className={`px-2 py-0.5 font-extrabold rounded-sm text-[10px] ${ notif.type === "Request Declined" ? "bg-rose-500/15 text-rose-300 border border-rose-500/30" : "bg-sky-500/15 text-sky-300" }`}>
                               {notif.type}
                             </span>
                             <span className="text-[11px] text-slate-400">
                               {new Date(notif.timestamp).toLocaleString()}
                             </span>
                           </div>
-                          <div className="font-bold text-slate-900 text-xs">{notif.title}</div>
-                          <p className="text-slate-600 whitespace-pre-line leading-relaxed">{notif.message}</p>
-                          <div className="text-[10px] text-slate-400 border-t pt-1 mt-1 border-slate-200">
+                          <div className="font-bold text-white text-xs">{notif.title}</div>
+                          <p className="text-slate-400 whitespace-pre-line leading-relaxed">{notif.message}</p>
+                          <div className="text-[10px] text-slate-400 border-t pt-1 mt-1 border-slate-800">
                             Sent by: {notif.sentBy} &bull; To: {notif.recipientEmail}
                           </div>
                         </div>
@@ -2255,8 +2141,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 <form onSubmit={handleExecuteDispatchSubmit} className="space-y-4">
                   {/* DECLINE SPECIFIC WORKFLOW */}
                   {dispatchActionType === "decline" ? (
-                    <div className="p-4 bg-rose-50/80 rounded-2xl border border-rose-200 space-y-3">
-                      <div className="flex items-center space-x-2 text-rose-900 font-bold text-xs">
+                    <div className="p-4 bg-rose-500/10 rounded-sm border border-rose-500/30 space-y-3">
+                      <div className="flex items-center space-x-2 text-rose-300 font-bold text-xs">
                         <XCircle className="w-4 h-4 text-rose-600" />
                         <span>Select Standard Decline Reason (or customize below):</span>
                       </div>
@@ -2265,72 +2151,56 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleApplyDeclinePreset("out_of_stock", dispatchModalReq)}
-                          className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-all ${
-                            declineReasonPreset === "out_of_stock"
-                              ? "bg-rose-600 text-white border-rose-600 shadow-sm"
-                              : "bg-white text-slate-700 border-slate-300 hover:border-rose-300"
-                          }`}
+                          className={`px-2.5 py-1.5 rounded-sm text-[11px] font-bold border transition-all ${ declineReasonPreset === "out_of_stock" ? "bg-rose-600 text-white border-rose-600" : "bg-slate-950 text-slate-300 border-slate-700/80 hover:border-rose-500/50" }`}
                         >
                           📦 Stock Depleted
                         </button>
                         <button
                           type="button"
                           onClick={() => handleApplyDeclinePreset("spec_revision", dispatchModalReq)}
-                          className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-all ${
-                            declineReasonPreset === "spec_revision"
-                              ? "bg-rose-600 text-white border-rose-600 shadow-sm"
-                              : "bg-white text-slate-700 border-slate-300 hover:border-rose-300"
-                          }`}
+                          className={`px-2.5 py-1.5 rounded-sm text-[11px] font-bold border transition-all ${ declineReasonPreset === "spec_revision" ? "bg-rose-600 text-white border-rose-600" : "bg-slate-950 text-slate-300 border-slate-700/80 hover:border-rose-500/50" }`}
                         >
                           📐 Specs Need Revision
                         </button>
                         <button
                           type="button"
                           onClick={() => handleApplyDeclinePreset("quota_exceeded", dispatchModalReq)}
-                          className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-all ${
-                            declineReasonPreset === "quota_exceeded"
-                              ? "bg-rose-600 text-white border-rose-600 shadow-sm"
-                              : "bg-white text-slate-700 border-slate-300 hover:border-rose-300"
-                          }`}
+                          className={`px-2.5 py-1.5 rounded-sm text-[11px] font-bold border transition-all ${ declineReasonPreset === "quota_exceeded" ? "bg-rose-600 text-white border-rose-600" : "bg-slate-950 text-slate-300 border-slate-700/80 hover:border-rose-500/50" }`}
                         >
                           📊 Quota Limit Reached
                         </button>
                         <button
                           type="button"
                           onClick={() => handleApplyDeclinePreset("discontinued", dispatchModalReq)}
-                          className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-all ${
-                            declineReasonPreset === "discontinued"
-                              ? "bg-rose-600 text-white border-rose-600 shadow-sm"
-                              : "bg-white text-slate-700 border-slate-300 hover:border-rose-300"
-                          }`}
+                          className={`px-2.5 py-1.5 rounded-sm text-[11px] font-bold border transition-all ${ declineReasonPreset === "discontinued" ? "bg-rose-600 text-white border-rose-600" : "bg-slate-950 text-slate-300 border-slate-700/80 hover:border-rose-500/50" }`}
                         >
                           ⛔ Material Discontinued
                         </button>
                       </div>
 
-                      <div className="text-[11px] text-rose-700 bg-white/80 p-2.5 rounded-xl border border-rose-200">
+                      <div className="text-[11px] text-rose-400 bg-slate-950 p-2.5 rounded-sm border border-rose-500/30">
                         <strong>Notice:</strong> Declining will automatically update this request's status to <strong>Declined</strong> and send this email/in-app notice to <strong>{dispatchModalReq.requesterEmail}</strong>.
                       </div>
                     </div>
                   ) : (
                     /* Shipping & Dispatch Configuration for Approve/Ship/Memo */
-                    <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
-                      <div className="font-bold text-slate-900 flex items-center justify-between">
+                    <div className="p-4 bg-slate-950 rounded-sm border border-slate-800 space-y-3">
+                      <div className="font-bold text-white flex items-center justify-between">
                         <span className="flex items-center space-x-1.5">
-                          <Truck className="w-4 h-4 text-blue-600" />
+                          <Truck className="w-4 h-4 text-sky-600" />
                           <span>Logistics &amp; Shipping Dispatch Details</span>
                         </span>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          <label className="block text-[11px] font-bold text-slate-300 mb-1">
                             Shipping Status Stage
                           </label>
                           <select
                             value={notifyShippingStatus}
                             onChange={(e: any) => setNotifyShippingStatus(e.target.value)}
-                            className="w-full px-3 py-2 bg-white text-black border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="w-full px-3 py-2 bg-slate-950 text-white border border-slate-700/80 rounded-sm text-xs font-semibold focus:ring-0 outline-none"
                           >
                             <option value="Preparing for Dispatch">📦 Preparing for Dispatch (HQ Warehouse)</option>
                             <option value="Shipped Out & En Route">🚚 Shipped Out &amp; En Route</option>
@@ -2340,25 +2210,25 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         </div>
 
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          <label className="block text-[11px] font-bold text-slate-300 mb-1">
                             Estimated Delivery Date
                           </label>
                           <input
                             type="date"
                             value={notifyETA}
                             onChange={(e) => setNotifyETA(e.target.value)}
-                            className="w-full px-3 py-2 bg-white text-black border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="w-full px-3 py-2 bg-slate-950 text-white border border-slate-700/80 rounded-sm text-xs font-semibold focus:ring-0 outline-none"
                           />
                         </div>
 
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          <label className="block text-[11px] font-bold text-slate-300 mb-1">
                             Courier / Delivery Fleet
                           </label>
                           <select
                             value={notifyCourier}
                             onChange={(e) => setNotifyCourier(e.target.value)}
-                            className="w-full px-3 py-2 bg-white text-black border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="w-full px-3 py-2 bg-slate-950 text-white border border-slate-700/80 rounded-sm text-xs font-semibold focus:ring-0 outline-none"
                           >
                             <option value="GELV Logistics Fleet (Van #1 - Paranaque)">GELV Logistics Fleet (Van #1 - Paranaque)</option>
                             <option value="GELV Logistics Fleet (Van #4 - Rizal/East)">GELV Logistics Fleet (Van #4 - Rizal/East)</option>
@@ -2371,7 +2241,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         </div>
 
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          <label className="block text-[11px] font-bold text-slate-300 mb-1">
                             Waybill / Tracking Number
                           </label>
                           <input
@@ -2379,14 +2249,14 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                             value={notifyTracking}
                             onChange={(e) => setNotifyTracking(e.target.value)}
                             placeholder="e.g. TRK-GELV-88210"
-                            className="w-full px-3 py-2 bg-white text-black placeholder:text-slate-400 border border-slate-300 rounded-xl text-xs font-mono font-bold focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="w-full px-3 py-2 bg-slate-950 text-white placeholder:text-slate-400 border border-slate-700/80 rounded-sm text-xs font-mono font-bold focus:ring-0 outline-none"
                           />
                         </div>
                       </div>
 
                       {notifyCourier === "Other" && (
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                          <label className="block text-[11px] font-bold text-slate-300 mb-1">
                             Custom Courier Name &amp; Contact
                           </label>
                           <input
@@ -2394,7 +2264,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                             value={notifyCustomCourier}
                             onChange={(e) => setNotifyCustomCourier(e.target.value)}
                             placeholder="e.g. Independent Transport Lead - Mario (0917-123-4567)"
-                            className="w-full px-3 py-2 bg-white text-black placeholder:text-slate-400 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="w-full px-3 py-2 bg-slate-950 text-white placeholder:text-slate-400 border border-slate-700/80 rounded-sm text-xs focus:ring-0 outline-none"
                           />
                         </div>
                       )}
@@ -2403,7 +2273,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
                   {/* Stock Decrement Checkbox (for Approve mode) */}
                   {dispatchActionType === "approve" && (
-                    <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center space-x-3">
+                    <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-sm flex items-center space-x-3">
                       <input
                         type="checkbox"
                         id="autoDecrement"
@@ -2411,7 +2281,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         onChange={(e) => setAutoDecrementStock(e.target.checked)}
                         className="w-4 h-4 text-emerald-600 rounded"
                       />
-                      <label htmlFor="autoDecrement" className="text-xs text-emerald-950 font-bold cursor-pointer">
+                      <label htmlFor="autoDecrement" className="text-xs text-emerald-300 font-bold cursor-pointer">
                         Automatically deduct requested item quantities ({dispatchModalReq.items.reduce((s, i) => s + i.requestedQuantity, 0)} total units) from Central HQ Warehouse stock
                       </label>
                     </div>
@@ -2419,12 +2289,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
                   {/* Notification Content */}
                   <div className="space-y-3">
-                    <div className="font-bold text-slate-900 flex items-center justify-between">
+                    <div className="font-bold text-white flex items-center justify-between">
                       <span className="flex items-center space-x-1.5">
                         {dispatchActionType === "decline" ? (
                           <XCircle className="w-4 h-4 text-rose-600" />
                         ) : (
-                          <Mail className="w-4 h-4 text-blue-600" />
+                          <Mail className="w-4 h-4 text-sky-600" />
                         )}
                         <span>
                           {dispatchActionType === "decline"
@@ -2438,34 +2308,34 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      <label className="block text-[11px] font-bold text-slate-300 mb-1">
                         Notification Subject Line
                       </label>
                       <input
                         type="text"
                         value={notifySubject}
                         onChange={(e) => setNotifySubject(e.target.value)}
-                        className="w-full px-3 py-2 bg-white text-black placeholder:text-slate-400 border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-blue-500 outline-none"
+                        className="w-full px-3 py-2 bg-slate-950 text-white placeholder:text-slate-400 border border-slate-700/80 rounded-sm text-xs font-semibold focus:ring-0 outline-none"
                         required
                       />
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      <label className="block text-[11px] font-bold text-slate-300 mb-1">
                         Message Body
                       </label>
                       <textarea
                         rows={4}
                         value={notifyMessage}
                         onChange={(e) => setNotifyMessage(e.target.value)}
-                        className="w-full p-3 bg-white text-black placeholder:text-slate-400 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 outline-none leading-relaxed"
+                        className="w-full p-3 bg-slate-950 text-white placeholder:text-slate-400 border border-slate-700/80 rounded-sm text-xs focus:ring-0 outline-none leading-relaxed"
                         required
                       />
                     </div>
                   </div>
 
                   {/* Actions Bar */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-800">
                     {/* External Mailto Link */}
                     <a
                       href={`mailto:${encodeURIComponent(dispatchModalReq.requesterEmail)}?cc=jade.gelv8@gmail.com,admingelv@gmail.com,admin@gelvinc.com&subject=${encodeURIComponent(
@@ -2473,9 +2343,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                       )}&body=${encodeURIComponent(notifyMessage)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors flex items-center space-x-1.5"
+                      className="px-3.5 py-2 bg-slate-800/80 hover:bg-slate-700 text-slate-300 font-bold text-xs rounded-sm transition-colors flex items-center space-x-1.5"
                     >
-                      <ExternalLink className="w-3.5 h-3.5 text-blue-600" />
+                      <ExternalLink className="w-3.5 h-3.5 text-sky-600" />
                       <span>Open in Gmail / Email App</span>
                     </a>
 
@@ -2483,7 +2353,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                       <button
                         type="button"
                         onClick={() => setDispatchModalReq(null)}
-                        className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors"
+                        className="px-4 py-2 bg-slate-800/80 hover:bg-slate-700 text-slate-300 font-bold text-xs rounded-sm transition-colors"
                       >
                         Cancel
                       </button>
@@ -2491,15 +2361,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                       <button
                         type="submit"
                         disabled={isSubmittingDispatch}
-                        className={`px-5 py-2 text-white font-extrabold text-xs rounded-xl shadow transition-all flex items-center space-x-2 ${
-                          dispatchActionType === "approve"
-                            ? "bg-emerald-600 hover:bg-emerald-700"
-                            : dispatchActionType === "ship"
-                            ? "bg-indigo-600 hover:bg-indigo-700"
-                            : dispatchActionType === "decline"
-                            ? "bg-rose-600 hover:bg-rose-700"
-                            : "bg-blue-600 hover:bg-blue-700"
-                        }`}
+                        className={`px-5 py-2 text-white font-extrabold text-xs rounded-sm transition-all flex items-center space-x-2 ${ dispatchActionType === "approve" ? "bg-emerald-600 hover:bg-emerald-500" : dispatchActionType === "ship" ? "bg-sky-600 hover:bg-sky-500" : dispatchActionType === "decline" ? "bg-rose-600 hover:bg-rose-500" : "bg-sky-600 hover:bg-sky-500" }`}
                       >
                         {isSubmittingDispatch ? (
                           <>
@@ -2536,12 +2398,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
       {/* DEDICATED STOCK CALIBRATION & ADJUSTMENT MODAL */}
       {calibratingItem && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-xl w-full overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 bg-slate-950/85 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-slate-900 rounded-sm border border-slate-700/80 max-w-xl w-full overflow-hidden">
             {/* Modal Header */}
             <div className="bg-slate-900 p-5 text-white flex items-center justify-between">
               <div className="flex items-center space-x-2.5">
-                <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
+                <div className="w-9 h-9 rounded-sm bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
                   <Sliders className="w-5 h-5" />
                 </div>
                 <div>
@@ -2552,44 +2414,44 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
               <button
                 onClick={() => setCalibratingItem(null)}
-                className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition-colors text-sm font-bold"
+                className="w-8 h-8 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition-colors text-sm font-bold"
               >
                 ✕
               </button>
             </div>
 
             {/* Asset Profile Card */}
-            <div className="p-5 bg-slate-50 border-b border-slate-200 flex items-center space-x-4">
-              <img
+            <div className="p-5 bg-slate-950 border-b border-slate-800 flex items-center space-x-4">
+              <img referrerPolicy="no-referrer"
                 src={calibratingItem.imageUrl}
                 alt={calibratingItem.title}
-                className="w-14 h-14 rounded-2xl object-cover bg-white border border-slate-200 shadow-sm shrink-0"
+                className="w-14 h-14 rounded-sm object-cover bg-slate-950 border border-slate-800 shrink-0"
               />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center space-x-2">
-                  <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-bold text-[10px]">
+                  <span className="px-2 py-0.5 rounded-sm bg-amber-500/15 text-amber-300 font-bold text-[10px]">
                     {calibratingItem.category}
                   </span>
                   {calibratingItem.brand && (
-                    <span className="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-blue-800 font-bold text-[10px]">
+                    <span className="px-2 py-0.5 rounded-sm bg-sky-500/10 border border-sky-500/30 text-sky-300 font-bold text-[10px]">
                       {calibratingItem.brand}
                     </span>
                   )}
                   {calibratingItem.sku && (
-                    <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-800 font-mono font-bold text-[10px]">
+                    <span className="px-2 py-0.5 rounded-sm bg-slate-800/80 border border-slate-800 text-slate-200 font-mono font-bold text-[10px]">
                       {calibratingItem.sku}
                     </span>
                   )}
                 </div>
-                <h4 className="text-sm font-extrabold text-slate-900 truncate mt-0.5">
+                <h4 className="text-sm font-extrabold text-white truncate mt-0.5">
                   {calibratingItem.title}
                 </h4>
-                <div className="flex items-center space-x-3 text-xs text-slate-600 mt-1">
-                  <span>Current DB Stock: <strong className="text-slate-900 font-mono">{calibratingItem.stock} units</strong></span>
+                <div className="flex items-center space-x-3 text-xs text-slate-400 mt-1">
+                  <span>Current DB Stock: <strong className="text-white font-mono">{calibratingItem.stock} units</strong></span>
                   {calibratingItem.dimensions && (
                     <>
                       <span>&bull;</span>
-                      <span>Dimensions: <strong className="text-slate-900">{calibratingItem.dimensions}</strong></span>
+                      <span>Dimensions: <strong className="text-white">{calibratingItem.dimensions}</strong></span>
                     </>
                   )}
                 </div>
@@ -2598,18 +2460,14 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
             {/* Mode Switcher Tabs */}
             <div className="p-5 space-y-5">
-              <div className="grid grid-cols-3 gap-2 p-1.5 bg-slate-100 rounded-2xl">
+              <div className="grid grid-cols-3 gap-2 p-1.5 bg-slate-800/80 rounded-sm">
                 <button
                   type="button"
                   onClick={() => {
                     setCalibrationMode("add");
                     setReasonPreset("Inbound Delivery Shipment");
                   }}
-                  className={`py-2.5 px-2 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center space-x-1.5 ${
-                    calibrationMode === "add"
-                      ? "bg-white text-emerald-700 shadow-sm border border-emerald-200"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
+                  className={`py-2.5 px-2 rounded-sm text-xs font-extrabold transition-all flex items-center justify-center space-x-1.5 ${ calibrationMode === "add" ? "bg-slate-950 text-emerald-400 border border-emerald-500/30" : "text-slate-400 hover:text-white" }`}
                 >
                   <PackagePlus className="w-4 h-4 text-emerald-600" />
                   <span>➕ Add Inflow</span>
@@ -2621,11 +2479,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     setCalibrationMode("remove");
                     setReasonPreset("Damaged / Defective Roll Written Off");
                   }}
-                  className={`py-2.5 px-2 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center space-x-1.5 ${
-                    calibrationMode === "remove"
-                      ? "bg-white text-rose-700 shadow-sm border border-rose-200"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
+                  className={`py-2.5 px-2 rounded-sm text-xs font-extrabold transition-all flex items-center justify-center space-x-1.5 ${ calibrationMode === "remove" ? "bg-slate-950 text-rose-400 border border-rose-500/30" : "text-slate-400 hover:text-white" }`}
                 >
                   <PackageMinus className="w-4 h-4 text-rose-600" />
                   <span>➖ Deduct Outflow</span>
@@ -2638,11 +2492,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     setRecalibrateValue(calibratingItem.stock);
                     setReasonPreset("Physical Warehouse Audit Recalibration");
                   }}
-                  className={`py-2.5 px-2 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center space-x-1.5 ${
-                    calibrationMode === "recalibrate"
-                      ? "bg-white text-slate-900 shadow-sm border border-amber-300"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
+                  className={`py-2.5 px-2 rounded-sm text-xs font-extrabold transition-all flex items-center justify-center space-x-1.5 ${ calibrationMode === "recalibrate" ? "bg-slate-950 text-white border border-amber-500/30" : "text-slate-400 hover:text-white" }`}
                 >
                   <Target className="w-4 h-4 text-amber-500" />
                   <span>🎯 Recalibrate</span>
@@ -2653,14 +2503,14 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               {calibrationMode === "add" && (
                 <div className="space-y-4 text-xs">
                   <div>
-                    <label className="block font-bold text-slate-800 mb-1.5">Units to Add (Inbound Restock):</label>
+                    <label className="block font-bold text-slate-200 mb-1.5">Units to Add (Inbound Restock):</label>
                     <div className="flex items-center space-x-2">
                       <input
                         type="number"
                         min="1"
                         value={addQty}
                         onChange={(e) => setAddQty(Math.max(1, parseInt(e.target.value) || 1))}
-                        className="w-24 p-2.5 text-center font-extrabold text-base border-2 rounded-xl border-emerald-300 focus:border-emerald-500 outline-none bg-white text-black"
+                        className="w-24 p-2.5 text-center font-extrabold text-base border-2 rounded-sm border-emerald-500/30 focus:border-emerald-500 outline-none bg-slate-950 text-white"
                       />
                       <div className="flex flex-wrap gap-1.5 flex-1">
                         {[1, 2, 5, 10, 20, 50, 100].map((preset) => (
@@ -2668,11 +2518,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                             key={preset}
                             type="button"
                             onClick={() => setAddQty(preset)}
-                            className={`px-2.5 py-1.5 rounded-lg font-bold text-xs border transition-all ${
-                              addQty === preset
-                                ? "bg-emerald-600 text-white border-emerald-600"
-                                : "bg-slate-100 hover:bg-emerald-50 text-slate-700 border-slate-200"
-                            }`}
+                            className={`px-2.5 py-1.5 rounded-sm font-bold text-xs border transition-all ${ addQty === preset ? "bg-emerald-600 text-white border-emerald-600" : "bg-slate-800/80 hover:bg-emerald-500/20 text-slate-300 border-slate-800" }`}
                           >
                             +{preset}
                           </button>
@@ -2682,16 +2528,16 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   </div>
 
                   {/* Calculation Preview */}
-                  <div className="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-2xl flex items-center justify-between text-emerald-950">
+                  <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/30 rounded-sm flex items-center justify-between text-emerald-300">
                     <div>
-                      <span className="text-[11px] text-emerald-700 block">Computed Balance</span>
+                      <span className="text-[11px] text-emerald-400 block">Computed Balance</span>
                       <span className="font-semibold">
-                        {calibratingItem.stock} current + <strong className="text-emerald-700 font-extrabold font-mono">+{addQty} added</strong>
+                        {calibratingItem.stock} current + <strong className="text-emerald-400 font-extrabold font-mono">+{addQty} added</strong>
                       </span>
                     </div>
                     <div className="text-right">
-                      <span className="text-[10px] text-emerald-700 block">New DB Stock</span>
-                      <span className="text-xl font-black font-mono text-emerald-700">
+                      <span className="text-[10px] text-emerald-400 block">New DB Stock</span>
+                      <span className="text-xl font-black font-mono text-emerald-400">
                         {calibratingItem.stock + addQty} units
                       </span>
                     </div>
@@ -2699,7 +2545,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
                   {/* Reason Presets */}
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">Restock Reason Preset:</label>
+                    <label className="block font-bold text-slate-300 mb-1">Restock Reason Preset:</label>
                     <div className="flex flex-wrap gap-1.5">
                       {[
                         "Inbound Delivery Shipment",
@@ -2711,11 +2557,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           key={preset}
                           type="button"
                           onClick={() => setReasonPreset(preset)}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all ${
-                            reasonPreset === preset
-                              ? "bg-slate-900 text-white border-slate-900"
-                              : "bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200"
-                          }`}
+                          className={`px-2.5 py-1 rounded-sm text-[11px] font-semibold border transition-all ${ reasonPreset === preset ? "bg-slate-900 text-white border-slate-900" : "bg-slate-950 hover:bg-slate-800/60 text-slate-400 border-slate-800" }`}
                         >
                           {preset}
                         </button>
@@ -2729,7 +2571,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               {calibrationMode === "remove" && (
                 <div className="space-y-4 text-xs">
                   <div>
-                    <label className="block font-bold text-slate-800 mb-1.5">Units to Deduct / Write Off:</label>
+                    <label className="block font-bold text-slate-200 mb-1.5">Units to Deduct / Write Off:</label>
                     <div className="flex items-center space-x-2">
                       <input
                         type="number"
@@ -2737,7 +2579,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         max={calibratingItem.stock}
                         value={removeQty}
                         onChange={(e) => setRemoveQty(Math.max(1, parseInt(e.target.value) || 1))}
-                        className="w-24 p-2.5 text-center font-extrabold text-base border-2 rounded-xl border-rose-300 focus:border-rose-500 outline-none bg-white text-black"
+                        className="w-24 p-2.5 text-center font-extrabold text-base border-2 rounded-sm border-rose-500/30 focus:border-rose-500 outline-none bg-slate-950 text-white"
                       />
                       <div className="flex flex-wrap gap-1.5 flex-1">
                         {[1, 2, 5, 10, 20, 50].map((preset) => (
@@ -2745,11 +2587,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                             key={preset}
                             type="button"
                             onClick={() => setRemoveQty(preset)}
-                            className={`px-2.5 py-1.5 rounded-lg font-bold text-xs border transition-all ${
-                              removeQty === preset
-                                ? "bg-rose-600 text-white border-rose-600"
-                                : "bg-slate-100 hover:bg-rose-50 text-slate-700 border-slate-200"
-                            }`}
+                            className={`px-2.5 py-1.5 rounded-sm font-bold text-xs border transition-all ${ removeQty === preset ? "bg-rose-600 text-white border-rose-600" : "bg-slate-800/80 hover:bg-rose-500/20 text-slate-300 border-slate-800" }`}
                           >
                             -{preset}
                           </button>
@@ -2759,16 +2597,16 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   </div>
 
                   {/* Calculation Preview */}
-                  <div className="p-3.5 bg-rose-50/70 border border-rose-200 rounded-2xl flex items-center justify-between text-rose-950">
+                  <div className="p-3.5 bg-rose-500/10 border border-rose-500/30 rounded-sm flex items-center justify-between text-rose-300">
                     <div>
-                      <span className="text-[11px] text-rose-700 block">Computed Balance</span>
+                      <span className="text-[11px] text-rose-400 block">Computed Balance</span>
                       <span className="font-semibold">
-                        {calibratingItem.stock} current - <strong className="text-rose-700 font-extrabold font-mono">-{removeQty} deducted</strong>
+                        {calibratingItem.stock} current - <strong className="text-rose-400 font-extrabold font-mono">-{removeQty} deducted</strong>
                       </span>
                     </div>
                     <div className="text-right">
-                      <span className="text-[10px] text-rose-700 block">New DB Stock</span>
-                      <span className="text-xl font-black font-mono text-rose-700">
+                      <span className="text-[10px] text-rose-400 block">New DB Stock</span>
+                      <span className="text-xl font-black font-mono text-rose-400">
                         {Math.max(0, calibratingItem.stock - removeQty)} units
                       </span>
                     </div>
@@ -2776,7 +2614,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
                   {/* Reason Presets */}
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">Deduction Reason Preset:</label>
+                    <label className="block font-bold text-slate-300 mb-1">Deduction Reason Preset:</label>
                     <div className="flex flex-wrap gap-1.5">
                       {[
                         "Damaged / Defective Roll Written Off",
@@ -2788,11 +2626,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           key={preset}
                           type="button"
                           onClick={() => setReasonPreset(preset)}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all ${
-                            reasonPreset === preset
-                              ? "bg-slate-900 text-white border-slate-900"
-                              : "bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200"
-                          }`}
+                          className={`px-2.5 py-1 rounded-sm text-[11px] font-semibold border transition-all ${ reasonPreset === preset ? "bg-slate-900 text-white border-slate-900" : "bg-slate-950 hover:bg-slate-800/60 text-slate-400 border-slate-800" }`}
                         >
                           {preset}
                         </button>
@@ -2806,20 +2640,20 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               {calibrationMode === "recalibrate" && (
                 <div className="space-y-4 text-xs">
                   <div>
-                    <label className="block font-bold text-slate-800 mb-1.5">Verified Physical Stock Count:</label>
+                    <label className="block font-bold text-slate-200 mb-1.5">Verified Physical Stock Count:</label>
                     <div className="flex items-center space-x-2">
                       <input
                         type="number"
                         min="0"
                         value={recalibrateValue}
                         onChange={(e) => setRecalibrateValue(Math.max(0, parseInt(e.target.value) || 0))}
-                        className="w-28 p-2.5 text-center font-extrabold text-lg border-2 rounded-xl border-amber-400 focus:border-amber-500 outline-none bg-white text-black font-mono"
+                        className="w-28 p-2.5 text-center font-extrabold text-lg border-2 rounded-sm border-amber-400 focus:border-amber-500 outline-none bg-slate-950 text-white font-mono"
                       />
                       <div className="flex flex-wrap gap-1.5 flex-1">
                         <button
                           type="button"
                           onClick={() => setRecalibrateValue(0)}
-                          className="px-2.5 py-1.5 rounded-lg font-bold text-xs bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100"
+                          className="px-2.5 py-1.5 rounded-sm font-bold text-xs bg-rose-500/10 text-rose-300 border border-rose-500/30 hover:bg-rose-500/20"
                         >
                           Zero (0)
                         </button>
@@ -2828,7 +2662,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                             key={units}
                             type="button"
                             onClick={() => setRecalibrateValue(units)}
-                            className="px-2.5 py-1.5 rounded-lg font-bold text-xs bg-slate-100 text-slate-800 border border-slate-200 hover:bg-slate-200"
+                            className="px-2.5 py-1.5 rounded-sm font-bold text-xs bg-slate-800/80 text-slate-200 border border-slate-800 hover:bg-slate-700"
                           >
                             {units} Units
                           </button>
@@ -2841,16 +2675,16 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   {(() => {
                     const diff = recalibrateValue - calibratingItem.stock;
                     return (
-                      <div className="p-3.5 bg-amber-50/70 border border-amber-200 rounded-2xl flex items-center justify-between text-amber-950">
+                      <div className="p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-sm flex items-center justify-between text-amber-300">
                         <div>
-                          <span className="text-[11px] text-amber-800 block">Inventory Count Variance</span>
+                          <span className="text-[11px] text-amber-300 block">Inventory Count Variance</span>
                           <span className="font-semibold">
-                            {calibratingItem.stock} &rarr; <strong className="font-mono text-slate-900">{recalibrateValue} units</strong>
+                            {calibratingItem.stock} &rarr; <strong className="font-mono text-white">{recalibrateValue} units</strong>
                           </span>
                         </div>
                         <div className="text-right">
-                          <span className="text-[10px] text-amber-800 block">Discrepancy Delta</span>
-                          <span className={`text-base font-extrabold font-mono ${diff >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
+                          <span className="text-[10px] text-amber-300 block">Discrepancy Delta</span>
+                          <span className={`text-base font-extrabold font-mono ${diff >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
                             {diff >= 0 ? `+${diff}` : diff} units
                           </span>
                         </div>
@@ -2860,7 +2694,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
                   {/* Reason Presets */}
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">Audit Reason Preset:</label>
+                    <label className="block font-bold text-slate-300 mb-1">Audit Reason Preset:</label>
                     <div className="flex flex-wrap gap-1.5">
                       {[
                         "Physical Warehouse Audit Recalibration",
@@ -2872,11 +2706,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           key={preset}
                           type="button"
                           onClick={() => setReasonPreset(preset)}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all ${
-                            reasonPreset === preset
-                              ? "bg-slate-900 text-white border-slate-900"
-                              : "bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200"
-                          }`}
+                          className={`px-2.5 py-1 rounded-sm text-[11px] font-semibold border transition-all ${ reasonPreset === preset ? "bg-slate-900 text-white border-slate-900" : "bg-slate-950 hover:bg-slate-800/60 text-slate-400 border-slate-800" }`}
                         >
                           {preset}
                         </button>
@@ -2887,24 +2717,24 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               )}
 
               {/* Per-Item Stock Alert Thresholds */}
-              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-2 text-xs">
+              <div className="p-3.5 bg-slate-950 border border-slate-800 rounded-sm space-y-2 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-800">Per-Item Alert Thresholds</span>
+                  <span className="font-bold text-slate-200">Per-Item Alert Thresholds</span>
                   <span className="text-[11px] text-slate-500">Customizes Needs Ordering &amp; Critical levels</span>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-semibold text-amber-800 mb-1">Low Stock Threshold (&le;)</label>
+                    <label className="block font-semibold text-amber-300 mb-1">Low Stock Threshold (&le;)</label>
                     <input
                       type="number"
                       min="0"
                       value={calibratingLowThreshold}
                       onChange={(e) => setCalibratingLowThreshold(Math.max(0, parseInt(e.target.value) || 0))}
-                      className="w-full p-2 border border-amber-300 rounded-xl font-mono font-bold text-black bg-white outline-none focus:ring-2 focus:ring-amber-500"
+                      className="w-full p-2 border border-amber-500/30 rounded-sm font-mono font-bold text-white bg-slate-950 outline-none focus:ring-0"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-rose-800 mb-1">Critical Threshold (&le;)</label>
+                    <label className="block font-semibold text-rose-300 mb-1">Critical Threshold (&le;)</label>
                     <input
                       type="number"
                       min="0"
@@ -2915,7 +2745,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           Math.min(calibratingLowThreshold, Math.max(0, parseInt(e.target.value) || 0))
                         )
                       }
-                      className="w-full p-2 border border-rose-300 rounded-xl font-mono font-bold text-black bg-white outline-none focus:ring-2 focus:ring-rose-500"
+                      className="w-full p-2 border border-rose-500/30 rounded-sm font-mono font-bold text-white bg-slate-950 outline-none focus:ring-0"
                     />
                   </div>
                 </div>
@@ -2923,35 +2753,35 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
               {/* Custom Audit Note */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1 text-xs">Custom Note / PO Reference (Optional):</label>
+                <label className="block font-bold text-slate-300 mb-1 text-xs">Custom Note / PO Reference (Optional):</label>
                 <input
                   type="text"
                   placeholder="e.g. Verified by Warehouse Admin on Bay 3, PO #8821"
                   value={customReason}
                   onChange={(e) => setCustomReason(e.target.value)}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl text-xs font-medium bg-white text-black placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full p-2.5 border border-slate-700/80 rounded-sm text-xs font-medium bg-slate-950 text-white placeholder:text-slate-400 outline-none focus:ring-0"
                 />
               </div>
 
               {/* Action Buttons & Delete Item Control */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-800">
                 {/* Delete Item from DB button / confirmation */}
                 <div>
                   {showDeleteConfirmInCalibration ? (
-                    <div className="flex items-center space-x-2 bg-rose-50 p-1.5 rounded-xl border border-rose-200 animate-in fade-in">
-                      <span className="text-[11px] font-bold text-rose-800">Delete permanently?</span>
+                    <div className="flex items-center space-x-2 bg-rose-500/10 p-1.5 rounded-sm border border-rose-500/30">
+                      <span className="text-[11px] font-bold text-rose-300">Delete permanently?</span>
                       <button
                         type="button"
                         onClick={handleDeleteFromCalibration}
                         disabled={isDeletingInCalibration}
-                        className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs rounded-lg shadow-sm transition-colors"
+                        className="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs rounded-sm transition-colors"
                       >
                         {isDeletingInCalibration ? "Deleting..." : "Yes, Delete"}
                       </button>
                       <button
                         type="button"
                         onClick={() => setShowDeleteConfirmInCalibration(false)}
-                        className="px-2 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs rounded-lg transition-colors"
+                        className="px-2 py-1 bg-slate-800 hover:bg-slate-600 text-slate-300 font-bold text-xs rounded-sm transition-colors"
                       >
                         Cancel
                       </button>
@@ -2960,7 +2790,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowDeleteConfirmInCalibration(true)}
-                      className="px-3 py-2 rounded-xl text-rose-600 hover:text-rose-800 hover:bg-rose-50 border border-rose-200 font-bold text-xs flex items-center space-x-1.5 transition-all"
+                      className="px-3 py-2 rounded-sm text-rose-600 hover:text-rose-300 hover:bg-rose-500/20 border border-rose-500/30 font-bold text-xs flex items-center space-x-1.5 transition-all"
                       title="Permanently remove this material item from the database list"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -2976,7 +2806,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                       setCalibratingItem(null);
                       setShowDeleteConfirmInCalibration(false);
                     }}
-                    className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 transition-colors"
+                    className="px-4 py-2.5 rounded-sm border border-slate-800 text-slate-300 font-bold text-xs hover:bg-slate-800/60 transition-colors"
                   >
                     Cancel
                   </button>
@@ -2985,13 +2815,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     type="button"
                     onClick={handleApplyCalibration}
                     disabled={isSubmittingCalibration}
-                    className={`px-5 py-2.5 rounded-xl font-extrabold text-xs shadow-md transition-all flex items-center space-x-2 ${
-                      calibrationMode === "add"
-                        ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                        : calibrationMode === "remove"
-                        ? "bg-rose-600 hover:bg-rose-700 text-white"
-                        : "bg-amber-500 hover:bg-amber-400 text-slate-950"
-                    }`}
+                    className={`px-5 py-2.5 rounded-sm font-extrabold text-xs transition-all flex items-center space-x-2 ${ calibrationMode === "add" ? "bg-emerald-600 hover:bg-emerald-500 text-white" : calibrationMode === "remove" ? "bg-rose-600 hover:bg-rose-500 text-white" : "bg-amber-500 hover:bg-amber-400 text-slate-950" }`}
                   >
                     <Save className="w-4 h-4" />
                     <span>
@@ -3032,11 +2856,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       {/* FLOATING ACTION TOAST FEEDBACK */}
       {toastMessage && (
         <div
-          className={`fixed ${
-            activeAdminTab === "stock" ? "bottom-24" : "bottom-6"
-          } right-6 z-50 bg-slate-950 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-800 flex items-center space-x-3 animate-in fade-in slide-in-from-bottom-5 duration-200 max-w-md`}
+          className={`fixed ${ activeAdminTab === "stock" ? "bottom-24" : "bottom-6" } right-6 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-sm border border-slate-700/80 flex items-center space-x-3 max-w-md`}
         >
-          <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-sm bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
             <CheckCircle2 className="w-5 h-5" />
           </div>
           <div className="text-xs font-semibold text-slate-200 leading-snug">
