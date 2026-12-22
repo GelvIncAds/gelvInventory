@@ -10,7 +10,6 @@ import {
   where,
 } from "firebase/firestore";
 import { auth, db } from "../lib/firebase";
-import { INITIAL_EMPLOYEES } from "../data/initialEmployees";
 import { ChatSenderProfile, GoogleUser, TeamChatMessage } from "../types";
 import {
   MAX_AVATAR_DATA_URL_LENGTH,
@@ -38,26 +37,7 @@ let cachedExpressMessages: TeamChatMessage[] | null = null;
 let cachedFirestoreGeneral: TeamChatMessage[] | null = null;
 let cachedFirestoreDms: TeamChatMessage[] | null = null;
 let cachedDmViewerEmail: string = "";
-let cachedProfiles: Record<string, ChatSenderProfile> = buildInitialEmployeeProfiles();
-
-function buildInitialEmployeeProfiles(): Record<string, ChatSenderProfile> {
-  const map: Record<string, ChatSenderProfile> = {};
-  for (const emp of INITIAL_EMPLOYEES) {
-    if (!emp?.email) continue;
-    const key = emp.email.trim().toLowerCase();
-    map[key] = {
-      email: key,
-      name: emp.name,
-      ...(emp.nickname ? { nickname: emp.nickname } : {}),
-      ...(emp.picture ? { picture: emp.picture } : {}),
-      branchName: emp.branchName,
-      branchCode: emp.branchCode,
-      role: emp.role,
-      updatedAt: emp.createdAt || "2025-01-01T00:00:00.000Z",
-    };
-  }
-  return map;
-}
+let cachedProfiles: Record<string, ChatSenderProfile> = {};
 
 function getTimestampMs(value?: string): number {
   const parsed = value ? new Date(value).getTime() : NaN;
@@ -467,10 +447,26 @@ export async function fetchTeamChatWithFallback(userEmail?: string | null): Prom
     readLocalMessages(),
     normEmail
   );
-  cachedProfiles = mergeProfiles(buildInitialEmployeeProfiles(), cachedProfiles);
-  cachedProfiles = mergeProfiles(cachedProfiles, readLocalProfiles());
   if (expressProfiles) {
-    cachedProfiles = mergeProfiles(cachedProfiles, expressProfiles);
+    // Use the live server directory as the source of truth so stale test accounts in localStorage are cleared
+    cachedProfiles = mergeProfiles({}, expressProfiles);
+    for (const msg of messages) {
+      const emailKey = (msg.senderEmail || "").trim().toLowerCase();
+      if (emailKey && !cachedProfiles[emailKey]) {
+        cachedProfiles[emailKey] = {
+          email: emailKey,
+          name: msg.senderName || emailKey.split("@")[0],
+          ...(msg.senderNickname ? { nickname: msg.senderNickname } : {}),
+          ...(msg.senderPicture ? { picture: msg.senderPicture } : {}),
+          branchName: msg.senderBranchName,
+          branchCode: msg.senderBranchCode,
+          role: msg.senderRole,
+          updatedAt: msg.createdAt,
+        };
+      }
+    }
+  } else {
+    cachedProfiles = mergeProfiles(readLocalProfiles(), cachedProfiles);
   }
   saveLocalChatState(mergeAllCachedForLocalSave(readLocalMessages()), cachedProfiles, false);
   return { messages, profiles: cachedProfiles, hiddenIds };

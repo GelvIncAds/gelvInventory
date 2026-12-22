@@ -911,7 +911,9 @@ export const FloatingTeamChat: React.FC = () => {
             </div>
             {availableColleagues.length === 0 ? (
               <p className="px-2 py-2 text-[11px] text-slate-500">
-                No matching colleagues found.
+                {dmSearch.trim()
+                  ? "No matching colleagues found."
+                  : "No other employee accounts yet."}
               </p>
             ) : (
               <div className="space-y-0.5">
