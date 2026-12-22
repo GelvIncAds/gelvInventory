@@ -5,7 +5,7 @@ import fs from "fs";
 import { createServer as createViteServer } from "vite";
 import { INITIAL_INVENTORY } from "./src/data/initialInventory";
 import { INITIAL_EMPLOYEES } from "./src/data/initialEmployees";
-import { AdItem, StockAuditLog, Inquiry, InventoryStats, BranchRequest, EmployeeAccount, TemporaryAdminClearance } from "./src/types";
+import { AdItem, StockAuditLog, Inquiry, InventoryStats, BranchRequest, EmployeeAccount, TemporaryAdminClearance, PrintQueueRequest, PrintQueueStatus, PrintQueueSheetConfig } from "./src/types";
 import { computeItemStatusFromStock, getCriticalStockThreshold, getItemStockCondition, getLowStockThreshold, getStockConditionEnum } from "./src/utils/stockThresholds";
 import { createNotebookRouter } from "./server/notebookRoutes";
 
@@ -14,6 +14,8 @@ const INVENTORY_FILE = path.join(DATA_DIR, "inventory.json");
 const LOGS_FILE = path.join(DATA_DIR, "audit_logs.json");
 const INQUIRIES_FILE = path.join(DATA_DIR, "inquiries.json");
 const BRANCH_REQUESTS_FILE = path.join(DATA_DIR, "branch_requests.json");
+const PRINT_QUEUE_FILE = path.join(DATA_DIR, "print_queue.json");
+const PRINT_QUEUE_SHEET_FILE = path.join(DATA_DIR, "print_queue_sheet.json");
 const EMPLOYEES_FILE = path.join(DATA_DIR, "employees.json");
 const PROVISIONED_USERS_DIR = path.join(DATA_DIR, "provisioned_users");
 
@@ -30,6 +32,8 @@ let inventoryDb: AdItem[] = [];
 let auditLogs: StockAuditLog[] = [];
 let inquiriesDb: Inquiry[] = [];
 let branchRequestsDb: BranchRequest[] = [];
+let printQueueDb: PrintQueueRequest[] = [];
+let printQueueSheetConfig: PrintQueueSheetConfig | null = null;
 let employeesDb: EmployeeAccount[] = [];
 
 const VALID_CATEGORIES = ['Tarpaulin', 'Panaflex', 'Stickers', 'Photopapers', 'Paperstocks', 'Inks', 'Films', 'Tape', 'Miscellaneous'];
@@ -204,6 +208,30 @@ function loadData() {
     } else {
       branchRequestsDb = getSeedBranchRequests();
       saveData();
+    }
+
+    if (fs.existsSync(PRINT_QUEUE_FILE)) {
+      const pqData = fs.readFileSync(PRINT_QUEUE_FILE, "utf-8");
+      const loadedPq = JSON.parse(pqData);
+      printQueueDb = Array.isArray(loadedPq) ? loadedPq : [];
+    } else {
+      printQueueDb = [];
+      saveData();
+    }
+
+    if (fs.existsSync(PRINT_QUEUE_SHEET_FILE)) {
+      try {
+        const sheetRaw = fs.readFileSync(PRINT_QUEUE_SHEET_FILE, "utf-8");
+        const loadedSheet = JSON.parse(sheetRaw);
+        printQueueSheetConfig =
+          loadedSheet && loadedSheet.spreadsheetId && loadedSheet.spreadsheetUrl
+            ? loadedSheet
+            : null;
+      } catch {
+        printQueueSheetConfig = null;
+      }
+    } else {
+      printQueueSheetConfig = null;
     }
 
     if (fs.existsSync(EMPLOYEES_FILE)) {
@@ -406,12 +434,113 @@ function broadcastInventoryUpdate(action: string, itemId?: string) {
   }
 }
 
+const printQueueSseClients = new Set<express.Response>();
+let printQueueRevision = Date.now();
+
+function broadcastPrintQueueUpdate(action: string, requestId?: string) {
+  printQueueRevision = Date.now();
+  if (printQueueSseClients.size === 0) return;
+  const payload = JSON.stringify({
+    type: "print_queue_updated",
+    action,
+    requestId: requestId || null,
+    revision: printQueueRevision,
+    updatedAt: new Date(printQueueRevision).toISOString(),
+  });
+  for (const client of printQueueSseClients) {
+    try {
+      client.write(`event: print_queue_updated\ndata: ${payload}\n\n`);
+    } catch {
+      printQueueSseClients.delete(client);
+    }
+  }
+}
+
+function isGelvMainBranchServer(branchCode?: string | null, branchName?: string | null): boolean {
+  const code = (branchCode || "").trim().toUpperCase();
+  const name = (branchName || "").trim().toLowerCase();
+  return code === "GELV-01" || name.includes("gelv inc");
+}
+
+function resolvePrintQueueCaller(req: express.Request): {
+  email: string;
+  name: string;
+  branchCode: string;
+  branchName: string;
+  role: string;
+  isGelv: boolean;
+  isAuthenticatedCaller: boolean;
+} {
+  const headerEmail = ((req.headers["x-user-email"] as string | undefined) || (req.body?.requesterEmail as string | undefined) || "").trim().toLowerCase();
+  const headerName = ((req.headers["x-user-name"] as string | undefined) || (req.body?.requesterName as string | undefined) || "").trim();
+  const headerBranchCode = ((req.headers["x-user-branch-code"] as string | undefined) || (req.body?.branchCode as string | undefined) || "").trim();
+  const headerBranchName = ((req.headers["x-user-branch-name"] as string | undefined) || (req.body?.branchName as string | undefined) || "").trim();
+  const headerRole = ((req.headers["x-user-role"] as string | undefined) || (req.body?.requesterRole as string | undefined) || "").trim();
+  const isAdminSession = (req.headers["x-admin-session"] as string | undefined)?.trim() === "true";
+
+  const matchedEmp = headerEmail
+    ? employeesDb.find((e) => e.email.toLowerCase() === headerEmail)
+    : undefined;
+
+  if (matchedEmp) {
+    return {
+      email: matchedEmp.email,
+      name: matchedEmp.name || headerName || matchedEmp.email,
+      branchCode: matchedEmp.branchCode || headerBranchCode,
+      branchName: matchedEmp.branchName || headerBranchName,
+      role: matchedEmp.role || headerRole || "Employee",
+      isGelv: isGelvMainBranchServer(matchedEmp.branchCode, matchedEmp.branchName),
+      isAuthenticatedCaller: true,
+    };
+  }
+
+  if (headerEmail || headerBranchCode || headerBranchName) {
+    return {
+      email: headerEmail,
+      name: headerName || headerEmail || "Employee",
+      branchCode: headerBranchCode,
+      branchName: headerBranchName,
+      role: headerRole || "Employee",
+      isGelv: isGelvMainBranchServer(headerBranchCode, headerBranchName),
+      isAuthenticatedCaller: Boolean(headerEmail),
+    };
+  }
+
+  if (isAdminSession) {
+    return {
+      email: "admin@gelvinc.com",
+      name: "HQ Admin",
+      branchCode: "GELV-01",
+      branchName: "GELV INC Advertising",
+      role: "Admin",
+      isGelv: true,
+      isAuthenticatedCaller: true,
+    };
+  }
+
+  return {
+    email: "",
+    name: "",
+    branchCode: "",
+    branchName: "",
+    role: "",
+    isGelv: false,
+    isAuthenticatedCaller: false,
+  };
+}
+
 function saveData() {
   try {
     fs.writeFileSync(INVENTORY_FILE, JSON.stringify(inventoryDb, null, 2), "utf-8");
     fs.writeFileSync(LOGS_FILE, JSON.stringify(auditLogs, null, 2), "utf-8");
     fs.writeFileSync(INQUIRIES_FILE, JSON.stringify(inquiriesDb, null, 2), "utf-8");
     fs.writeFileSync(BRANCH_REQUESTS_FILE, JSON.stringify(branchRequestsDb, null, 2), "utf-8");
+    fs.writeFileSync(PRINT_QUEUE_FILE, JSON.stringify(printQueueDb, null, 2), "utf-8");
+    if (printQueueSheetConfig) {
+      fs.writeFileSync(PRINT_QUEUE_SHEET_FILE, JSON.stringify(printQueueSheetConfig, null, 2), "utf-8");
+    } else if (fs.existsSync(PRINT_QUEUE_SHEET_FILE)) {
+      fs.unlinkSync(PRINT_QUEUE_SHEET_FILE);
+    }
     fs.writeFileSync(EMPLOYEES_FILE, JSON.stringify(employeesDb, null, 2), "utf-8");
   } catch (err) {
     console.error("Error saving inventory database:", err);
@@ -1729,6 +1858,382 @@ async function startServer() {
       success: true,
       message: `Requisition ${targetReq.id} status updated to '${targetReq.status}' and requestor notified!`,
       data: targetReq
+    });
+  });
+
+  // === PRINT QUEUE ROUTES ===
+
+  // GET /api/print-queue/events - Real-time SSE stream for instant print queue updates
+  app.get("/api/print-queue/events", (req, res) => {
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+    if (typeof res.flushHeaders === "function") {
+      res.flushHeaders();
+    }
+
+    printQueueSseClients.add(res);
+    res.write(
+      `event: connected\ndata: ${JSON.stringify({
+        revision: printQueueRevision,
+        connectedAt: new Date().toISOString(),
+      })}\n\n`
+    );
+
+    const keepAlive = setInterval(() => {
+      try {
+        res.write(": keepalive\n\n");
+      } catch {
+        clearInterval(keepAlive);
+        printQueueSseClients.delete(res);
+      }
+    }, 25000);
+
+    req.on("close", () => {
+      clearInterval(keepAlive);
+      printQueueSseClients.delete(res);
+    });
+  });
+
+  // GET /api/print-queue - List print queue requests (6-day UI window by default; full archive only for GELV INC with includeAll=true)
+  app.get("/api/print-queue", (req, res) => {
+    const caller = resolvePrintQueueCaller(req);
+    const branchCodeFilter = (req.query.branchCode as string | undefined)?.trim().toLowerCase();
+    const statusFilter = (req.query.status as string | undefined)?.trim();
+    const includeAll = req.query.includeAll === "true" && caller.isGelv;
+    const SIX_DAYS_MS = 6 * 24 * 60 * 60 * 1000;
+    const cutoffMs = Date.now() - SIX_DAYS_MS;
+
+    let list = [...printQueueDb];
+
+    if (caller.isGelv) {
+      if (branchCodeFilter && branchCodeFilter !== "all") {
+        list = list.filter((item) => item.branchCode.toLowerCase() === branchCodeFilter);
+      }
+    } else if (caller.branchCode || caller.branchName) {
+      list = list.filter((item) => {
+        const codeMatch = Boolean(caller.branchCode) && item.branchCode.toLowerCase() === caller.branchCode.toLowerCase();
+        const nameMatch = Boolean(caller.branchName) && item.branchName.toLowerCase() === caller.branchName.toLowerCase();
+        return codeMatch || nameMatch;
+      });
+    } else {
+      return res.json({ success: true, count: 0, data: [], revision: printQueueRevision });
+    }
+
+    if (!includeAll) {
+      list = list.filter((item) => {
+        const createdMs = new Date(item.createdAt).getTime();
+        return Number.isNaN(createdMs) ? true : createdMs >= cutoffMs;
+      });
+    }
+
+    if (statusFilter && statusFilter !== "All") {
+      list = list.filter((item) => item.status === statusFilter);
+    }
+
+    list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+    res.json({
+      success: true,
+      count: list.length,
+      data: list,
+      revision: printQueueRevision,
+      maxAgeDays: includeAll ? null : 6,
+    });
+  });
+
+  // GET /api/print-queue/sheet-config - Strictly GELV INC employees only
+  app.get("/api/print-queue/sheet-config", (req, res) => {
+    const caller = resolvePrintQueueCaller(req);
+    if (!caller.isGelv) {
+      return res.status(403).json({
+        success: false,
+        error: "Only GELV INC employees are allowed to view the Google Sheet configuration.",
+      });
+    }
+    res.json({ success: true, data: printQueueSheetConfig });
+  });
+
+  // POST /api/print-queue/sheet-config - Save linked Google Sheet metadata (GELV INC only)
+  app.post("/api/print-queue/sheet-config", (req, res) => {
+    const caller = resolvePrintQueueCaller(req);
+    if (!caller.isGelv) {
+      return res.status(403).json({
+        success: false,
+        error: "Only GELV INC employees are allowed to configure the Google Sheet.",
+      });
+    }
+    const {
+      spreadsheetId,
+      spreadsheetUrl,
+      title,
+      sheetTitle,
+      connectedByEmail,
+      connectedByName,
+      connectedAt,
+      lastSyncedAt,
+      lastSyncedCount,
+    } = req.body || {};
+
+    if (!spreadsheetId || !spreadsheetUrl || !/^https:\/\/docs\.google\.com\/spreadsheets\//i.test(String(spreadsheetUrl))) {
+      return res.status(400).json({
+        success: false,
+        error: "Valid Google Spreadsheet ID and URL are required.",
+      });
+    }
+
+    printQueueSheetConfig = {
+      spreadsheetId: String(spreadsheetId).trim(),
+      spreadsheetUrl: String(spreadsheetUrl).trim(),
+      title: String(title || "GELV INC - Print Queue History").trim(),
+      sheetTitle: String(sheetTitle || "Print Queue History").trim(),
+      connectedByEmail: String(connectedByEmail || caller.email || "").trim(),
+      connectedByName: String(connectedByName || caller.name || "").trim(),
+      connectedAt: String(connectedAt || new Date().toISOString()),
+      ...(lastSyncedAt ? { lastSyncedAt: String(lastSyncedAt) } : {}),
+      ...(typeof lastSyncedCount === "number" ? { lastSyncedCount } : {}),
+    };
+    saveData();
+    res.json({ success: true, data: printQueueSheetConfig });
+  });
+
+  // DELETE /api/print-queue/sheet-config - Disconnect sheet link (GELV INC only; does not delete the Google Sheet itself)
+  app.delete("/api/print-queue/sheet-config", (req, res) => {
+    const caller = resolvePrintQueueCaller(req);
+    if (!caller.isGelv) {
+      return res.status(403).json({
+        success: false,
+        error: "Only GELV INC employees are allowed to disconnect the Google Sheet.",
+      });
+    }
+    printQueueSheetConfig = null;
+    saveData();
+    res.json({ success: true, data: null });
+  });
+
+  // POST /api/print-queue - Create print request (non-GELV branches ONLY; always starts as "Pending Completion")
+  app.post("/api/print-queue", (req, res) => {
+    const caller = resolvePrintQueueCaller(req);
+    if (!caller.isAuthenticatedCaller || (!caller.branchCode && !caller.branchName)) {
+      return res.status(401).json({
+        success: false,
+        error: "Please sign in with your branch employee account to submit a print request.",
+      });
+    }
+
+    if (caller.isGelv) {
+      return res.status(403).json({
+        success: false,
+        error: "GELV INC (main branch) fulfills print requests and cannot submit print jobs to the queue.",
+      });
+    }
+
+    const {
+      jobTitle,
+      materialType,
+      dimensions,
+      quantity,
+      unit,
+      machineReason,
+      priority,
+      dueDate,
+      fileLink,
+      notes,
+    } = req.body || {};
+
+    if (!jobTitle || !String(jobTitle).trim() || !materialType || !String(materialType).trim() || !dimensions || !String(dimensions).trim()) {
+      return res.status(400).json({
+        success: false,
+        error: "Missing required fields: jobTitle, materialType, and dimensions.",
+      });
+    }
+
+    const parsedQty = Math.max(1, Math.floor(Number(quantity) || 1));
+    const allowedPriorities = new Set(["Normal", "Urgent", "Rush"]);
+    const resolvedPriority = allowedPriorities.has(priority) ? priority : "Normal";
+    const now = new Date().toISOString();
+    const safeFileLink =
+      fileLink && typeof fileLink === "string" && /^https?:\/\//i.test(fileLink.trim())
+        ? fileLink.trim()
+        : undefined;
+
+    const newJob: PrintQueueRequest = {
+      id: `PQ-${Date.now().toString().slice(-6)}`,
+      jobTitle: String(jobTitle).trim(),
+      branchName: caller.branchName || caller.branchCode,
+      branchCode: caller.branchCode || "BR-GEN",
+      requesterName: caller.name || caller.email,
+      requesterEmail: caller.email,
+      requesterRole: caller.role || "Employee",
+      materialType: String(materialType).trim(),
+      dimensions: String(dimensions).trim(),
+      quantity: parsedQty,
+      unit: unit ? String(unit).trim() : "pcs",
+      machineReason: machineReason ? String(machineReason).trim() : "Exceeds branch unit print capacity",
+      priority: resolvedPriority,
+      dueDate: dueDate && String(dueDate).trim()
+        ? String(dueDate).trim()
+        : new Date(Date.now() + 2 * 86400000).toISOString().split("T")[0],
+      ...(safeFileLink ? { fileLink: safeFileLink } : {}),
+      ...(notes && String(notes).trim() ? { notes: String(notes).trim() } : {}),
+      status: "Pending Completion",
+      statusHistory: [
+        {
+          status: "Pending Completion",
+          updatedBy: caller.name || caller.email,
+          updatedByEmail: caller.email,
+          updatedByBranch: caller.branchName || caller.branchCode,
+          updatedByBranchCode: caller.branchCode || "BR-GEN",
+          timestamp: now,
+          note: "Print job submitted to GELV INC main branch queue.",
+        },
+      ],
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    printQueueDb.unshift(newJob);
+    saveData();
+    broadcastPrintQueueUpdate("job_created", newJob.id);
+
+    res.status(201).json({
+      success: true,
+      message: `Print job ${newJob.id} submitted with status 'Pending Completion'.`,
+      data: newJob,
+    });
+  });
+
+  // PATCH /api/print-queue/:id/status - Enforce strict branch-based status transition rules
+  app.patch("/api/print-queue/:id/status", (req, res) => {
+    const caller = resolvePrintQueueCaller(req);
+    if (!caller.isAuthenticatedCaller) {
+      return res.status(401).json({
+        success: false,
+        error: "Please sign in with your employee account to update print job status.",
+      });
+    }
+
+    const idx = printQueueDb.findIndex((j) => j.id === req.params.id);
+    if (idx === -1) {
+      return res.status(404).json({ success: false, error: "Print queue job not found." });
+    }
+
+    const job = printQueueDb[idx];
+    const { status: nextStatus, note } = req.body || {};
+    const validStatuses: PrintQueueStatus[] = ["Pending Completion", "Processing", "Printed", "Completed"];
+    if (!validStatuses.includes(nextStatus)) {
+      return res.status(400).json({ success: false, error: "Invalid print queue status." });
+    }
+
+    if (job.status === "Completed") {
+      return res.status(400).json({
+        success: false,
+        error: "This print job is already Completed and cannot be modified further.",
+      });
+    }
+
+    // Non-GELV INC employees cannot change any request status until it reaches "Printed"
+    if (!caller.isGelv && job.status !== "Printed") {
+      return res.status(403).json({
+        success: false,
+        error: "Employees outside GELV INC cannot change a request status until it reaches 'Printed' status.",
+      });
+    }
+
+    if (nextStatus === "Pending Completion") {
+      return res.status(400).json({
+        success: false,
+        error: "Cannot revert a print job back to Pending Completion.",
+      });
+    }
+
+    if (nextStatus === "Processing") {
+      if (!caller.isGelv) {
+        return res.status(403).json({
+          success: false,
+          error: "Only GELV INC employees can change a print job to Processing.",
+        });
+      }
+      if (job.status !== "Pending Completion") {
+        return res.status(400).json({
+          success: false,
+          error: "Only Pending Completion jobs can be moved to Processing.",
+        });
+      }
+    } else if (nextStatus === "Printed") {
+      if (!caller.isGelv) {
+        return res.status(403).json({
+          success: false,
+          error: "Only GELV INC employees can change a print job to Printed.",
+        });
+      }
+      if (job.status !== "Processing") {
+        return res.status(400).json({
+          success: false,
+          error: "Only Processing jobs can be marked as Printed.",
+        });
+      }
+    } else if (nextStatus === "Completed") {
+      if (caller.isGelv) {
+        return res.status(403).json({
+          success: false,
+          error: "GELV INC employees cannot mark a print job as Completed. Only the receiving branch can confirm delivery.",
+        });
+      }
+      const sameBranch =
+        (Boolean(caller.branchCode) && job.branchCode.toLowerCase() === caller.branchCode.toLowerCase()) ||
+        (Boolean(caller.branchName) && job.branchName.toLowerCase() === caller.branchName.toLowerCase());
+      if (!sameBranch) {
+        return res.status(403).json({
+          success: false,
+          error: "Only employees from the requesting branch can mark this print job as Completed.",
+        });
+      }
+      if (job.status !== "Printed") {
+        return res.status(400).json({
+          success: false,
+          error: "Only Printed jobs can be marked as Completed upon delivery.",
+        });
+      }
+    }
+
+    const now = new Date().toISOString();
+    const cleanedNote = note && String(note).trim() ? String(note).trim() : undefined;
+
+    job.status = nextStatus;
+    job.updatedAt = now;
+    if (nextStatus === "Processing") {
+      job.processingAt = now;
+      job.assignedOperator = caller.name || caller.email;
+      if (cleanedNote) job.hqNotes = cleanedNote;
+    } else if (nextStatus === "Printed") {
+      job.printedAt = now;
+      if (!job.assignedOperator) job.assignedOperator = caller.name || caller.email;
+      if (cleanedNote) job.hqNotes = cleanedNote;
+    } else if (nextStatus === "Completed") {
+      job.completedAt = now;
+    }
+
+    if (!Array.isArray(job.statusHistory)) job.statusHistory = [];
+    job.statusHistory.push({
+      status: nextStatus,
+      updatedBy: caller.name || caller.email,
+      updatedByEmail: caller.email,
+      updatedByBranch: caller.branchName || caller.branchCode,
+      updatedByBranchCode: caller.branchCode || "BR-GEN",
+      timestamp: now,
+      ...(cleanedNote ? { note: cleanedNote } : {}),
+    });
+
+    printQueueDb[idx] = job;
+    saveData();
+    broadcastPrintQueueUpdate("status_updated", job.id);
+
+    res.json({
+      success: true,
+      message: `Print job ${job.id} updated to '${nextStatus}'.`,
+      data: job,
     });
   });
 

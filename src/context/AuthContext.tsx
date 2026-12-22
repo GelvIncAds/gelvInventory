@@ -13,6 +13,9 @@ import {
   getCachedGmailAccessToken,
   setCachedGmailAccessToken,
   requestGmailSendAccess,
+  getCachedSheetsAccessToken,
+  setCachedSheetsAccessToken,
+  requestGoogleSheetsAccess,
   FirebaseUser 
 } from "../lib/firebase";
 import { GoogleAuthProvider } from "firebase/auth";
@@ -66,6 +69,10 @@ interface AuthContextType {
   getGmailAccessToken: () => string | null;
   connectGmailForSending: (loginHint?: string) => Promise<string>;
   clearGmailToken: () => void;
+  hasSheetsAccess: boolean;
+  getSheetsAccessToken: () => string | null;
+  connectGoogleSheets: (loginHint?: string) => Promise<string>;
+  clearSheetsToken: () => void;
 }
 
 const ADMIN_EMAILS_LOWER = new Set([
@@ -176,6 +183,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [showAdminPasscodeModal, setShowAdminPasscodeModal] = useState<boolean>(false);
   const [redirectToProfileTrigger, setRedirectToProfileTrigger] = useState<number>(0);
   const [hasGmailAccess, setHasGmailAccess] = useState<boolean>(() => Boolean(getCachedGmailAccessToken()));
+  const [hasSheetsAccess, setHasSheetsAccess] = useState<boolean>(() => Boolean(getCachedSheetsAccessToken()));
 
   const getGmailAccessToken = (): string | null => getCachedGmailAccessToken();
 
@@ -186,6 +194,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const connectGmailForSending = async (loginHint?: string): Promise<string> => {
     const token = await requestGmailSendAccess(loginHint || user?.email);
+    setHasGmailAccess(Boolean(token));
+    setHasSheetsAccess(Boolean(token));
+    return token;
+  };
+
+  const getSheetsAccessToken = (): string | null => getCachedSheetsAccessToken();
+
+  const clearSheetsToken = () => {
+    setCachedSheetsAccessToken(null);
+    setHasSheetsAccess(false);
+  };
+
+  const connectGoogleSheets = async (loginHint?: string): Promise<string> => {
+    const token = await requestGoogleSheetsAccess(loginHint || user?.email);
+    setHasSheetsAccess(Boolean(token));
     setHasGmailAccess(Boolean(token));
     return token;
   };
@@ -478,7 +501,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       } else if (!fbUser) {
         setCachedGmailAccessToken(null);
+        setCachedSheetsAccessToken(null);
         setHasGmailAccess(false);
+        setHasSheetsAccess(false);
         // If not logged into Firebase, don't force mock session unless user had signed in
         const saved = localStorage.getItem("gelv_user_session");
         if (!saved) {
@@ -770,7 +795,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const credential = GoogleAuthProvider.credentialFromResult(result);
       if (credential?.accessToken) {
         setCachedGmailAccessToken(credential.accessToken);
+        setCachedSheetsAccessToken(credential.accessToken);
         setHasGmailAccess(true);
+        setHasSheetsAccess(true);
       }
       const fbUser = result.user;
       const userEmail = fbUser.email?.toLowerCase() || "";
@@ -890,7 +917,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setFirebaseUser(null);
     setIsAdmin(false);
     setCachedGmailAccessToken(null);
+    setCachedSheetsAccessToken(null);
     setHasGmailAccess(false);
+    setHasSheetsAccess(false);
     localStorage.removeItem("gelv_user_session");
     localStorage.removeItem("gelv_admin_mode");
   };
@@ -966,6 +995,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         getGmailAccessToken,
         connectGmailForSending,
         clearGmailToken,
+        hasSheetsAccess,
+        getSheetsAccessToken,
+        connectGoogleSheets,
+        clearSheetsToken,
       }}
     >
       {children}

@@ -20,9 +20,11 @@ import {
   Clock,
   Sparkles,
   Layers,
-  ArrowLeft
+  ArrowLeft,
+  Sun,
+  Moon
 } from "lucide-react";
-import { OFFICIAL_BRANCHES } from "../data/branches";
+import { applyTheme, getStoredTheme, ThemeMode } from "../utils/theme";
 
 interface SiteSettingsViewProps {
   onNavigate: (tab: "catalog" | "requests" | "admin" | "profile" | "settings") => void;
@@ -38,17 +40,10 @@ export const SiteSettingsView: React.FC<SiteSettingsViewProps> = ({
   const { user, isAdmin, logout } = useAuth();
 
   // Settings states stored in local storage
-  const [preferredBranch, setPreferredBranch] = useState<string>(() => {
-    return localStorage.getItem("gelv_pref_branch") || user?.branchName || OFFICIAL_BRANCHES[1].name;
-  });
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => getStoredTheme());
 
   const [pdfAutoDownload, setPdfAutoDownload] = useState<boolean>(() => {
     return localStorage.getItem("gelv_pdf_autodownload") !== "false";
-  });
-
-  const [lowStockAlertThreshold, setLowStockAlertThreshold] = useState<number>(() => {
-    const saved = localStorage.getItem("gelv_low_stock_thresh");
-    return saved ? parseInt(saved, 10) : 5;
   });
 
   const [notificationSound, setNotificationSound] = useState<boolean>(() => {
@@ -57,12 +52,16 @@ export const SiteSettingsView: React.FC<SiteSettingsViewProps> = ({
 
   const [savedSuccess, setSavedSuccess] = useState<boolean>(false);
 
+  const handleSelectTheme = (mode: ThemeMode) => {
+    setThemeMode(mode);
+    applyTheme(mode, true);
+  };
+
   const handleSaveSettings = (e: React.FormEvent) => {
     e.preventDefault();
-    localStorage.setItem("gelv_pref_branch", preferredBranch);
     localStorage.setItem("gelv_pdf_autodownload", String(pdfAutoDownload));
-    localStorage.setItem("gelv_low_stock_thresh", String(lowStockAlertThreshold));
     localStorage.setItem("gelv_sound_alerts", String(notificationSound));
+    applyTheme(themeMode, true);
 
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3000);
@@ -72,7 +71,9 @@ export const SiteSettingsView: React.FC<SiteSettingsViewProps> = ({
     if (window.confirm("Clear locally cached filters and temporary session preferences?")) {
       localStorage.removeItem("gelv_pref_branch");
       localStorage.removeItem("gelv_pdf_autodownload");
-      localStorage.removeItem("gelv_low_stock_thresh");
+      localStorage.removeItem("gelv_theme_mode");
+      setThemeMode("light");
+      applyTheme("light", true);
       alert("Local preferences reset to system defaults.");
     }
   };
@@ -112,13 +113,80 @@ export const SiteSettingsView: React.FC<SiteSettingsViewProps> = ({
       )}
 
       <form onSubmit={handleSaveSettings} className="space-y-4">
+        {/* Appearance / Theme Shader (Light Mode default, Dark Mode optional) */}
+        <div className="bg-slate-900 border border-slate-800 rounded-sm p-5 space-y-4">
+          <div className="flex items-center space-x-2.5 pb-3 border-b border-slate-800">
+            {themeMode === "light" ? (
+              <Sun className="w-4 h-4 text-amber-400" />
+            ) : (
+              <Moon className="w-4 h-4 text-sky-400" />
+            )}
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-[0.07em] text-white">Display Shader &amp; Theme</h3>
+              <p className="text-[11px] text-slate-500">Switch between Light Mode (default) and Dark Mode across the portal</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => handleSelectTheme("light")}
+              className={`p-3.5 rounded-sm border text-left transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                themeMode === "light"
+                  ? "bg-sky-500/10 border-sky-500/60"
+                  : "bg-slate-950 border-slate-800 hover:border-slate-700"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-sm bg-[#ffffff] border border-[#cbd5e1] flex items-center justify-center text-[#d97706] shrink-0">
+                  <Sun className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-semibold text-white">Light Mode</div>
+                  <div className="text-[11px] text-slate-400">Default bright industrial layout</div>
+                </div>
+              </div>
+              {themeMode === "light" && (
+                <span className="px-1.5 py-0.5 rounded-sm bg-sky-600 text-white text-[10px] font-semibold uppercase tracking-wider shrink-0">
+                  Active
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelectTheme("dark")}
+              className={`p-3.5 rounded-sm border text-left transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                themeMode === "dark"
+                  ? "bg-sky-500/10 border-sky-500/60"
+                  : "bg-slate-950 border-slate-800 hover:border-slate-700"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-sm bg-[#0f172a] border border-[#334155] flex items-center justify-center text-[#38bdf8] shrink-0">
+                  <Moon className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-semibold text-white">Dark Mode</div>
+                  <div className="text-[11px] text-slate-400">Low-glare dark industrial layout</div>
+                </div>
+              </div>
+              {themeMode === "dark" && (
+                <span className="px-1.5 py-0.5 rounded-sm bg-sky-600 text-white text-[10px] font-semibold uppercase tracking-wider shrink-0">
+                  Active
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+
         {/* Section 1: Real-Time Sync */}
         <div className="bg-slate-900 border border-slate-800 rounded-sm p-5 space-y-4">
           <div className="flex items-center space-x-2.5 pb-3 border-b border-slate-800">
             <RefreshCw className="w-4 h-4 text-sky-400" />
             <div>
               <h3 className="text-xs font-bold uppercase tracking-[0.07em] text-white">Live Synchronization &amp; Inventory</h3>
-              <p className="text-[11px] text-slate-500">Real-time sync and low-stock alerting</p>
+              <p className="text-[11px] text-slate-500">Real-time inventory synchronization</p>
             </div>
           </div>
 
@@ -139,48 +207,6 @@ export const SiteSettingsView: React.FC<SiteSettingsViewProps> = ({
                 />
                 <div className="w-10 h-5 bg-slate-800 border border-slate-700 peer-focus:outline-none rounded-sm peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-slate-300 peer-checked:after:bg-white after:rounded-sm after:h-4 after:w-4 after:transition-all peer-checked:bg-sky-600 peer-checked:border-sky-500"></div>
               </label>
-            </div>
-
-            <div className="p-3.5 rounded-sm bg-slate-950 border border-slate-800">
-              <label className="text-xs font-semibold text-white block mb-1">
-                Default Branch Pre-Selection
-              </label>
-              <p className="text-[11px] text-slate-400 mb-2.5">
-                Pre-fill this branch when starting material requisitions
-              </p>
-              <select
-                value={preferredBranch}
-                onChange={(e) => setPreferredBranch(e.target.value)}
-                className="w-full p-2 rounded-sm bg-slate-900 border border-slate-700/80 text-xs text-slate-100 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
-              >
-                {OFFICIAL_BRANCHES.map((b) => (
-                  <option key={b.name} value={b.name}>
-                    {b.name} ({b.code}) — {b.location}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="p-3.5 rounded-sm bg-slate-950 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <label className="text-xs font-semibold text-white block">
-                  Low Stock Warning Threshold
-                </label>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Flag inventory assets when available units fall below this count
-                </p>
-              </div>
-              <div className="flex items-center space-x-2">
-                <input
-                  type="number"
-                  min={1}
-                  max={50}
-                  value={lowStockAlertThreshold}
-                  onChange={(e) => setLowStockAlertThreshold(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                  className="w-20 p-2 rounded-sm bg-slate-900 border border-slate-700/80 text-center text-xs font-mono font-bold text-white tabular-nums focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
-                />
-                <span className="text-[11px] font-mono text-slate-400">units</span>
-              </div>
             </div>
           </div>
         </div>

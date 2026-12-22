@@ -28,8 +28,16 @@
               window.location.hash;
             window.history.replaceState(null, '', cleanUrl);
           }
+          // Apply theme mode immediately before first paint (light mode default)
+          var savedTheme = localStorage.getItem('gelv_theme_mode');
+          var themeMode = savedTheme === 'dark' ? 'dark' : 'light';
+          document.documentElement.dataset.theme = themeMode;
+          document.documentElement.classList.remove('light', 'dark');
+          document.documentElement.classList.add(themeMode);
+          document.documentElement.style.colorScheme = themeMode;
         } catch (_e) {
-          // ignore URL parsing errors
+          document.documentElement.dataset.theme = 'light';
+          document.documentElement.classList.add('light');
         }
       })();
     </script>

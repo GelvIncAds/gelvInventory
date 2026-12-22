@@ -3,32 +3,270 @@
 @layer base {
   html,
   body {
-    background-color: #020617;
-    color: #f1f5f9;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
+    transition: background-color 180ms ease, color 180ms ease;
   }
 
-  * {
+  html[data-theme="dark"],
+  html[data-theme="dark"] body {
+    background-color: #020617;
+    color: #f1f5f9;
+  }
+
+  html[data-theme="light"],
+  html[data-theme="light"] body {
+    background-color: #f1f5f9;
+    color: #0f172a;
+  }
+
+  /* Industrial scrollbars */
+  html[data-theme="dark"] * {
     scrollbar-width: thin;
     scrollbar-color: #334155 #0f172a;
   }
 
-  *::-webkit-scrollbar {
+  html[data-theme="dark"] *::-webkit-scrollbar,
+  html[data-theme="light"] *::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
 
-  *::-webkit-scrollbar-track {
+  html[data-theme="dark"] *::-webkit-scrollbar-track {
     background: #0f172a;
   }
 
-  *::-webkit-scrollbar-thumb {
+  html[data-theme="dark"] *::-webkit-scrollbar-thumb {
     background-color: #334155;
     border-radius: 2px;
   }
 
-  *::-webkit-scrollbar-thumb:hover {
+  html[data-theme="dark"] *::-webkit-scrollbar-thumb:hover {
     background-color: #475569;
   }
+
+  html[data-theme="light"] * {
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 #f1f5f9;
+  }
+
+  html[data-theme="light"] *::-webkit-scrollbar-track {
+    background: #f1f5f9;
+  }
+
+  html[data-theme="light"] *::-webkit-scrollbar-thumb {
+    background-color: #cbd5e1;
+    border-radius: 2px;
+  }
+
+  html[data-theme="light"] *::-webkit-scrollbar-thumb:hover {
+    background-color: #94a3b8;
+  }
+}
+
+/* Light Mode Industrial Palette Mapping (keeps Dark Mode completely untouched) */
+html[data-theme="light"] {
+  --color-slate-950: #f1f5f9;
+  --color-slate-900: #ffffff;
+  --color-slate-800: #e2e8f0;
+  --color-slate-700: #cbd5e1;
+  --color-slate-600: #94a3b8;
+  --color-slate-500: #64748b;
+  --color-slate-400: #475569;
+  --color-slate-300: #334155;
+  --color-slate-200: #1e293b;
+  --color-slate-100: #0f172a;
+  --color-slate-50: #020617;
+
+  /* Darken bright accent text hues slightly for crisp readability on white cards */
+  --color-sky-400: #0284c7;
+  --color-sky-300: #0369a1;
+  --color-cyan-400: #0891b2;
+  --color-cyan-300: #0e7490;
+  --color-amber-400: #d97706;
+  --color-amber-300: #b45309;
+  --color-emerald-400: #059669;
+  --color-emerald-300: #047857;
+  --color-rose-400: #e11d48;
+  --color-rose-300: #be123c;
+}
+
+/* Ensure headings & plain neutral text-white flip cleanly to dark ink in Light Mode,
+   while keeping text-white crisp on saturated colored CTA buttons & badges */
+html[data-theme="light"] .text-white {
+  color: #0f172a;
+}
+
+html[data-theme="light"] :is(
+  [class*="bg-sky-600"],
+  [class*="bg-sky-500"],
+  [class*="bg-sky-700"],
+  [class*="bg-blue-600"],
+  [class*="bg-blue-500"],
+  [class*="bg-cyan-600"],
+  [class*="bg-cyan-700"],
+  [class*="bg-emerald-600"],
+  [class*="bg-emerald-700"],
+  [class*="bg-green-600"],
+  [class*="bg-rose-600"],
+  [class*="bg-rose-700"],
+  [class*="bg-red-600"],
+  [class*="bg-indigo-600"],
+  [class*="bg-violet-600"],
+  [class*="bg-amber-600"],
+  [class*="bg-orange-600"]
+).text-white,
+html[data-theme="light"] :is(
+  [class*="bg-sky-600"],
+  [class*="bg-sky-500"],
+  [class*="bg-sky-700"],
+  [class*="bg-blue-600"],
+  [class*="bg-blue-500"],
+  [class*="bg-cyan-600"],
+  [class*="bg-cyan-700"],
+  [class*="bg-emerald-600"],
+  [class*="bg-emerald-700"],
+  [class*="bg-green-600"],
+  [class*="bg-rose-600"],
+  [class*="bg-rose-700"],
+  [class*="bg-red-600"],
+  [class*="bg-indigo-600"],
+  [class*="bg-violet-600"],
+  [class*="bg-amber-600"],
+  [class*="bg-orange-600"]
+) .text-white {
+  color: #ffffff;
+}
+
+/* Keep hover:text-white readable on neutral surfaces in Light Mode */
+html[data-theme="light"] .hover\:text-white:hover {
+  color: #0f172a;
+}
+
+html[data-theme="light"] :is(
+  [class*="bg-sky-600"],
+  [class*="bg-cyan-600"],
+  [class*="bg-emerald-600"],
+  [class*="bg-rose-600"],
+  [class*="bg-blue-600"],
+  [class*="bg-indigo-600"],
+  [class*="bg-amber-600"]
+).hover\:text-white:hover {
+  color: #ffffff;
+}
+
+/* Protect hover text-white on neutral buttons with dark hover backgrounds */
+html[data-theme="light"] :is(
+  [class*="bg-sky-600"],
+  [class*="bg-cyan-600"],
+  [class*="bg-emerald-600"],
+  [class*="bg-rose-600"]
+) {
+  --tw-text-opacity: 1;
+}
+
+/* Keep modal overlays properly dimmed in Light Mode instead of whiteout */
+html[data-theme="light"] .fixed.inset-0[class*="bg-slate-950"] {
+  background-color: rgba(15, 23, 42, 0.52);
+}
+
+/* Crisp subtle shadow elevation for headers and dropdowns in Light Mode */
+html[data-theme="light"] header {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+/* Keep native select option menus legible in Light Mode */
+html[data-theme="light"] select,
+html[data-theme="light"] option {
+  color: #0f172a;
+  background-color: #ffffff;
+}
+
+/* Ensure dark amber-500 buttons keep crisp dark text */
+html[data-theme="light"] .bg-amber-500.text-slate-950 {
+  color: #0f172a;
+}
+
+/* Preserve visible border on toggle switches in Light Mode */
+html[data-theme="light"] .peer:checked ~ div {
+  background-color: #0284c7;
+  border-color: #0369a1;
+}
+
+html[data-theme="light"] .peer:checked ~ div::after {
+  background-color: #ffffff;
+}
+
+/* Keep Google Sign-in button white */
+html[data-theme="light"] .bg-white.text-slate-900 {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
+/* Keep sky-600/90 solid opacity buttons with white text */
+html[data-theme="light"] .bg-sky-600\/90.text-white,
+html[data-theme="light"] .bg-sky-600\/90 .text-white {
+  color: #ffffff;
+}
+
+/* Ensure translucent /10 and /15 tinted badges stay subtle and crisp on white */
+html[data-theme="light"] .bg-emerald-500\/10,
+html[data-theme="light"] .bg-emerald-600\/15,
+html[data-theme="light"] .bg-emerald-600\/20 {
+  background-color: rgba(16, 185, 129, 0.12);
+}
+
+html[data-theme="light"] .bg-amber-500\/10,
+html[data-theme="light"] .bg-amber-500\/5 {
+  background-color: rgba(245, 158, 11, 0.11);
+}
+
+html[data-theme="light"] .bg-sky-500\/10,
+html[data-theme="light"] .bg-sky-500\/15 {
+  background-color: rgba(14, 165, 233, 0.11);
+}
+
+html[data-theme="light"] .bg-cyan-500\/10 {
+  background-color: rgba(6, 182, 212, 0.11);
+}
+
+html[data-theme="light"] .bg-rose-500\/10 {
+  background-color: rgba(244, 63, 94, 0.10);
+}
+
+/* Preserve neutral text readability on light selection */
+html[data-theme="light"] .selection\:bg-sky-600 ::selection {
+  background-color: #0284c7;
+  color: #ffffff;
+}
+
+/* Keep placeholder colors balanced */
+html[data-theme="light"] input::placeholder,
+html[data-theme="light"] textarea::placeholder {
+  color: #64748b;
+}
+
+/* Keep dark-themed toggle knob visible when unchecked in Light Mode */
+html[data-theme="light"] .peer:not(:checked) ~ div::after {
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+}
+
+/* Keep white background on primary card when using bg-white inside dark components */
+html[data-theme="light"] .bg-white {
+  background-color: #ffffff;
+}
+
+/* Subtle dot grid backdrop on light surfaces if desired */
+html[data-theme="light"] .text-emerald-300,
+html[data-theme="light"] .text-sky-300,
+html[data-theme="light"] .text-cyan-300,
+html[data-theme="light"] .text-amber-300,
+html[data-theme="light"] .text-rose-300 {
+  filter: none;
+}
+
+/* Ensure header/dropdown borders stay sharp */
+html[data-theme="light"] .shadow-2xl {
+  box-shadow: 0 12px 30px -6px rgba(15, 23, 42, 0.16), 0 4px 10px -4px rgba(15, 23, 42, 0.08);
 }

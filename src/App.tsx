@@ -6,6 +6,7 @@ import { ItemDetailModal } from "./components/ItemDetailModal";
 import { CampaignCalculator } from "./components/CampaignCalculator";
 import { UserReservations } from "./components/UserReservations";
 import { BranchRequestPortal } from "./components/BranchRequestPortal";
+import { PrintQueueView } from "./components/PrintQueueView";
 import { GoogleAuthModal } from "./components/GoogleAuthModal";
 import { AdminPasscodeModal } from "./components/AdminPasscodeModal";
 import { UserProfileView } from "./components/UserProfileView";
@@ -35,7 +36,7 @@ const AdminSubStrainRoot = React.lazy(() => import("./admin/AdminSubStrainRoot")
 function MainApp() {
   const { user, isAdmin, authSuccessMessage, setAuthSuccessMessage, redirectToProfileTrigger } = useAuth();
   
-  const [activeTab, setActiveTab] = useState<"landing" | "catalog" | "requests" | "notebook" | "admin" | "profile" | "settings">(() => {
+  const [activeTab, setActiveTab] = useState<"landing" | "catalog" | "requests" | "print-queue" | "notebook" | "admin" | "profile" | "settings">(() => {
     if (typeof window !== "undefined" && isAdminSubStrainPath(window.location.pathname)) {
       return "admin";
     }
@@ -434,6 +435,10 @@ function MainApp() {
             user={user}
             onRefreshInventory={() => fetchInventory(true)}
           />
+        )}
+
+        {activeTab === "print-queue" && (
+          <PrintQueueView items={allItems} user={user} />
         )}
 
         {activeTab === "notebook" && canUseAdminDb && (

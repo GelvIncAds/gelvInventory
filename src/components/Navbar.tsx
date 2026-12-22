@@ -13,12 +13,15 @@ import {
   ChevronDown,
   User,
   Settings,
-  BookOpen
+  BookOpen,
+  Printer,
+  Menu,
+  Home
 } from "lucide-react";
 
 interface NavbarProps {
-  activeTab: "landing" | "catalog" | "requests" | "notebook" | "admin" | "profile" | "settings";
-  setActiveTab: (tab: "landing" | "catalog" | "requests" | "notebook" | "admin" | "profile" | "settings") => void;
+  activeTab: "landing" | "catalog" | "requests" | "print-queue" | "notebook" | "admin" | "profile" | "settings";
+  setActiveTab: (tab: "landing" | "catalog" | "requests" | "print-queue" | "notebook" | "admin" | "profile" | "settings") => void;
   totalAvailableStock: number;
   isSyncing: boolean;
   onGoHome?: () => void;
@@ -41,20 +44,68 @@ export const Navbar: React.FC<NavbarProps> = ({
   } = useAuth();
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [navMenuOpen, setNavMenuOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const navMenuRef = useRef<HTMLDivElement>(null);
 
   const isRoleEligibleForAdmin = !user || hasAdminDbAccess(user.role, user.temporaryAdminClearance);
   const canUseAdminDb = Boolean(isAdmin && isRoleEligibleForAdmin);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (dropdownRef.current && !dropdownRef.current.contains(target)) {
         setDropdownOpen(false);
+      }
+      if (navMenuRef.current && !navMenuRef.current.contains(target)) {
+        setNavMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setDropdownOpen(false);
+        setNavMenuOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, []);
+
+  const currentPageLabel = (() => {
+    switch (activeTab) {
+      case "landing":
+        return "Home";
+      case "catalog":
+        return "Inventory Catalog";
+      case "requests":
+        return "Branch Requests";
+      case "print-queue":
+        return "Print Queue";
+      case "notebook":
+        return "NotebookLM";
+      case "admin":
+        return "Admin DB";
+      case "profile":
+        return "Profile";
+      case "settings":
+        return "Settings";
+      default:
+        return "Menu";
+    }
+  })();
+
+  const handleSelectPage = (tab: NavbarProps["activeTab"]) => {
+    setNavMenuOpen(false);
+    if (tab === "landing" && onGoHome) {
+      onGoHome();
+      return;
+    }
+    setActiveTab(tab);
+  };
 
   return (
     <header className="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-sm text-white border-b border-slate-800">
@@ -75,7 +126,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="leading-none">
                 <span className="text-xs font-bold uppercase tracking-[0.08em] text-slate-100">
                   GELV INC{" "}
-                  <span className="text-sky-400 font-semibold tracking-[0.06em]">
+                  <span className="hidden sm:inline text-sky-400 font-semibold tracking-[0.06em]">
                     Advertising
                   </span>
                 </span>
@@ -91,105 +142,180 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           </div>
 
-          {/* Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setActiveTab("catalog")}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-xs font-medium tracking-wide whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
-                activeTab === "catalog"
-                  ? "bg-slate-800 text-sky-300 border-slate-600/80"
-                  : "text-slate-400 hover:text-slate-100 hover:bg-slate-800/70 border-transparent"
-              }`}
-            >
-              <Search className="w-3.5 h-3.5" />
-              <span>Inventory Catalog</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab("requests")}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-xs font-medium tracking-wide whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
-                activeTab === "requests"
-                  ? "bg-slate-800 text-sky-300 border-slate-600/80"
-                  : "text-slate-400 hover:text-slate-100 hover:bg-slate-800/70 border-transparent"
-              }`}
-            >
-              <Building2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>Branch Requests</span>
-            </button>
-
-            {canUseAdminDb && (
-              <button
-                type="button"
-                onClick={() => setActiveTab("notebook")}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-xs font-medium tracking-wide whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
-                  activeTab === "notebook"
-                    ? "bg-sky-500/15 text-sky-300 border-sky-500/50"
-                    : "text-slate-400 hover:text-slate-100 hover:bg-slate-800/70 border-transparent"
-                }`}
-              >
-                <BookOpen className="w-3.5 h-3.5 text-sky-400" />
-                <span>NotebookLM</span>
-              </button>
-            )}
-
-            {/* Admin DB Portal Tab - ONLY Visible for Authenticated Admin / Manager / CEO roles */}
-            {canUseAdminDb && (
-              <button
-                type="button"
-                onClick={() => setActiveTab("admin")}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-xs font-medium tracking-wide whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
-                  activeTab === "admin"
-                    ? "bg-amber-500 text-slate-950 font-semibold border-amber-400"
-                    : "text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 border-amber-500/35"
-                }`}
-              >
-                <Database className="w-3.5 h-3.5" />
-                <span>Admin DB</span>
-              </button>
-            )}
-          </nav>
-
           {/* User & Admin controls */}
           <div className="flex items-center gap-2 shrink-0">
             
-            {/* Admin Mode Status / Switch Button (Only shown for eligible Admin+ / Manager / CEO roles or logged out passcode access) */}
-            {canUseAdminDb ? (
-              <div className="hidden sm:flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/35 rounded-sm px-1.5 py-0.5 text-[11px] whitespace-nowrap">
-                <span className="text-amber-400 font-semibold uppercase tracking-wide flex items-center gap-1">
-                  <ShieldAlert className="w-3 h-3" />
-                  <span>HQ Admin</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={toggleAdminMode}
-                  className="px-1.5 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-sm text-[10px] font-semibold uppercase tracking-wide border border-slate-700 transition-colors cursor-pointer"
-                  title="Switch to User View"
-                >
-                  Exit
-                </button>
-              </div>
-            ) : (
-              isRoleEligibleForAdmin && (
-                <button
-                  type="button"
-                  onClick={toggleAdminMode}
-                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 bg-slate-800 hover:bg-slate-700/80 text-slate-300 hover:text-white border border-slate-700/80 rounded-sm text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap transition-colors cursor-pointer"
-                  title="Authenticate as Administrator"
-                >
-                  <ShieldAlert className="w-3 h-3 text-slate-400" />
-                  <span>Admin</span>
-                </button>
+            {/* Logged-out Admin Passcode Entry (when signed in, moved into Profile dropdown) */}
+            {!user && (
+              canUseAdminDb ? (
+                <div className="hidden sm:flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/35 rounded-sm px-1.5 py-0.5 text-[11px] whitespace-nowrap">
+                  <span className="text-amber-400 font-semibold uppercase tracking-wide flex items-center gap-1">
+                    <ShieldAlert className="w-3 h-3" />
+                    <span>HQ Admin</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={toggleAdminMode}
+                    className="px-1.5 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-sm text-[10px] font-semibold uppercase tracking-wide border border-slate-700 transition-colors cursor-pointer"
+                    title="Switch to User View"
+                  >
+                    Exit
+                  </button>
+                </div>
+              ) : (
+                isRoleEligibleForAdmin && (
+                  <button
+                    type="button"
+                    onClick={toggleAdminMode}
+                    className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 bg-slate-800 hover:bg-slate-700/80 text-slate-300 hover:text-white border border-slate-700/80 rounded-sm text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap transition-colors cursor-pointer"
+                    title="Authenticate as Administrator"
+                  >
+                    <ShieldAlert className="w-3 h-3 text-slate-400" />
+                    <span>Admin</span>
+                  </button>
+                )
               )
             )}
 
+            {/* Unified Pages Dropdown Menu */}
+            <div ref={navMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setDropdownOpen(false);
+                  setNavMenuOpen((prev) => !prev);
+                }}
+                aria-expanded={navMenuOpen}
+                aria-haspopup="menu"
+                className={`flex items-center gap-2 h-8 px-2.5 rounded-sm border text-xs font-medium tracking-wide whitespace-nowrap transition-colors cursor-pointer ${
+                  navMenuOpen
+                    ? "bg-slate-800 text-sky-300 border-sky-500/60"
+                    : "bg-slate-800/70 hover:bg-slate-800 text-slate-200 border-slate-700/80"
+                }`}
+              >
+                <Menu className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                <span className="max-w-[115px] sm:max-w-none truncate">{currentPageLabel}</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-400 transition-transform shrink-0 ${
+                    navMenuOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {navMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-1.5 w-56 rounded-sm bg-slate-900 border border-slate-700 shadow-2xl py-1 z-50 animate-in fade-in zoom-in-95 duration-150"
+                >
+                  <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                    Navigation
+                  </div>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleSelectPage("landing")}
+                    className={`w-full px-3 py-2 text-left text-xs font-medium flex items-center gap-2.5 transition-colors cursor-pointer ${
+                      activeTab === "landing"
+                        ? "bg-slate-800 text-sky-300"
+                        : "text-slate-200 hover:bg-slate-800/80"
+                    }`}
+                  >
+                    <Home className="w-3.5 h-3.5 text-slate-400" />
+                    <span>Home / Search</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleSelectPage("catalog")}
+                    className={`w-full px-3 py-2 text-left text-xs font-medium flex items-center gap-2.5 transition-colors cursor-pointer ${
+                      activeTab === "catalog"
+                        ? "bg-slate-800 text-sky-300"
+                        : "text-slate-200 hover:bg-slate-800/80"
+                    }`}
+                  >
+                    <Search className="w-3.5 h-3.5 text-sky-400" />
+                    <span>Inventory Catalog</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleSelectPage("requests")}
+                    className={`w-full px-3 py-2 text-left text-xs font-medium flex items-center gap-2.5 transition-colors cursor-pointer ${
+                      activeTab === "requests"
+                        ? "bg-slate-800 text-sky-300"
+                        : "text-slate-200 hover:bg-slate-800/80"
+                    }`}
+                  >
+                    <Building2 className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Branch Requests</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleSelectPage("print-queue")}
+                    className={`w-full px-3 py-2 text-left text-xs font-medium flex items-center gap-2.5 transition-colors cursor-pointer ${
+                      activeTab === "print-queue"
+                        ? "bg-slate-800 text-cyan-300"
+                        : "text-slate-200 hover:bg-slate-800/80"
+                    }`}
+                  >
+                    <Printer className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>Print Queue</span>
+                  </button>
+
+                  {canUseAdminDb && (
+                    <>
+                      <div className="my-1 border-t border-slate-800" />
+                      <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-amber-500/80">
+                        HQ Admin
+                      </div>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleSelectPage("notebook")}
+                        className={`w-full px-3 py-2 text-left text-xs font-medium flex items-center gap-2.5 transition-colors cursor-pointer ${
+                          activeTab === "notebook"
+                            ? "bg-sky-500/15 text-sky-300"
+                            : "text-slate-200 hover:bg-slate-800/80"
+                        }`}
+                      >
+                        <BookOpen className="w-3.5 h-3.5 text-sky-400" />
+                        <span>NotebookLM</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleSelectPage("admin")}
+                        className={`w-full px-3 py-2 text-left text-xs font-medium flex items-center gap-2.5 transition-colors cursor-pointer ${
+                          activeTab === "admin"
+                            ? "bg-amber-500/20 text-amber-300"
+                            : "text-amber-300 hover:bg-amber-500/10"
+                        }`}
+                      >
+                        <Database className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Admin DB</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
             {/* Authenticated User Dropdown (Profile / Settings / Logout) or Sign In / Sign Up */}
             {user ? (
-              <div ref={dropdownRef} className="relative">
+              <div ref={dropdownRef} className="relative border-l border-slate-800 pl-2">
                 <button
                   type="button"
-                  onClick={() => setDropdownOpen((prev) => !prev)}
+                  onClick={() => {
+                    setNavMenuOpen(false);
+                    setDropdownOpen((prev) => !prev);
+                  }}
                   className="flex items-center gap-2 bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 rounded-sm px-2 py-1 transition-colors text-left group cursor-pointer"
                   title="Account menu"
                 >
@@ -219,6 +345,44 @@ export const Navbar: React.FC<NavbarProps> = ({
                         {user.role || "Branch Staff"}
                       </p>
                     </div>
+
+                    {/* Admin Mode Status / Switch Control (eligible roles only) */}
+                    {canUseAdminDb ? (
+                      <div className="px-3 py-2 border-b border-slate-800 flex items-center justify-between gap-2 bg-amber-500/5">
+                        <span className="text-amber-400 font-semibold uppercase tracking-wide text-[11px] flex items-center gap-1.5">
+                          <ShieldAlert className="w-3.5 h-3.5" />
+                          <span>HQ Admin</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDropdownOpen(false);
+                            toggleAdminMode();
+                          }}
+                          className="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-sm text-[10px] font-semibold uppercase tracking-wide border border-slate-700 transition-colors cursor-pointer"
+                          title="Switch to User View"
+                        >
+                          Exit
+                        </button>
+                      </div>
+                    ) : (
+                      isRoleEligibleForAdmin && (
+                        <div className="px-3 py-2 border-b border-slate-800">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDropdownOpen(false);
+                              toggleAdminMode();
+                            }}
+                            className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1 bg-slate-800 hover:bg-slate-700/80 text-slate-300 hover:text-white border border-slate-700/80 rounded-sm text-[11px] font-semibold uppercase tracking-wide transition-colors cursor-pointer"
+                            title="Authenticate as Administrator"
+                          >
+                            <ShieldAlert className="w-3 h-3 text-slate-400" />
+                            <span>Admin Mode</span>
+                          </button>
+                        </div>
+                      )
+                    )}
 
                     <div className="py-1">
                       <button
@@ -272,7 +436,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 )}
               </div>
             ) : (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 border-l border-slate-800 pl-2">
                 <button
                   type="button"
                   onClick={openSignInModal}
@@ -295,66 +459,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           </div>
         </div>
-
-        {/* Mobile Navigation Sub-bar */}
-        <div className="flex lg:hidden items-center justify-around py-1.5 border-t border-slate-800 text-[11px] font-medium">
-          <button
-            type="button"
-            onClick={() => setActiveTab("catalog")}
-            className={`flex items-center gap-1.5 py-1 px-2.5 rounded-sm border whitespace-nowrap ${
-              activeTab === "catalog"
-                ? "text-sky-300 bg-slate-800 border-slate-600/80"
-                : "text-slate-400 border-transparent"
-            }`}
-          >
-            <Search className="w-3.5 h-3.5" />
-            <span>Catalog</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("requests")}
-            className={`flex items-center gap-1.5 py-1 px-2.5 rounded-sm border whitespace-nowrap ${
-              activeTab === "requests"
-                ? "text-sky-300 bg-slate-800 border-slate-600/80"
-                : "text-slate-400 border-transparent"
-            }`}
-          >
-            <Building2 className="w-3.5 h-3.5 text-amber-400" />
-            <span>Requests</span>
-          </button>
-
-          {canUseAdminDb && (
-            <button
-              type="button"
-              onClick={() => setActiveTab("notebook")}
-              className={`flex items-center gap-1.5 py-1 px-2.5 rounded-sm border whitespace-nowrap ${
-                activeTab === "notebook"
-                  ? "text-sky-300 bg-sky-500/15 border-sky-500/40"
-                  : "text-slate-400 border-transparent"
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5 text-sky-400" />
-              <span>NotebookLM</span>
-            </button>
-          )}
-
-          {canUseAdminDb && (
-            <button
-              type="button"
-              onClick={() => setActiveTab("admin")}
-              className={`flex items-center gap-1.5 py-1 px-2.5 rounded-sm border whitespace-nowrap ${
-                activeTab === "admin"
-                  ? "text-amber-300 bg-amber-500/10 border-amber-500/40"
-                  : "text-slate-400 border-transparent"
-              }`}
-            >
-              <Database className="w-3.5 h-3.5" />
-              <span>Admin DB</span>
-            </button>
-          )}
-        </div>
-
       </div>
     </header>
   );

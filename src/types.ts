@@ -241,3 +241,61 @@ export interface NotebookWorkspace {
   createdAt: string;
   createdBy?: string;
 }
+
+export type PrintQueueStatus =
+  | 'Pending Completion'
+  | 'Processing'
+  | 'Printed'
+  | 'Completed';
+
+export type PrintQueuePriority = 'Normal' | 'Urgent' | 'Rush';
+
+export interface PrintQueueStatusEvent {
+  status: PrintQueueStatus;
+  updatedBy: string;
+  updatedByEmail: string;
+  updatedByBranch: string;
+  updatedByBranchCode: string;
+  timestamp: string;
+  note?: string;
+}
+
+export interface PrintQueueRequest {
+  id: string;
+  jobTitle: string;
+  branchName: string;
+  branchCode: string;
+  requesterName: string;
+  requesterEmail: string;
+  requesterRole: string;
+  materialType: string;
+  dimensions: string;
+  quantity: number;
+  unit: string;
+  machineReason: string;
+  priority: PrintQueuePriority;
+  dueDate: string;
+  fileLink?: string;
+  notes?: string;
+  status: PrintQueueStatus;
+  statusHistory: PrintQueueStatusEvent[];
+  createdAt: string;
+  updatedAt: string;
+  processingAt?: string;
+  printedAt?: string;
+  completedAt?: string;
+  assignedOperator?: string;
+  hqNotes?: string;
+}
+
+export interface PrintQueueSheetConfig {
+  spreadsheetId: string;
+  spreadsheetUrl: string;
+  title: string;
+  sheetTitle: string;
+  connectedByEmail: string;
+  connectedByName: string;
+  connectedAt: string;
+  lastSyncedAt?: string;
+  lastSyncedCount?: number;
+}
