@@ -24,6 +24,8 @@ import {
 } from "../utils/notebookStore";
 import { fetchBranchRequestsWithFallback } from "../utils/branchRequestStore";
 import { fetchEmployeeDirectory, readLocalEmployees } from "../utils/employeeStore";
+import { useAuth } from "../context/AuthContext";
+import { buildAdminSubStrainHeaders } from "../admin/adminApiClient";
 import type { NotebookReportMode } from "../utils/staticNotebookEngine";
 import {
   BookOpen,
@@ -51,7 +53,9 @@ import {
   ClipboardList,
   HelpCircle,
   Package,
+  Table2,
 } from "lucide-react";
+import { MaterialReportSheet } from "./MaterialReportSheet";
 
 interface NotebookLMViewProps {
   items: AdItem[];
@@ -83,6 +87,7 @@ function renderSourceIcon(type: NotebookSource["type"]) {
 }
 
 export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) => {
+  const { isAdmin } = useAuth();
   const [notebooks, setNotebooks] = useState<NotebookWorkspace[]>([]);
   const [activeId, setActiveId] = useState<string>("");
   const [isLoadingList, setIsLoadingList] = useState<boolean>(true);
@@ -111,12 +116,15 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
   const [auditLogs, setAuditLogs] = useState<StockAuditLog[]>([]);
   const [employees, setEmployees] = useState<EmployeeAccount[]>([]);
   const [speakingNoteId, setSpeakingNoteId] = useState<string | null>(null);
+  const [showMaterialSheet, setShowMaterialSheet] = useState<boolean>(true);
+  const [isRefreshingSheet, setIsRefreshingSheet] = useState<boolean>(false);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       setIsLoadingList(true);
       try {
+        const adminHeaders = buildAdminSubStrainHeaders(user, isAdmin);
         const [{ notebooks: list, backendMode: mode }, reqs, logs, emps] = await Promise.all([
           fetchNotebooks(),
           fetchBranchRequestsWithFallback({
@@ -125,11 +133,10 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
             userRole: user?.role,
             userBranchCode: user?.branchCode,
             userBranchName: user?.branchName,
+            isAdmin,
           }).catch(() => [] as BranchRequest[]),
-          fetchAuditLogsForNotebook().catch(() => [] as StockAuditLog[]),
-          fetchEmployeeDirectory(
-            user?.email ? { "x-user-email": user.email } : {}
-          ).catch(() => readLocalEmployees()),
+          fetchAuditLogsForNotebook(adminHeaders).catch(() => [] as StockAuditLog[]),
+          fetchEmployeeDirectory(adminHeaders).catch(() => readLocalEmployees()),
         ]);
         if (!cancelled) {
           setNotebooks(list);
@@ -153,7 +160,30 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
         window.speechSynthesis.cancel();
       }
     };
-  }, [user?.email, user?.role, user?.branchCode, user?.branchName]);
+  }, [user?.email, user?.role, user?.branchCode, user?.branchName, isAdmin]);
+
+  const handleRefreshMaterialData = async () => {
+    setIsRefreshingSheet(true);
+    try {
+      const adminHeaders = buildAdminSubStrainHeaders(user, isAdmin);
+      const [reqs, logs] = await Promise.all([
+        fetchBranchRequestsWithFallback({
+          canViewAllRequisitions: true,
+          userEmail: user?.email,
+          userRole: user?.role,
+          userBranchCode: user?.branchCode,
+          userBranchName: user?.branchName,
+          isAdmin,
+        }).catch(() => branchRequests),
+        fetchAuditLogsForNotebook(adminHeaders).catch(() => auditLogs),
+      ]);
+      setBranchRequests(reqs);
+      setAuditLogs(logs);
+      showTransientNotice("Refreshed material stock changes sheet");
+    } finally {
+      setIsRefreshingSheet(false);
+    }
+  };
 
   const staticContext = useMemo(
     () => ({ items, branchRequests, auditLogs, employees }),
@@ -375,6 +405,10 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
         ...activeNotebook,
         notes: [note, ...activeNotebook.notes],
       });
+      if (mode === "inventory_report") {
+        setShowMaterialSheet(true);
+        void handleRefreshMaterialData();
+      }
       showTransientNotice(`Generated ${res.title}`);
     } catch (err: any) {
       setErrorBanner(err?.message || "Failed to generate Studio guide.");
@@ -629,6 +663,20 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export .md</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowMaterialSheet((prev) => !prev)}
+            className={`px-2.5 py-1.5 rounded-sm border text-[11px] font-semibold uppercase tracking-[0.04em] flex items-center space-x-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+              showMaterialSheet
+                ? "bg-emerald-600/20 border-emerald-500/50 text-emerald-300"
+                : "bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700/80"
+            }`}
+            title="Toggle tabled Material Report stock changes sheet"
+          >
+            <Table2 className="w-3.5 h-3.5" />
+            <span>Material Sheet</span>
           </button>
 
           <a
@@ -956,9 +1004,9 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                 >
                   <div className="flex items-center space-x-1.5 text-emerald-400">
                     {generatingMode === "inventory_report" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Package className="w-3.5 h-3.5" />}
-                    <span className="text-[11px] font-bold text-slate-100">Inventory Report</span>
+                    <span className="text-[11px] font-bold text-slate-100">Material Report</span>
                   </div>
-                  <p className="text-[10px] text-slate-500">Critical &amp; low-stock SKUs</p>
+                  <p className="text-[10px] text-slate-500">Stock changes &amp; sheet</p>
                 </button>
 
                 <button
@@ -1077,6 +1125,20 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                             </span>
                           </div>
                           <div className="flex items-center space-x-1 shrink-0">
+                            {note.mode === "inventory_report" && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setShowMaterialSheet(true);
+                                  void handleRefreshMaterialData();
+                                }}
+                                className="px-1.5 py-0.5 rounded-sm bg-emerald-600/15 hover:bg-emerald-600/25 border border-emerald-500/40 text-[10px] font-mono text-emerald-300 flex items-center space-x-1 cursor-pointer"
+                                title="Open tabled stock changes sheet"
+                              >
+                                <Table2 className="w-3 h-3" />
+                                <span>Sheet</span>
+                              </button>
+                            )}
                             {!isAudio && (
                               <button
                                 type="button"
@@ -1186,6 +1248,18 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
             </div>
           </section>
         </div>
+      )}
+
+      {/* Tabled Material Report Sheet */}
+      {showMaterialSheet && (
+        <MaterialReportSheet
+          items={items}
+          branchRequests={branchRequests}
+          auditLogs={auditLogs}
+          isRefreshing={isRefreshingSheet}
+          onRefresh={() => void handleRefreshMaterialData()}
+          onClose={() => setShowMaterialSheet(false)}
+        />
       )}
 
       {/* Add Note Source Modal */}

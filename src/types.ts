@@ -160,7 +160,9 @@ export interface BranchRequest {
   purpose: string;
   items: BranchRequestItem[];
   status: 'Pending HQ Review' | 'Approved & Dispatched' | 'Partial Delivery' | 'Completed' | 'Declined' | 'Cancelled';
-  shippingStatus?: 'Pending Fulfillment' | 'Preparing for Dispatch' | 'Shipped Out & En Route' | 'Delivered' | 'Ready for Pickup';
+  shippingStatus?: 'Pending Fulfillment' | 'Preparing for Dispatch' | 'Dispatched' | 'Shipped Out & En Route' | 'Delivered' | 'Ready for Pickup';
+  stockDeducted?: boolean;
+  stockDeductedAt?: string;
   courierName?: string;
   trackingNumber?: string;
   estimatedDeliveryDate?: string;
@@ -185,6 +187,12 @@ export interface StockAuditLog {
   updatedBy: string;
   timestamp: string;
   reason: string;
+  requestId?: string;
+  requestStatus?: string;
+  branchName?: string;
+  branchCode?: string;
+  requesterName?: string;
+  requesterEmail?: string;
 }
 
 export interface InventoryStats {

@@ -8,6 +8,7 @@ import { INITIAL_EMPLOYEES } from "./src/data/initialEmployees";
 import { AdItem, StockAuditLog, Inquiry, InventoryStats, BranchRequest, EmployeeAccount, TemporaryAdminClearance, PrintQueueRequest, PrintQueueStatus, PrintQueueSheetConfig, TeamChatMessage, ChatSenderProfile } from "./src/types";
 import { computeItemStatusFromStock, getCriticalStockThreshold, getItemStockCondition, getLowStockThreshold, getStockConditionEnum } from "./src/utils/stockThresholds";
 import { createNotebookRouter } from "./server/notebookRoutes";
+import { hasStockLeftHq, isApprovedRequestStatus } from "./src/utils/materialStockReport";
 
 const DATA_DIR = path.join(process.cwd(), ".data");
 const INVENTORY_FILE = path.join(DATA_DIR, "inventory.json");
@@ -1765,7 +1766,7 @@ async function startServer() {
 
     if (shippingStatus) {
       targetReq.shippingStatus = shippingStatus;
-      if (shippingStatus === "Shipped Out & En Route" && !targetReq.shippedAt) {
+      if ((shippingStatus === "Dispatched" || shippingStatus === "Shipped Out & En Route") && !targetReq.shippedAt) {
         targetReq.shippedAt = new Date().toISOString();
       } else if (shippingStatus === "Delivered") {
         targetReq.deliveredAt = new Date().toISOString();
@@ -1778,9 +1779,14 @@ async function startServer() {
     if (trackingNumber !== undefined) targetReq.trackingNumber = trackingNumber;
     if (estimatedDeliveryDate !== undefined) targetReq.estimatedDeliveryDate = estimatedDeliveryDate;
 
-    // If approving for the first time and autoDecrement is requested, fulfill quantities from HQ inventory
-    if (status === "Approved & Dispatched" && oldStatus !== "Approved & Dispatched" && autoDecrement) {
-      targetReq.items.forEach((reqItem) => {
+    // Helper: Deduct HQ stock ONLY when an approved request enters Dispatched / leaves HQ
+    const releaseStockForDispatchedReq = (r: BranchRequest, actorLabel: string): number => {
+      if (r.stockDeducted || !isApprovedRequestStatus(r.status) || !hasStockLeftHq(r.shippingStatus)) {
+        return 0;
+      }
+      const nowIso = new Date().toISOString();
+      let deductedItems = 0;
+      r.items.forEach((reqItem) => {
         const invItem = inventoryDb.find((i) => i.id === reqItem.itemId);
         if (invItem) {
           const prevStock = invItem.stock;
@@ -1793,7 +1799,8 @@ async function startServer() {
             lowStockThreshold: lowThresh,
             criticalStockThreshold: invItem.criticalStockThreshold,
           });
-          invItem.lastUpdated = new Date().toISOString();
+          invItem.lastUpdated = nowIso;
+          deductedItems += 1;
 
           auditLogs.unshift({
             id: `log-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -1801,13 +1808,28 @@ async function startServer() {
             itemTitle: invItem.title,
             previousStock: prevStock,
             newStock: invItem.stock,
-            updatedBy: adminName,
-            timestamp: new Date().toISOString(),
-            reason: `Dispatched ${qtyToSubtract} unit(s) to ${targetReq.branchName} for Requisition ${targetReq.id}`,
+            updatedBy: actorLabel,
+            timestamp: nowIso,
+            reason: `Dispatched ${qtyToSubtract} unit(s) to ${r.branchName} (${r.branchCode}) — Requested by ${r.requesterName} (${r.requesterEmail}) [Requisition ${r.id}, Status: ${r.shippingStatus}]`,
+            requestId: r.id,
+            requestStatus: r.status,
+            branchName: r.branchName,
+            branchCode: r.branchCode,
+            requesterName: r.requesterName,
+            requesterEmail: r.requesterEmail,
           });
         }
       });
-    }
+      r.stockDeducted = true;
+      r.stockDeductedAt = nowIso;
+      return deductedItems;
+    };
+
+    // Only deduct stock automatically when the request is approved AND enters Dispatched / leaves HQ
+    const stockDeductedCount =
+      autoDecrement && hasStockLeftHq(targetReq.shippingStatus) && isApprovedRequestStatus(targetReq.status)
+        ? releaseStockForDispatchedReq(targetReq, adminName)
+        : 0;
 
     // Attach notification if requested
     if (notifyRequester) {
@@ -1879,8 +1901,15 @@ async function startServer() {
 
     res.json({
       success: true,
-      message: `Requisition ${targetReq.id} status updated to '${targetReq.status}' and requestor notified!`,
-      data: targetReq
+      message:
+        stockDeductedCount > 0
+          ? `Requisition ${targetReq.id} updated and HQ stock deducted for ${stockDeductedCount} item(s).`
+          : isApprovedRequestStatus(targetReq.status) && !targetReq.stockDeducted
+          ? `Requisition ${targetReq.id} approved. Stock will automatically deduct once marked Dispatched / leaves HQ.`
+          : `Requisition ${targetReq.id} status updated to '${targetReq.status}' and requestor notified!`,
+      stockAdjusted: stockDeductedCount > 0,
+      stockDeductedCount,
+      data: targetReq,
     });
   });
 
@@ -2770,7 +2799,7 @@ async function startServer() {
 
     if (shippingStatus) {
       targetReq.shippingStatus = shippingStatus;
-      if (shippingStatus === "Shipped Out & En Route" && !targetReq.shippedAt) {
+      if ((shippingStatus === "Dispatched" || shippingStatus === "Shipped Out & En Route") && !targetReq.shippedAt) {
         targetReq.shippedAt = new Date().toISOString();
       } else if (shippingStatus === "Delivered") {
         targetReq.deliveredAt = new Date().toISOString();
@@ -2779,6 +2808,52 @@ async function startServer() {
     if (courierName !== undefined) targetReq.courierName = courierName;
     if (trackingNumber !== undefined) targetReq.trackingNumber = trackingNumber;
     if (estimatedDeliveryDate !== undefined) targetReq.estimatedDeliveryDate = estimatedDeliveryDate;
+
+    // Automatically deduct HQ inventory once an approved requisition enters Dispatched / leaves HQ
+    let stockDeductedCount = 0;
+    if (
+      !targetReq.stockDeducted &&
+      isApprovedRequestStatus(targetReq.status) &&
+      hasStockLeftHq(targetReq.shippingStatus)
+    ) {
+      const nowIso = new Date().toISOString();
+      targetReq.items.forEach((reqItem) => {
+        const invItem = inventoryDb.find((i) => i.id === reqItem.itemId);
+        if (invItem) {
+          const prevStock = invItem.stock;
+          const qtyToSubtract = Math.min(invItem.stock, reqItem.requestedQuantity);
+          invItem.stock -= qtyToSubtract;
+          const lowThresh = getLowStockThreshold(invItem);
+          invItem.status = computeItemStatusFromStock(invItem.stock, lowThresh);
+          invItem.stockCondition = getStockConditionEnum({
+            stock: invItem.stock,
+            lowStockThreshold: lowThresh,
+            criticalStockThreshold: invItem.criticalStockThreshold,
+          });
+          invItem.lastUpdated = nowIso;
+          stockDeductedCount += 1;
+
+          auditLogs.unshift({
+            id: `log-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+            itemId: invItem.id,
+            itemTitle: invItem.title,
+            previousStock: prevStock,
+            newStock: invItem.stock,
+            updatedBy: adminName,
+            timestamp: nowIso,
+            reason: `Dispatched ${qtyToSubtract} unit(s) to ${targetReq.branchName} (${targetReq.branchCode}) — Requested by ${targetReq.requesterName} (${targetReq.requesterEmail}) [Requisition ${targetReq.id}, Status: ${targetReq.shippingStatus}]`,
+            requestId: targetReq.id,
+            requestStatus: targetReq.status,
+            branchName: targetReq.branchName,
+            branchCode: targetReq.branchCode,
+            requesterName: targetReq.requesterName,
+            requesterEmail: targetReq.requesterEmail,
+          });
+        }
+      });
+      targetReq.stockDeducted = true;
+      targetReq.stockDeductedAt = nowIso;
+    }
 
     const defaultTitle = notificationType === "Shipped Out"
       ? `Materials Shipped Out for Requisition ${targetReq.id}`
@@ -2831,7 +2906,12 @@ async function startServer() {
 
     res.json({
       success: true,
-      message: `Notification sent to ${targetReq.requesterEmail}!`,
+      message:
+        stockDeductedCount > 0
+          ? `Notification sent and HQ stock deducted for ${stockDeductedCount} item(s)!`
+          : `Notification sent to ${targetReq.requesterEmail}!`,
+      stockAdjusted: stockDeductedCount > 0,
+      stockDeductedCount,
       data: targetReq,
       notification: newNotification,
     });

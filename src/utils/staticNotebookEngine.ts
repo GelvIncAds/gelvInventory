@@ -8,6 +8,7 @@ import type {
 import { OFFICIAL_BRANCHES } from "../data/branches";
 import { hasActiveTemporaryClearance, hasAdminDbAccess } from "./roleAccess";
 import { getItemStockCondition } from "./stockThresholds";
+import { buildMaterialStockMarkdownTables } from "./materialStockReport";
 
 export type NotebookReportMode =
   | "briefing"
@@ -167,7 +168,11 @@ export function resolveLiveSourceText(
         const itemList = (req.items || [])
           .map((i) => `${i.itemTitle} x${i.requestedQuantity}`)
           .join(", ");
-        return `- ${req.id} | ${req.branchName} (${req.branchCode}) | Status: ${req.status} | Priority: ${req.priority} | Needed By: ${req.requiredByDate} | Items: ${itemList} | Purpose: ${req.purpose}`;
+        const approvedAttr =
+          req.status === "Approved & Dispatched" || req.status === "Partial Delivery" || req.status === "Completed"
+            ? ` | Approved Requester: ${req.requesterName} (${req.requesterEmail}) | Shipping: ${req.shippingStatus || "Preparing for Dispatch"} | Stock Deducted: ${req.stockDeducted ? "Yes" : "No (Pending Dispatch)"}`
+            : "";
+        return `- ${req.id} | ${req.branchName} (${req.branchCode}) | Status: ${req.status}${approvedAttr} | Priority: ${req.priority} | Needed By: ${req.requiredByDate} | Items: ${itemList} | Purpose: ${req.purpose}`;
       }),
     ].join("\n");
   }
@@ -340,6 +345,7 @@ function buildEmployeeReportText(
 function buildInventoryReportText(
   items: AdItem[],
   auditLogs: StockAuditLog[],
+  branchRequests: BranchRequest[],
   sourceTitle: string,
   logSourceTitle?: string
 ): string {
@@ -348,6 +354,8 @@ function buildInventoryReportText(
   const dupLogs = auditLogs.filter((l) =>
     `${l.itemTitle} ${l.reason}`.toLowerCase().includes("duplicate")
   );
+  const { stockChangesTable, approvedAllocationsTable, stockRows, approvedRows } =
+    buildMaterialStockMarkdownTables(auditLogs, items, branchRequests);
 
   const catLines = Array.from(stats.byCategory.entries())
     .sort((a, b) => b[1].units - a[1].units)
@@ -379,6 +387,10 @@ function buildInventoryReportText(
   if (stats.needsOrdering.length > 0) {
     actions.push(`• Schedule replenishment for ${stats.needsOrdering.length} low-stock SKU(s) below reorder thresholds.`);
   }
+  const pendingDispatchApproved = approvedRows.filter((r) => !r.stockDeducted).length;
+  if (pendingDispatchApproved > 0) {
+    actions.push(`• ${pendingDispatchApproved} approved requisition(s) are still awaiting dispatch; HQ stock will automatically deduct once marked Dispatched / leaves HQ.`);
+  }
   if (dupLogs.length > 0 && logSourceTitle) {
     actions.push(`• ${dupLogs.length} duplicate-SKU entry attempt(s) were automatically removed by the SKU guard [Source: ${logSourceTitle}].`);
   }
@@ -387,17 +399,26 @@ function buildInventoryReportText(
   }
 
   return [
-    `# Inventory Stocks Report`,
+    `# Material Update & Stocks Report`,
     `Generated: ${generatedAt}`,
     "",
     "## Executive Summary",
-    `The catalog holds ${items.length} tracked SKU${items.length === 1 ? "" : "s"} totaling ${stats.totalUnits} active units across ${stats.byCategory.size} categories [Source: ${sourceTitle}]. ${stats.critical.length} item${stats.critical.length === 1 ? " is" : "s are"} critical or sold out, and ${stats.needsOrdering.length} additional item${stats.needsOrdering.length === 1 ? " requires" : "s require"} ordering.`,
+    `The catalog holds ${items.length} tracked SKU${items.length === 1 ? "" : "s"} totaling ${stats.totalUnits} active units across ${stats.byCategory.size} categories [Source: ${sourceTitle}]. ${stats.critical.length} item${stats.critical.length === 1 ? " is" : "s are"} critical or sold out, and ${stats.needsOrdering.length} additional item${stats.needsOrdering.length === 1 ? " requires" : "s require"} ordering. Stock changes table lists ${stockRows.length} recorded movement(s), and ${approvedRows.length} approved requisition(s) are enumerated with branch and requester details.`,
     "",
     "## Key Metrics",
     `• Total SKUs: ${items.length}`,
     `• Total Active Units: ${stats.totalUnits}`,
     `• Healthy: ${stats.healthy.length} | Needs Ordering: ${stats.needsOrdering.length} | Critical / Sold-Out: ${stats.critical.length}`,
+    `• Recorded Material Stock Changes: ${stockRows.length}`,
+    `• Approved Branch Requests (Attributed): ${approvedRows.length} (${approvedRows.filter((r) => r.stockDeducted).length} dispatched/deducted, ${pendingDispatchApproved} awaiting dispatch)`,
     `• Duplicate-SKU Deletions Logged: ${dupLogs.length}`,
+    "",
+    "## Material Stock Changes Sheet (Tabled)",
+    "Note: Stock is automatically deducted only when an approved requisition enters Dispatched status or leaves HQ. Branch and requester attribution applies exclusively to approved requests.",
+    stockChangesTable,
+    "",
+    "## Approved Branch Allocations (Approved Requests Only)",
+    approvedAllocationsTable,
     "",
     "## Detailed Breakdown",
     "Stock by Category:",
@@ -628,9 +649,9 @@ export function answerFromLocalSources(
     }
 
     if (asksInventory && invSrc) {
-      const citations = [invSrc.title, ...(logSrc ? [logSrc.title] : [])];
+      const citations = [invSrc.title, ...(reqSrc ? [reqSrc.title] : []), ...(logSrc ? [logSrc.title] : [])];
       return {
-        answer: `${buildInventoryReportText(ctx.items, ctx.auditLogs, invSrc.title, logSrc?.title)}\n\n(Generated locally from active sources.)`,
+        answer: `${buildInventoryReportText(ctx.items, ctx.auditLogs, ctx.branchRequests, invSrc.title, logSrc?.title)}\n\n(Generated locally from active sources.)`,
         citations,
       };
     }
@@ -847,10 +868,10 @@ export function generateStaticStudioArtifact(
 
   if (mode === "inventory_report") {
     return {
-      title: "Inventory Stocks Report",
+      title: "Material Report (Stock Changes Sheet)",
       mode,
-      content: buildInventoryReportText(ctx.items, ctx.auditLogs, invTitle, logTitle),
-      citations: [invTitle, ...(logTitle ? [logTitle] : [])],
+      content: buildInventoryReportText(ctx.items, ctx.auditLogs, ctx.branchRequests, invTitle, logTitle),
+      citations: [invTitle, reqTitle, ...(logTitle ? [logTitle] : [])],
     };
   }
 

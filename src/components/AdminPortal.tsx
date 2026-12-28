@@ -355,7 +355,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         });
         const data = await res.json();
         if (data.success) {
-          showToast(`Requisition ${dispatchModalReq.id} approved and dispatch notice sent to ${dispatchModalReq.requesterEmail}!`);
+          showToast(
+            data.stockAdjusted
+              ? `Requisition ${dispatchModalReq.id} approved & dispatched — HQ stock deducted for ${data.stockDeductedCount} item(s)!`
+              : `Requisition ${dispatchModalReq.id} approved! Stock will auto-deduct once marked Dispatched / leaves HQ.`
+          );
           setDispatchModalReq(null);
           await fetchBranchRequests();
           await fetchAuditLogs();
@@ -371,7 +375,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             notificationType: "Shipped Out",
             title: notifySubject.trim() || `Materials Shipped Out for ${dispatchModalReq.id}`,
             message: notifyMessage.trim(),
-            shippingStatus: "Shipped Out & En Route",
+            shippingStatus: notifyShippingStatus === "Dispatched" || notifyShippingStatus === "Delivered" ? notifyShippingStatus : "Shipped Out & En Route",
             courierName: finalCourier,
             trackingNumber: notifyTracking.trim(),
             estimatedDeliveryDate: notifyETA,
@@ -380,10 +384,15 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         });
         const data = await res.json();
         if (data.success) {
-          showToast(`Marked as Shipped Out! Shipment notification sent to ${dispatchModalReq.requesterEmail}`);
+          showToast(
+            data.stockAdjusted
+              ? `Marked as Dispatched / Shipped Out — HQ stock deducted for ${data.stockDeductedCount} item(s)!`
+              : `Marked as Shipped Out! Shipment notification sent to ${dispatchModalReq.requesterEmail}`
+          );
           setDispatchModalReq(null);
           await fetchBranchRequests();
           await fetchAuditLogs();
+          onRefresh();
         } else {
           alert(data.error || "Failed to send shipment notice");
         }
@@ -404,10 +413,15 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         });
         const data = await res.json();
         if (data.success) {
-          showToast(`Notice sent to ${dispatchModalReq.requesterEmail}!`);
+          showToast(
+            data.stockAdjusted
+              ? `Notice sent and HQ stock deducted for ${data.stockDeductedCount} item(s)!`
+              : `Notice sent to ${dispatchModalReq.requesterEmail}!`
+          );
           setDispatchModalReq(null);
           await fetchBranchRequests();
           await fetchAuditLogs();
+          if (data.stockAdjusted) onRefresh();
         } else {
           alert(data.error || "Failed to send notice");
         }
@@ -1727,7 +1741,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 const isApproved = req.status === "Approved & Dispatched";
                 const isDeclined = req.status === "Declined";
                 const isCancelled = req.status === "Cancelled";
-                const isShipped = req.shippingStatus === "Shipped Out & En Route";
+                const isShipped =
+                  req.shippingStatus === "Dispatched" ||
+                  req.shippingStatus === "Shipped Out & En Route";
                 const isDelivered = req.shippingStatus === "Delivered" || req.status === "Completed";
                 const notifCount = req.notifications?.length || 0;
 
@@ -1757,6 +1773,17 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                             >
                               <Truck className="w-3 h-3 inline mr-1" />
                               <span>{req.shippingStatus}</span>
+                            </span>
+                          )}
+                          {isApproved && (
+                            <span
+                              className={`px-2 py-0.5 rounded-sm font-mono font-bold text-[10px] border ${
+                                req.stockDeducted
+                                  ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
+                                  : "bg-amber-500/10 text-amber-300 border-amber-500/30"
+                              }`}
+                            >
+                              {req.stockDeducted ? "HQ Stock Deducted" : "Stock Pending Dispatch"}
                             </span>
                           )}
                         </div>
@@ -2187,9 +2214,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                             onChange={(e: any) => setNotifyShippingStatus(e.target.value)}
                             className="w-full px-3 py-2 bg-slate-950 text-white border border-slate-700/80 rounded-sm text-xs font-semibold focus:ring-0 outline-none"
                           >
-                            <option value="Preparing for Dispatch">📦 Preparing for Dispatch (HQ Warehouse)</option>
+                            <option value="Preparing for Dispatch">📦 Preparing for Dispatch (HQ Warehouse — Stock Held)</option>
+                            <option value="Dispatched">🚚 Dispatched (Stock Leaves HQ)</option>
                             <option value="Shipped Out & En Route">🚚 Shipped Out &amp; En Route</option>
-                            <option value="Ready for Pickup">🏢 Ready for Branch Pickup</option>
+                            <option value="Ready for Pickup">🏢 Ready for Branch Pickup (Stock Held)</option>
                             <option value="Delivered">✅ Delivered to Branch</option>
                           </select>
                         </div>
@@ -2267,7 +2295,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         className="w-4 h-4 text-emerald-600 rounded"
                       />
                       <label htmlFor="autoDecrement" className="text-xs text-emerald-300 font-bold cursor-pointer">
-                        Automatically deduct requested item quantities ({dispatchModalReq.items.reduce((s, i) => s + i.requestedQuantity, 0)} total units) from Central HQ Warehouse stock
+                        Automatically deduct requested quantities ({dispatchModalReq.items.reduce((s, i) => s + i.requestedQuantity, 0)} total units) from HQ stock once status enters Dispatched / leaves HQ
                       </label>
                     </div>
                   )}

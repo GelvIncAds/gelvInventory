@@ -1667,7 +1667,9 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                 const isApproved = req.status === "Approved & Dispatched";
                 const isDeclined = req.status === "Declined";
                 const isCancelled = req.status === "Cancelled";
-                const isShipped = req.shippingStatus === "Shipped Out & En Route";
+                const isShipped =
+                  req.shippingStatus === "Dispatched" ||
+                  req.shippingStatus === "Shipped Out & En Route";
                 const isDelivered = req.shippingStatus === "Delivered" || req.status === "Completed";
                 const notifList = req.notifications || [];
                 const isExpanded = expandedNotifReqIds[req.id];

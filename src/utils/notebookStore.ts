@@ -436,10 +436,15 @@ export async function generateNotebookAudioOverview(payload: {
   return { ...local, engineMode: "static" };
 }
 
-export async function fetchAuditLogsForNotebook(): Promise<StockAuditLog[]> {
+export async function fetchAuditLogsForNotebook(
+  headers: Record<string, string> = {}
+): Promise<StockAuditLog[]> {
   const base = getNotebookApiBase();
   try {
-    const res = await fetch(`${base}/api/admin/logs?_t=${Date.now()}`, { cache: "no-store" });
+    const res = await fetch(`${base}/api/admin/audit-logs?_t=${Date.now()}`, {
+      cache: "no-store",
+      headers,
+    });
     const parsed = await safeParseJsonResponse(res);
     if (res.ok && parsed.isJson && parsed.data?.success && Array.isArray(parsed.data.data)) {
       return parsed.data.data;

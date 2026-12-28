@@ -1,0 +1,368 @@
+import type { AdItem, BranchRequest, StockAuditLog } from "../types";
+
+export const APPROVED_REQUEST_STATUSES = new Set<string>([
+  "Approved & Dispatched",
+  "Partial Delivery",
+  "Completed",
+]);
+
+export const DISPATCH_STOCK_RELEASE_STATUSES = new Set<string>([
+  "Dispatched",
+  "Shipped Out & En Route",
+  "Delivered",
+]);
+
+export function isApprovedRequestStatus(status?: string | null): boolean {
+  if (!status) return false;
+  return APPROVED_REQUEST_STATUSES.has(status.trim());
+}
+
+export function hasStockLeftHq(shippingStatus?: string | null): boolean {
+  if (!shippingStatus) return false;
+  return DISPATCH_STOCK_RELEASE_STATUSES.has(shippingStatus.trim());
+}
+
+export function shouldDeductStockForRequest(
+  req: Pick<BranchRequest, "status" | "shippingStatus" | "stockDeducted">,
+  nextStatus?: string | null,
+  nextShippingStatus?: string | null
+): boolean {
+  if (req.stockDeducted) return false;
+  const effectiveStatus = nextStatus || req.status;
+  const effectiveShipping = nextShippingStatus || req.shippingStatus;
+  return isApprovedRequestStatus(effectiveStatus) && hasStockLeftHq(effectiveShipping);
+}
+
+export interface MaterialStockChangeRow {
+  id: string;
+  timestamp: string;
+  sku: string;
+  itemId: string;
+  itemTitle: string;
+  previousStock: number;
+  newStock: number;
+  delta: number;
+  changeType: "Dispatch Deduction" | "Restock / Increase" | "Manual Adjustment";
+  updatedBy: string;
+  reason: string;
+  /** Populated ONLY when linked to an approved requisition. */
+  isApprovedRequest: boolean;
+  requestId: string;
+  requestStatus: string;
+  shippingStatus: string;
+  branchName: string;
+  branchCode: string;
+  requesterName: string;
+  requesterEmail: string;
+}
+
+export interface ApprovedRequestAllocationRow {
+  requestId: string;
+  branchName: string;
+  branchCode: string;
+  requesterName: string;
+  requesterEmail: string;
+  requesterRole: string;
+  status: string;
+  shippingStatus: string;
+  stockDeducted: boolean;
+  stockDeductedAt?: string;
+  updatedAt: string;
+  itemsSummary: string;
+  totalUnits: number;
+}
+
+function extractRequestIdFromLog(log: StockAuditLog): string {
+  if (log.requestId && log.requestId.trim()) return log.requestId.trim();
+  const haystack = `${log.reason || ""} ${log.itemId || ""}`;
+  const match = haystack.match(/\b(REQ-[A-Z0-9-]+)\b/i);
+  return match ? match[1].toUpperCase() : "";
+}
+
+function escapeCell(value: string | number | undefined | null): string {
+  return String(value ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim();
+}
+
+function escapeCsvCell(value: string | number | undefined | null): string {
+  const s = String(value ?? "").replace(/\r?\n/g, " ");
+  if (/[",]/.test(s)) {
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+  return s;
+}
+
+export function buildMaterialStockChangeRows(
+  auditLogs: StockAuditLog[] = [],
+  items: AdItem[] = [],
+  branchRequests: BranchRequest[] = []
+): MaterialStockChangeRow[] {
+  const itemMap = new Map<string, AdItem>();
+  for (const item of items) {
+    itemMap.set(item.id, item);
+  }
+
+  const reqMap = new Map<string, BranchRequest>();
+  for (const req of branchRequests) {
+    reqMap.set(req.id.toUpperCase(), req);
+  }
+
+  const rows: MaterialStockChangeRow[] = [];
+
+  for (const log of auditLogs) {
+    const prev = Number(log.previousStock ?? 0);
+    const next = Number(log.newStock ?? 0);
+    const delta = next - prev;
+    const reasonLower = (log.reason || "").toLowerCase();
+    const titleLower = (log.itemTitle || "").toLowerCase();
+
+    // Skip non-stock entries such as notification dispatches, deletions, or account recovery logs
+    const isNonStockMetaLog =
+      delta === 0 &&
+      (titleLower.startsWith("notification dispatched") ||
+        titleLower.startsWith("hq notification sent") ||
+        titleLower.startsWith("requisition cancelled") ||
+        titleLower.startsWith("requisition deleted") ||
+        reasonLower.includes("duplicate") ||
+        reasonLower.includes("notification") ||
+        reasonLower.includes("password") ||
+        reasonLower.includes("recovery"));
+    if (isNonStockMetaLog) continue;
+
+    // Keep entries representing actual stock deltas or catalog item updates
+    if (delta === 0 && !itemMap.has(log.itemId)) continue;
+
+    const invItem = itemMap.get(log.itemId);
+    const reqIdCandidate = extractRequestIdFromLog(log);
+    const linkedReq = reqIdCandidate ? reqMap.get(reqIdCandidate.toUpperCase()) : undefined;
+    const isApprovedReq = Boolean(
+      (linkedReq && isApprovedRequestStatus(linkedReq.status)) ||
+        (!linkedReq && log.requestStatus && isApprovedRequestStatus(log.requestStatus))
+    );
+
+    const changeType: MaterialStockChangeRow["changeType"] =
+      delta < 0 && isApprovedReq
+        ? "Dispatch Deduction"
+        : delta > 0
+        ? "Restock / Increase"
+        : "Manual Adjustment";
+
+    rows.push({
+      id: log.id,
+      timestamp: log.timestamp,
+      sku: invItem?.sku || "NO-SKU",
+      itemId: log.itemId,
+      itemTitle: log.itemTitle || invItem?.title || log.itemId,
+      previousStock: prev,
+      newStock: next,
+      delta,
+      changeType,
+      updatedBy: log.updatedBy || "System",
+      reason: log.reason || "Stock level updated",
+      isApprovedRequest: isApprovedReq,
+      requestId: isApprovedReq ? (linkedReq?.id || log.requestId || reqIdCandidate) : "",
+      requestStatus: isApprovedReq ? (linkedReq?.status || log.requestStatus || "") : "",
+      shippingStatus: isApprovedReq ? (linkedReq?.shippingStatus || "") : "",
+      branchName: isApprovedReq ? (linkedReq?.branchName || log.branchName || "") : "",
+      branchCode: isApprovedReq ? (linkedReq?.branchCode || log.branchCode || "") : "",
+      requesterName: isApprovedReq ? (linkedReq?.requesterName || log.requesterName || "") : "",
+      requesterEmail: isApprovedReq ? (linkedReq?.requesterEmail || log.requesterEmail || "") : "",
+    });
+  }
+
+  return rows.sort(
+    (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+  );
+}
+
+export function buildApprovedRequestAllocations(
+  branchRequests: BranchRequest[] = []
+): ApprovedRequestAllocationRow[] {
+  return branchRequests
+    .filter((req) => isApprovedRequestStatus(req.status))
+    .map((req) => {
+      const itemsList = req.items || [];
+      const totalUnits = itemsList.reduce(
+        (sum, i) => sum + Number(i.requestedQuantity || 0),
+        0
+      );
+      const itemsSummary = itemsList
+        .map((i) => `${i.itemTitle} (${i.requestedQuantity} ${i.unit || "u"})`)
+        .join(", ");
+      return {
+        requestId: req.id,
+        branchName: req.branchName,
+        branchCode: req.branchCode,
+        requesterName: req.requesterName,
+        requesterEmail: req.requesterEmail,
+        requesterRole: req.requesterRole || "Branch Staff",
+        status: req.status,
+        shippingStatus: req.shippingStatus || "Preparing for Dispatch",
+        stockDeducted: Boolean(req.stockDeducted),
+        stockDeductedAt: req.stockDeductedAt,
+        updatedAt: req.updatedAt || req.createdAt,
+        itemsSummary,
+        totalUnits,
+      };
+    })
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+}
+
+export function buildMaterialStockMarkdownTables(
+  auditLogs: StockAuditLog[] = [],
+  items: AdItem[] = [],
+  branchRequests: BranchRequest[] = []
+): {
+  stockChangesTable: string;
+  approvedAllocationsTable: string;
+  stockRows: MaterialStockChangeRow[];
+  approvedRows: ApprovedRequestAllocationRow[];
+} {
+  const stockRows = buildMaterialStockChangeRows(auditLogs, items, branchRequests);
+  const approvedRows = buildApprovedRequestAllocations(branchRequests);
+
+  const stockTableLines: string[] = [
+    "| Date | SKU | Material | Prev | Change | New | Type | Approved Branch | Requested By | Requisition | Explanation |",
+    "| --- | --- | --- | ---: | ---: | ---: | --- | --- | --- | --- | --- |",
+  ];
+
+  if (stockRows.length === 0) {
+    stockTableLines.push(
+      "| — | — | No material stock changes logged yet | 0 | 0 | 0 | — | — | — | — | Connect live backend or adjust/dispatch stock to populate this table. |"
+    );
+  } else {
+    for (const row of stockRows.slice(0, 60)) {
+      const dateStr = new Date(row.timestamp).toLocaleString();
+      const deltaStr = row.delta > 0 ? `+${row.delta}` : String(row.delta);
+      const branchCell = row.isApprovedRequest
+        ? `${row.branchName}${row.branchCode ? ` (${row.branchCode})` : ""}`
+        : "—";
+      const requesterCell = row.isApprovedRequest
+        ? `${row.requesterName}${row.requesterEmail ? ` (${row.requesterEmail})` : ""}`
+        : "—";
+      const reqCell = row.isApprovedRequest
+        ? `${row.requestId}${row.shippingStatus ? ` (${row.shippingStatus})` : ""}`
+        : "—";
+
+      stockTableLines.push(
+        `| ${escapeCell(dateStr)} | ${escapeCell(row.sku)} | ${escapeCell(row.itemTitle)} | ${row.previousStock} | ${deltaStr} | ${row.newStock} | ${escapeCell(row.changeType)} | ${escapeCell(branchCell)} | ${escapeCell(requesterCell)} | ${escapeCell(reqCell)} | ${escapeCell(row.reason)} |`
+      );
+    }
+  }
+
+  const allocTableLines: string[] = [
+    "| Requisition | Branch | Requested By | Materials Requested | Total Units | Shipping Status | Stock Adjustment |",
+    "| --- | --- | --- | --- | ---: | --- | --- |",
+  ];
+
+  if (approvedRows.length === 0) {
+    allocTableLines.push(
+      "| — | — | No approved requisitions yet | — | 0 | — | — |"
+    );
+  } else {
+    for (const row of approvedRows.slice(0, 60)) {
+      const stockLabel = row.stockDeducted
+        ? `Deducted${row.stockDeductedAt ? ` (${new Date(row.stockDeductedAt).toLocaleDateString()})` : ""}`
+        : "Pending Dispatch (Still at HQ)";
+      allocTableLines.push(
+        `| ${escapeCell(row.requestId)} | ${escapeCell(`${row.branchName} (${row.branchCode})`)} | ${escapeCell(`${row.requesterName} (${row.requesterEmail})`)} | ${escapeCell(row.itemsSummary)} | ${row.totalUnits} | ${escapeCell(row.shippingStatus)} | ${escapeCell(stockLabel)} |`
+      );
+    }
+  }
+
+  return {
+    stockChangesTable: stockTableLines.join("\n"),
+    approvedAllocationsTable: allocTableLines.join("\n"),
+    stockRows,
+    approvedRows,
+  };
+}
+
+export function buildMaterialReportCsv(
+  stockRows: MaterialStockChangeRow[],
+  approvedRows: ApprovedRequestAllocationRow[]
+): string {
+  const lines: string[] = [
+    "SECTION: MATERIAL STOCK CHANGES",
+    [
+      "Date",
+      "SKU",
+      "Material",
+      "Previous Stock",
+      "Change",
+      "New Stock",
+      "Change Type",
+      "Approved Branch",
+      "Requested By",
+      "Requester Email",
+      "Requisition ID",
+      "Shipping Status",
+      "Updated By",
+      "Explanation",
+    ]
+      .map(escapeCsvCell)
+      .join(","),
+  ];
+
+  for (const r of stockRows) {
+    lines.push(
+      [
+        new Date(r.timestamp).toLocaleString(),
+        r.sku,
+        r.itemTitle,
+        r.previousStock,
+        r.delta > 0 ? `+${r.delta}` : r.delta,
+        r.newStock,
+        r.changeType,
+        r.isApprovedRequest ? `${r.branchName} (${r.branchCode})` : "",
+        r.isApprovedRequest ? r.requesterName : "",
+        r.isApprovedRequest ? r.requesterEmail : "",
+        r.isApprovedRequest ? r.requestId : "",
+        r.isApprovedRequest ? r.shippingStatus : "",
+        r.updatedBy,
+        r.reason,
+      ]
+        .map(escapeCsvCell)
+        .join(",")
+    );
+  }
+
+  lines.push("");
+  lines.push("SECTION: APPROVED REQUEST ALLOCATIONS");
+  lines.push(
+    [
+      "Requisition ID",
+      "Branch",
+      "Requested By",
+      "Requester Email",
+      "Role",
+      "Status",
+      "Shipping Status",
+      "Stock Deducted From HQ",
+      "Total Units",
+      "Materials",
+    ]
+      .map(escapeCsvCell)
+      .join(",")
+  );
+
+  for (const a of approvedRows) {
+    lines.push(
+      [
+        a.requestId,
+        `${a.branchName} (${a.branchCode})`,
+        a.requesterName,
+        a.requesterEmail,
+        a.requesterRole,
+        a.status,
+        a.shippingStatus,
+        a.stockDeducted ? "Yes (Dispatched / Left HQ)" : "No (Still at HQ)",
+        a.totalUnits,
+        a.itemsSummary,
+      ]
+        .map(escapeCsvCell)
+        .join(",")
+    );
+  }
+
+  return lines.join("\n");
+}

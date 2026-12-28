@@ -12,6 +12,7 @@ import type {
 } from "../src/types";
 import { getItemStockCondition } from "../src/utils/stockThresholds";
 import { OFFICIAL_BRANCHES } from "../src/data/branches";
+import { buildMaterialStockMarkdownTables, isApprovedRequestStatus } from "../src/utils/materialStockReport";
 
 const DATA_DIR = path.join(process.cwd(), ".data");
 const NOTEBOOKS_FILE = path.join(DATA_DIR, "notebooks.json");
@@ -183,18 +184,31 @@ function buildLiveRequestsSourceText(requests: BranchRequest[]): string {
     const itemsSummary = (req.items || [])
       .map((i) => `${i.itemTitle} x${i.requestedQuantity}`)
       .join(", ");
-    return `- ${req.id} | ${req.branchName} (${req.branchCode}) | By: ${req.requesterName} (${req.requesterEmail}) | Status: ${req.status} | Priority: ${req.priority} | Needed By: ${req.requiredByDate} | Items: ${itemsSummary} | Purpose: ${req.purpose}`;
+    const approvedInfo = isApprovedRequestStatus(req.status)
+      ? ` | APPROVED REQUEST ATTRIBUTION: Branch=${req.branchName} (${req.branchCode}), Requested By=${req.requesterName} (${req.requesterEmail}), Shipping=${req.shippingStatus || "Preparing for Dispatch"}, StockDeducted=${req.stockDeducted ? "Yes (Dispatched / Left HQ)" : "No (Still at HQ)"}`
+      : ` | Not Approved (exclude from approved stock attribution)`;
+    return `- ${req.id} | ${req.branchName} (${req.branchCode}) | Status: ${req.status}${approvedInfo} | Priority: ${req.priority} | Needed By: ${req.requiredByDate} | Items: ${itemsSummary} | Purpose: ${req.purpose}`;
   });
   return [`LIVE BRANCH REQUISITIONS (${requests.length} total, showing up to 60):`, ...lines].join("\n");
 }
 
-function buildLiveLogsSourceText(logs: StockAuditLog[]): string {
+function buildLiveLogsSourceText(logs: StockAuditLog[], items: AdItem[], requests: BranchRequest[]): string {
   if (!logs.length) return "No audit logs currently recorded.";
+  const { stockChangesTable, approvedAllocationsTable } = buildMaterialStockMarkdownTables(logs, items, requests);
   const lines = logs.slice(0, 60).map(
     (log) =>
       `- ${log.timestamp} | ${log.itemTitle} | ${log.previousStock} -> ${log.newStock} | By: ${log.updatedBy} | Reason: ${log.reason}`
   );
-  return [`RECENT INVENTORY AUDIT LOGS (${logs.length} total, showing up to 60):`, ...lines].join("\n");
+  return [
+    `MATERIAL STOCK CHANGES TABLE (Branch & Requester ONLY for approved requests):`,
+    stockChangesTable,
+    "",
+    `APPROVED BRANCH ALLOCATIONS TABLE (Approved Requests Only):`,
+    approvedAllocationsTable,
+    "",
+    `RAW RECENT AUDIT LOGS (${logs.length} total, showing up to 60):`,
+    ...lines,
+  ].join("\n");
 }
 
 function buildLiveBranchesSourceText(): string {
@@ -266,7 +280,7 @@ function assembleSourceContext(
     } else if (src.type === "portal_requests") {
       body = buildLiveRequestsSourceText(deps.getBranchRequests());
     } else if (src.type === "portal_logs") {
-      body = buildLiveLogsSourceText(deps.getAuditLogs());
+      body = buildLiveLogsSourceText(deps.getAuditLogs(), deps.getInventory(), deps.getBranchRequests());
     } else if (src.type === "portal_branches") {
       body = buildLiveBranchesSourceText();
     } else if (src.type === "portal_employees") {
@@ -516,9 +530,9 @@ export function createNotebookRouter(deps: NotebookRouteDeps): express.Router {
           "Generate a formal Employee Management Report grounded strictly in the sources with: 1) Executive Summary, 2) Account Status Breakdown (Active, Locked, Suspended, Pending Verification), 3) Role & Branch Headcount Distribution, 4) Active Temporary Admin Clearances & Sign-In Activity, 5) Recommended HR/Admin Actions. Do not include any passwords or recovery tokens. Cite [Source: ...] inline.",
       },
       inventory_report: {
-        title: "Inventory Stocks Report",
+        title: "Material Report (Stock Changes Sheet)",
         instruction:
-          "Generate a formal Inventory Stocks Report grounded strictly in the sources with: 1) Executive Summary & KPI Totals, 2) Stock Health Breakdown (Healthy, Needs Ordering, Critical/Sold-Out), 3) Category Distribution, 4) Urgent Restock List with exact SKUs & thresholds, 5) Duplicate-SKU Audit Notes & Action Items. Cite [Source: ...] inline.",
+          "Generate a formal Material Update & Stocks Report grounded strictly in the sources with: 1) Executive Summary & KPI Totals, 2) A Markdown table titled 'Material Stock Changes Sheet' explaining every stock change (columns: Date | SKU | Material | Prev | Change | New | Type | Approved Branch | Requested By | Requisition | Explanation) — ONLY populate Approved Branch and Requested By when linked to an approved request (otherwise use '—'), 3) A Markdown table titled 'Approved Branch Allocations (Approved Requests Only)' enumerating which branch and who specifically requested stock, plus whether stock has been deducted from HQ (only deducted once status enters Dispatched / leaves HQ), 4) Stock Health & Category Breakdown, 5) Urgent Restock List & Action Items. Cite [Source: ...] inline.",
       },
       requisitions_report: {
         title: "Branch Requisitions Report",
