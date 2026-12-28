@@ -607,7 +607,7 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
         setNeedsSheetsReconnect(false);
         setLastSheetExport(result);
         setShowMaterialSheet(true);
-        showTransientNotice(`Created Google Sheet & downloaded ${result.fileName}`);
+        showTransientNotice(`Opened Google Sheet copy & downloaded ${result.fileName}`);
       } catch (err: any) {
         if (err instanceof SheetsAuthError) {
           clearSheetsToken();
@@ -805,7 +805,7 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
       {lastSheetExport && (
         <div className="bg-sky-500/10 border border-sky-500/30 rounded-sm px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-200">
           <span>
-            Material Report Google Sheet ready: <strong>{lastSheetExport.title}</strong> ({lastSheetExport.stockChangeCount} stock change{lastSheetExport.stockChangeCount === 1 ? "" : "s"}, {lastSheetExport.approvedCount} approved request{lastSheetExport.approvedCount === 1 ? "" : "s"})
+            Material Report Google Sheet ready &amp; opened: <strong>{lastSheetExport.title}</strong> ({lastSheetExport.skuCount} SKU{lastSheetExport.skuCount === 1 ? "" : "s"}, {lastSheetExport.stockChangeCount} stock change{lastSheetExport.stockChangeCount === 1 ? "" : "s"}, {lastSheetExport.approvedCount} approved request{lastSheetExport.approvedCount === 1 ? "" : "s"})
           </span>
           <a
             href={lastSheetExport.spreadsheetUrl}
@@ -1383,6 +1383,7 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
           isRefreshing={isRefreshingSheet}
           onRefresh={() => void handleRefreshMaterialData()}
           onClose={() => setShowMaterialSheet(false)}
+          onSheetExported={setLastSheetExport}
         />
       )}
 

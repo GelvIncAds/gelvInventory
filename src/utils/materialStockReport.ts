@@ -1,4 +1,5 @@
 import type { AdItem, BranchRequest, StockAuditLog } from "../types";
+import { getItemStockCondition } from "./stockThresholds";
 
 export const APPROVED_REQUEST_STATUSES = new Set<string>([
   "Approved & Dispatched",
@@ -89,7 +90,12 @@ export interface SkuStockReportRow {
   sku: string;
   itemTitle: string;
   category: string;
+  brand: string;
+  location: string;
   unit: string;
+  stockConditionLabel: string;
+  lowThreshold: number;
+  criticalThreshold: number;
   currentStock: number;
   unitsAdded: number;
   unitsDeducted: number;
@@ -229,12 +235,18 @@ export function buildSkuStockReportRows(
   };
 
   for (const item of items) {
+    const cond = getItemStockCondition(item);
     registerRow({
       itemId: item.id,
       sku: item.sku || "NO-SKU",
       itemTitle: item.title,
       category: item.category || "Other",
+      brand: item.brand || "—",
+      location: item.location || "HQ",
       unit: item.unit || "units",
+      stockConditionLabel: cond.label,
+      lowThreshold: cond.lowThreshold,
+      criticalThreshold: cond.criticalThreshold,
       currentStock: Number(item.stock || 0),
       unitsAdded: 0,
       unitsDeducted: 0,
@@ -267,7 +279,12 @@ export function buildSkuStockReportRows(
       sku: info.sku || "NO-SKU",
       itemTitle: info.itemTitle || info.sku || "Unknown Material",
       category: info.category || "Other",
+      brand: "—",
+      location: "HQ",
       unit: info.unit || "units",
+      stockConditionLabel: "Not in Catalog",
+      lowThreshold: 0,
+      criticalThreshold: 0,
       currentStock: 0,
       unitsAdded: 0,
       unitsDeducted: 0,

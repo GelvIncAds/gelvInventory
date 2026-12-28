@@ -24,6 +24,7 @@ interface MaterialReportSheetProps {
   isRefreshing?: boolean;
   onRefresh?: () => void;
   onClose?: () => void;
+  onSheetExported?: (result: MaterialReportSheetResult) => void;
 }
 
 export const MaterialReportSheet: React.FC<MaterialReportSheetProps> = ({
@@ -33,6 +34,7 @@ export const MaterialReportSheet: React.FC<MaterialReportSheetProps> = ({
   isRefreshing = false,
   onRefresh,
   onClose,
+  onSheetExported,
 }) => {
   const { user, hasSheetsAccess, getSheetsAccessToken, connectGoogleSheets, clearSheetsToken } = useAuth();
   const [sheetTab, setSheetTab] = useState<"sku" | "changes" | "approved">("sku");
@@ -184,6 +186,7 @@ export const MaterialReportSheet: React.FC<MaterialReportSheetProps> = ({
       });
       setNeedsSheetsReconnect(false);
       setLastExportResult(result);
+      onSheetExported?.(result);
     } catch (err: any) {
       if (err instanceof SheetsAuthError) {
         clearSheetsToken();
@@ -322,7 +325,7 @@ export const MaterialReportSheet: React.FC<MaterialReportSheetProps> = ({
       {lastExportResult && (
         <div className="px-4 py-2 border-b border-emerald-500/30 bg-emerald-500/10 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-300">
           <span>
-            Created Google Sheet <strong>{lastExportResult.title}</strong> ({lastExportResult.stockChangeCount} stock change{lastExportResult.stockChangeCount === 1 ? "" : "s"}, {lastExportResult.approvedCount} approved request{lastExportResult.approvedCount === 1 ? "" : "s"}) and downloaded PDF.
+            Created &amp; opened Google Sheet <strong>{lastExportResult.title}</strong> ({lastExportResult.skuCount} SKU{lastExportResult.skuCount === 1 ? "" : "s"}, {lastExportResult.stockChangeCount} stock change{lastExportResult.stockChangeCount === 1 ? "" : "s"}, {lastExportResult.approvedCount} approved request{lastExportResult.approvedCount === 1 ? "" : "s"}) and downloaded PDF.
           </span>
           <div className="flex items-center gap-2 shrink-0">
             <button

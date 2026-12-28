@@ -17,6 +17,7 @@ export interface MaterialReportSheetResult {
   title: string;
   pdfBlob: Blob;
   fileName: string;
+  skuCount: number;
   stockChangeCount: number;
   approvedCount: number;
 }
@@ -26,16 +27,35 @@ const SKU_TAB = "Per-SKU Report";
 const CHANGES_TAB = "Stock Changes";
 const APPROVED_TAB = "Approved Requests";
 
+const SUMMARY_SKU_HEADERS = [
+  "SKU",
+  "Material",
+  "Condition",
+  "Current Stock",
+  "Added (+)",
+  "Deducted (-)",
+  "Net Change",
+  "Last Stock Change",
+  "Approved Qty",
+  "Requested By (Approved Requests Only)",
+];
+
 const SKU_HEADERS = [
   "SKU",
   "Material",
   "Category",
+  "Brand",
+  "Location",
+  "Unit",
+  "Stock Condition",
+  "Thresholds",
   "Current Stock",
   "Added (+)",
   "Deducted (-)",
   "Net Change",
   "Movements",
-  "Last Change",
+  "Last Stock Change",
+  "Last Changed Date",
   "Approved Qty",
   "Requested By (Approved Requests Only)",
 ];
@@ -143,12 +163,38 @@ async function parseWorkspaceError(res: Response, fallback: string): Promise<Err
   return new Error(message);
 }
 
+function formatApprovedRequestersMultiline(row: SkuStockReportRow): string {
+  if (row.approvedRequesters.length === 0) return "—";
+  return row.approvedRequesters
+    .map(
+      (r) =>
+        `${r.requesterName} (${r.branchName}, ${r.branchCode}) — ${r.quantity} ${r.unit} [${r.requestId} · ${
+          r.stockDeducted ? "Deducted" : "Pending Dispatch"
+        }]`
+    )
+    .join("\n");
+}
+
+function padRow(row: (string | number)[], width: number): (string | number)[] {
+  if (row.length >= width) return row;
+  return [...row, ...Array(width - row.length).fill("")];
+}
+
 function buildSummaryValues(
   items: AdItem[],
+  skuRows: SkuStockReportRow[],
   stockRows: MaterialStockChangeRow[],
   approvedRows: ApprovedRequestAllocationRow[],
   generatedAt: string
-): (string | number)[][] {
+): {
+  values: (string | number)[][];
+  categoryHeaderRowIndex: number;
+  skuSectionBannerRowIndex: number;
+  skuHeaderRowIndex: number;
+  skuDataStartRowIndex: number;
+  skuDataEndRowIndex: number;
+} {
+  const cols = SUMMARY_SKU_HEADERS.length;
   const totalUnits = items.reduce((sum, i) => sum + Number(i.stock || 0), 0);
   const criticalCount = items.filter((i) => getItemStockCondition(i).isCritical).length;
   const lowCount = items.filter((i) => {
@@ -160,6 +206,9 @@ function buildSummaryValues(
   const pendingDispatchApproved = approvedRows.length - deductedApproved;
   const totalOut = stockRows.filter((r) => r.delta < 0).reduce((s, r) => s + Math.abs(r.delta), 0);
   const totalIn = stockRows.filter((r) => r.delta > 0).reduce((s, r) => s + r.delta, 0);
+  const activeSkuCount = skuRows.filter(
+    (s) => s.movementCount > 0 || s.approvedRequesters.length > 0
+  ).length;
 
   const byCategory = new Map<string, { skus: number; units: number; alerts: number }>();
   for (const item of items) {
@@ -172,37 +221,80 @@ function buildSummaryValues(
 
   const categoryRows = Array.from(byCategory.entries())
     .sort((a, b) => b[1].units - a[1].units)
-    .map(([cat, v]) => [cat, v.skus, v.units, v.alerts]);
+    .map(([cat, v]) => padRow([cat, v.skus, v.units, v.alerts], cols));
 
-  return [
-    ["GELV INC Advertising — Material Update & Stocks Report", "", "", ""],
-    ["Generated", generatedAt, "", ""],
-    ["Stock Rule", "HQ stock deducts ONLY when an approved request enters Dispatched / leaves HQ.", "", ""],
-    ["Attribution Rule", "Branch & requester attribution applies exclusively to approved requests.", "", ""],
-    ["", "", "", ""],
-    ["KEY METRICS", "Value", "", ""],
-    ["Total Tracked SKUs", items.length, "", ""],
-    ["Total Active Units", totalUnits, "", ""],
-    ["Healthy SKUs", healthyCount, "", ""],
-    ["Needs Ordering (Low Stock)", lowCount, "", ""],
-    ["Critical / Sold-Out SKUs", criticalCount, "", ""],
-    ["Recorded Material Stock Changes", stockRows.length, "", ""],
-    ["Units Added (Restocks)", totalIn, "", ""],
-    ["Units Deducted (Outbound)", totalOut, "", ""],
-    ["Approved Branch Requests (Total)", approvedRows.length, "", ""],
-    ["Approved — Dispatched / Deducted", deductedApproved, "", ""],
-    ["Approved — Pending Dispatch (At HQ)", pendingDispatchApproved, "", ""],
-    ["", "", "", ""],
-    ["STOCK BY CATEGORY", "SKUs", "Active Units", "Low/Critical Alerts"],
-    ...(categoryRows.length > 0 ? categoryRows : [["No inventory loaded", 0, 0, 0]]),
+  const values: (string | number)[][] = [
+    padRow(["GELV INC Advertising — Material Update & Stocks Report"], cols),
+    padRow(["Generated", generatedAt], cols),
+    padRow(["Stock Rule", "HQ stock deducts ONLY when an approved request enters Dispatched / leaves HQ."], cols),
+    padRow(["Attribution Rule", "Branch & requester attribution applies exclusively to approved requests."], cols),
+    padRow([], cols),
+    padRow(["KEY METRICS", "Value"], cols),
+    padRow(["Total Tracked SKUs", skuRows.length], cols),
+    padRow(["SKUs with Movements / Approved Requests", activeSkuCount], cols),
+    padRow(["Total Active Units", totalUnits], cols),
+    padRow(["Healthy SKUs", healthyCount], cols),
+    padRow(["Needs Ordering (Low Stock)", lowCount], cols),
+    padRow(["Critical / Sold-Out SKUs", criticalCount], cols),
+    padRow(["Recorded Material Stock Changes", stockRows.length], cols),
+    padRow(["Units Added (Restocks)", totalIn], cols),
+    padRow(["Units Deducted (Outbound)", totalOut], cols),
+    padRow(["Approved Branch Requests (Total)", approvedRows.length], cols),
+    padRow(["Approved — Dispatched / Deducted", deductedApproved], cols),
+    padRow(["Approved — Pending Dispatch (At HQ)", pendingDispatchApproved], cols),
+    padRow([], cols),
   ];
+
+  const categoryHeaderRowIndex = values.length;
+  values.push(padRow(["STOCK BY CATEGORY", "SKUs", "Active Units", "Low/Critical Alerts"], cols));
+  if (categoryRows.length > 0) {
+    values.push(...categoryRows);
+  } else {
+    values.push(padRow(["No inventory loaded", 0, 0, 0], cols));
+  }
+
+  values.push(padRow([], cols));
+  const skuSectionBannerRowIndex = values.length;
+  values.push(padRow([`ALL SKUs — STOCK CHANGES & APPROVED REQUESTERS (${skuRows.length} SKUs)`], cols));
+  const skuHeaderRowIndex = values.length;
+  values.push(SUMMARY_SKU_HEADERS);
+  const skuDataStartRowIndex = values.length;
+
+  if (skuRows.length === 0) {
+    values.push(["—", "No tracked SKUs loaded", "—", 0, 0, 0, 0, "—", 0, "—"]);
+  } else {
+    for (const row of skuRows) {
+      values.push([
+        row.sku,
+        row.itemTitle,
+        row.stockConditionLabel,
+        row.currentStock,
+        row.unitsAdded,
+        row.unitsDeducted > 0 ? -row.unitsDeducted : 0,
+        row.netChange,
+        row.lastChangeSummary,
+        row.approvedTotalRequested,
+        formatApprovedRequestersMultiline(row),
+      ]);
+    }
+  }
+  const skuDataEndRowIndex = values.length;
+
+  return {
+    values,
+    categoryHeaderRowIndex,
+    skuSectionBannerRowIndex,
+    skuHeaderRowIndex,
+    skuDataStartRowIndex,
+    skuDataEndRowIndex,
+  };
 }
 
 function buildSkuValues(skuRows: SkuStockReportRow[]): (string | number)[][] {
   if (skuRows.length === 0) {
     return [
       SKU_HEADERS,
-      ["—", "No tracked SKUs loaded", "—", 0, "+0", "-0", 0, 0, "—", 0, "—"],
+      ["—", "No tracked SKUs loaded", "—", "—", "—", "—", "—", "—", 0, 0, 0, 0, 0, "—", "—", 0, "—"],
     ];
   }
 
@@ -212,14 +304,24 @@ function buildSkuValues(skuRows: SkuStockReportRow[]): (string | number)[][] {
       row.sku,
       row.itemTitle,
       row.category,
+      row.brand,
+      row.location,
+      row.unit,
+      row.stockConditionLabel,
+      row.lowThreshold > 0 || row.criticalThreshold > 0
+        ? `Low <= ${row.lowThreshold} | Crit <= ${row.criticalThreshold}`
+        : "—",
       row.currentStock,
-      `+${row.unitsAdded}`,
-      `-${row.unitsDeducted}`,
-      row.netChange > 0 ? `+${row.netChange}` : row.netChange,
+      row.unitsAdded,
+      row.unitsDeducted > 0 ? -row.unitsDeducted : 0,
+      row.netChange,
       row.movementCount,
       row.lastChangeSummary,
+      row.lastChangeTimestamp
+        ? new Date(row.lastChangeTimestamp).toLocaleString()
+        : "—",
       row.approvedTotalRequested,
-      row.approvedRequestersSummary,
+      formatApprovedRequestersMultiline(row),
     ]),
   ];
 }
@@ -294,7 +396,7 @@ function buildApprovedValues(approvedRows: ApprovedRequestAllocationRow[]): (str
       row.requesterName,
       row.requesterEmail,
       row.requesterRole,
-      row.itemsSummary,
+      row.itemsSummary ? row.itemsSummary.split(", ").join("\n") : "—",
       row.totalUnits,
       row.shippingStatus,
       row.stockDeducted
@@ -359,6 +461,7 @@ export async function createMaterialReportGoogleSheet(
   spreadsheetId: string;
   spreadsheetUrl: string;
   title: string;
+  skuCount: number;
   stockChangeCount: number;
   approvedCount: number;
 }> {
@@ -371,7 +474,8 @@ export async function createMaterialReportGoogleSheet(
   const stockRows = buildMaterialStockChangeRows(data.auditLogs, data.items, data.branchRequests);
   const approvedRows = buildApprovedRequestAllocations(data.branchRequests);
 
-  const summaryValues = buildSummaryValues(data.items, stockRows, approvedRows, generatedAt);
+  const summary = buildSummaryValues(data.items, skuRows, stockRows, approvedRows, generatedAt);
+  const summaryValues = summary.values;
   const skuValues = buildSkuValues(skuRows);
   const changesValues = buildChangesValues(stockRows);
   const approvedValues = buildApprovedValues(approvedRows);
@@ -392,8 +496,8 @@ export async function createMaterialReportGoogleSheet(
             index: 0,
             title: SUMMARY_TAB,
             gridProperties: {
-              rowCount: Math.max(summaryValues.length + 4, 28),
-              columnCount: 4,
+              rowCount: Math.max(summaryValues.length + 4, 36),
+              columnCount: SUMMARY_SKU_HEADERS.length,
               hideGridlines: false,
             },
           },
@@ -460,11 +564,11 @@ export async function createMaterialReportGoogleSheet(
         valueInputOption: "USER_ENTERED",
         data: [
           {
-            range: `'${SUMMARY_TAB}'!A1:D${summaryValues.length}`,
+            range: `'${SUMMARY_TAB}'!A1:J${summaryValues.length}`,
             values: summaryValues,
           },
           {
-            range: `'${SKU_TAB}'!A1:K${skuValues.length}`,
+            range: `'${SKU_TAB}'!A1:Q${skuValues.length}`,
             values: skuValues,
           },
           {
@@ -489,7 +593,13 @@ export async function createMaterialReportGoogleSheet(
     // Summary banner row
     {
       repeatCell: {
-        range: { sheetId: 0, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: 4 },
+        range: {
+          sheetId: 0,
+          startRowIndex: 0,
+          endRowIndex: 1,
+          startColumnIndex: 0,
+          endColumnIndex: SUMMARY_SKU_HEADERS.length,
+        },
         cell: {
           userEnteredFormat: {
             backgroundColor: { red: 0.06, green: 0.09, blue: 0.16 },
@@ -502,18 +612,99 @@ export async function createMaterialReportGoogleSheet(
     },
     {
       mergeCells: {
-        range: { sheetId: 0, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: 4 },
+        range: {
+          sheetId: 0,
+          startRowIndex: 0,
+          endRowIndex: 1,
+          startColumnIndex: 0,
+          endColumnIndex: SUMMARY_SKU_HEADERS.length,
+        },
         mergeType: "MERGE_ALL",
       },
     },
     headerFormatRequest(0, 5, 4),
-    headerFormatRequest(0, 18, 4),
-    columnWidthRequest(0, 0, 270),
-    columnWidthRequest(0, 1, 220),
-    columnWidthRequest(0, 2, 130),
-    columnWidthRequest(0, 3, 140),
+    headerFormatRequest(0, summary.categoryHeaderRowIndex, 4),
+    {
+      repeatCell: {
+        range: {
+          sheetId: 0,
+          startRowIndex: summary.skuSectionBannerRowIndex,
+          endRowIndex: summary.skuSectionBannerRowIndex + 1,
+          startColumnIndex: 0,
+          endColumnIndex: SUMMARY_SKU_HEADERS.length,
+        },
+        cell: {
+          userEnteredFormat: {
+            backgroundColor: { red: 0.13, green: 0.36, blue: 0.27 },
+            textFormat: { foregroundColor: { red: 1, green: 1, blue: 1 }, bold: true, fontSize: 10 },
+            verticalAlignment: "MIDDLE",
+          },
+        },
+        fields: "userEnteredFormat(backgroundColor,textFormat,verticalAlignment)",
+      },
+    },
+    {
+      mergeCells: {
+        range: {
+          sheetId: 0,
+          startRowIndex: summary.skuSectionBannerRowIndex,
+          endRowIndex: summary.skuSectionBannerRowIndex + 1,
+          startColumnIndex: 0,
+          endColumnIndex: SUMMARY_SKU_HEADERS.length,
+        },
+        mergeType: "MERGE_ALL",
+      },
+    },
+    headerFormatRequest(0, summary.skuHeaderRowIndex, SUMMARY_SKU_HEADERS.length),
+    {
+      repeatCell: {
+        range: {
+          sheetId: 0,
+          startRowIndex: summary.skuDataStartRowIndex,
+          endRowIndex: Math.max(summary.skuDataEndRowIndex, summary.skuDataStartRowIndex + 1),
+          startColumnIndex: 0,
+          endColumnIndex: SUMMARY_SKU_HEADERS.length,
+        },
+        cell: {
+          userEnteredFormat: {
+            verticalAlignment: "TOP",
+            wrapStrategy: "WRAP",
+            textFormat: { fontSize: 9 },
+          },
+        },
+        fields: "userEnteredFormat(verticalAlignment,wrapStrategy,textFormat)",
+      },
+    },
+    {
+      repeatCell: {
+        range: {
+          sheetId: 0,
+          startRowIndex: summary.skuDataStartRowIndex,
+          endRowIndex: Math.max(summary.skuDataEndRowIndex, summary.skuDataStartRowIndex + 1),
+          startColumnIndex: 4,
+          endColumnIndex: 7,
+        },
+        cell: {
+          userEnteredFormat: {
+            horizontalAlignment: "RIGHT",
+            numberFormat: { type: "NUMBER", pattern: "+#,##0;-#,##0;0" },
+          },
+        },
+        fields: "userEnteredFormat(horizontalAlignment,numberFormat)",
+      },
+    },
+    columnWidthRequest(0, 0, 125),  // SKU / Metric label
+    columnWidthRequest(0, 1, 210),  // Material / Value
+    columnWidthRequest(0, 2, 125),  // Condition / Active Units
+    columnWidthRequest(0, 3, 95),   // Current Stock / Alerts
+    columnWidthRequest(0, 4, 80),   // Added (+)
+    columnWidthRequest(0, 5, 85),   // Deducted (-)
+    columnWidthRequest(0, 6, 85),   // Net Change
+    columnWidthRequest(0, 7, 140),  // Last Stock Change
+    columnWidthRequest(0, 8, 85),   // Approved Qty
+    columnWidthRequest(0, 9, 320),  // Requested By (Approved Only)
 
-    // Per-SKU Report header & wrap/widths
+    // Per-SKU Report header & wrap/widths (17 columns)
     headerFormatRequest(3, 0, SKU_HEADERS.length),
     {
       repeatCell: {
@@ -540,8 +731,8 @@ export async function createMaterialReportGoogleSheet(
           sheetId: 3,
           startRowIndex: 1,
           endRowIndex: Math.max(skuValues.length, 2),
-          startColumnIndex: 3,
-          endColumnIndex: 8,
+          startColumnIndex: 8,
+          endColumnIndex: 9,
         },
         cell: { userEnteredFormat: { horizontalAlignment: "RIGHT" } },
         fields: "userEnteredFormat(horizontalAlignment)",
@@ -554,23 +745,60 @@ export async function createMaterialReportGoogleSheet(
           startRowIndex: 1,
           endRowIndex: Math.max(skuValues.length, 2),
           startColumnIndex: 9,
-          endColumnIndex: 10,
+          endColumnIndex: 12,
+        },
+        cell: {
+          userEnteredFormat: {
+            horizontalAlignment: "RIGHT",
+            numberFormat: { type: "NUMBER", pattern: "+#,##0;-#,##0;0" },
+          },
+        },
+        fields: "userEnteredFormat(horizontalAlignment,numberFormat)",
+      },
+    },
+    {
+      repeatCell: {
+        range: {
+          sheetId: 3,
+          startRowIndex: 1,
+          endRowIndex: Math.max(skuValues.length, 2),
+          startColumnIndex: 12,
+          endColumnIndex: 13,
         },
         cell: { userEnteredFormat: { horizontalAlignment: "RIGHT" } },
         fields: "userEnteredFormat(horizontalAlignment)",
       },
     },
-    columnWidthRequest(3, 0, 100),  // SKU
-    columnWidthRequest(3, 1, 195),  // Material
-    columnWidthRequest(3, 2, 120),  // Category
-    columnWidthRequest(3, 3, 85),   // Current Stock
-    columnWidthRequest(3, 4, 75),   // Added (+)
-    columnWidthRequest(3, 5, 80),   // Deducted (-)
-    columnWidthRequest(3, 6, 80),   // Net Change
-    columnWidthRequest(3, 7, 75),   // Movements
-    columnWidthRequest(3, 8, 130),  // Last Change
-    columnWidthRequest(3, 9, 85),   // Approved Qty
-    columnWidthRequest(3, 10, 320), // Requested By (Approved Only)
+    {
+      repeatCell: {
+        range: {
+          sheetId: 3,
+          startRowIndex: 1,
+          endRowIndex: Math.max(skuValues.length, 2),
+          startColumnIndex: 15,
+          endColumnIndex: 16,
+        },
+        cell: { userEnteredFormat: { horizontalAlignment: "RIGHT" } },
+        fields: "userEnteredFormat(horizontalAlignment)",
+      },
+    },
+    columnWidthRequest(3, 0, 105),  // SKU
+    columnWidthRequest(3, 1, 200),  // Material
+    columnWidthRequest(3, 2, 115),  // Category
+    columnWidthRequest(3, 3, 115),  // Brand
+    columnWidthRequest(3, 4, 110),  // Location
+    columnWidthRequest(3, 5, 70),   // Unit
+    columnWidthRequest(3, 6, 125),  // Stock Condition
+    columnWidthRequest(3, 7, 130),  // Thresholds
+    columnWidthRequest(3, 8, 85),   // Current Stock
+    columnWidthRequest(3, 9, 80),   // Added (+)
+    columnWidthRequest(3, 10, 85),  // Deducted (-)
+    columnWidthRequest(3, 11, 85),  // Net Change
+    columnWidthRequest(3, 12, 80),  // Movements
+    columnWidthRequest(3, 13, 140), // Last Stock Change
+    columnWidthRequest(3, 14, 135), // Last Changed Date
+    columnWidthRequest(3, 15, 85),  // Approved Qty
+    columnWidthRequest(3, 16, 340), // Requested By (Approved Only)
     {
       setBasicFilter: {
         filter: {
@@ -691,32 +919,49 @@ export async function createMaterialReportGoogleSheet(
     },
   ];
 
-  // Color-code positive/negative net changes on Per-SKU Report tab
+  // Color-code positive/negative net changes on Summary and Per-SKU Report tabs
   skuRows.forEach((row, idx) => {
     if (row.netChange === 0) return;
-    formatRequests.push({
-      repeatCell: {
-        range: {
-          sheetId: 3,
-          startRowIndex: idx + 1,
-          endRowIndex: idx + 2,
-          startColumnIndex: 6,
-          endColumnIndex: 7,
-        },
-        cell: {
-          userEnteredFormat: {
-            textFormat: {
-              bold: true,
-              foregroundColor:
-                row.netChange > 0
-                  ? { red: 0.02, green: 0.59, blue: 0.41 }
-                  : { red: 0.88, green: 0.11, blue: 0.28 },
+    const fgColor =
+      row.netChange > 0
+        ? { red: 0.02, green: 0.59, blue: 0.41 }
+        : { red: 0.88, green: 0.11, blue: 0.28 };
+    formatRequests.push(
+      {
+        repeatCell: {
+          range: {
+            sheetId: 0,
+            startRowIndex: summary.skuDataStartRowIndex + idx,
+            endRowIndex: summary.skuDataStartRowIndex + idx + 1,
+            startColumnIndex: 6,
+            endColumnIndex: 7,
+          },
+          cell: {
+            userEnteredFormat: {
+              textFormat: { bold: true, foregroundColor: fgColor },
             },
           },
+          fields: "userEnteredFormat.textFormat",
         },
-        fields: "userEnteredFormat.textFormat",
       },
-    });
+      {
+        repeatCell: {
+          range: {
+            sheetId: 3,
+            startRowIndex: idx + 1,
+            endRowIndex: idx + 2,
+            startColumnIndex: 11,
+            endColumnIndex: 12,
+          },
+          cell: {
+            userEnteredFormat: {
+              textFormat: { bold: true, foregroundColor: fgColor },
+            },
+          },
+          fields: "userEnteredFormat.textFormat",
+        },
+      }
+    );
   });
 
   // Color-code positive/negative deltas on Stock Changes tab
@@ -765,6 +1010,7 @@ export async function createMaterialReportGoogleSheet(
     spreadsheetId,
     spreadsheetUrl,
     title,
+    skuCount: skuRows.length,
     stockChangeCount: stockRows.length,
     approvedCount: approvedRows.length,
   };
@@ -803,6 +1049,17 @@ export function triggerPdfBlobDownload(blob: Blob, fileName: string): void {
   setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }
 
+export function openGoogleSheetInNewTab(spreadsheetUrl: string): void {
+  if (!spreadsheetUrl) return;
+  const a = document.createElement("a");
+  a.href = spreadsheetUrl;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
 export async function createAndExportMaterialReportPdf(
   accessToken: string,
   data: {
@@ -819,6 +1076,8 @@ export async function createAndExportMaterialReportPdf(
     sheetUrl: sheet.spreadsheetUrl,
   });
   triggerPdfBlobDownload(pdfBlob, fileName);
+  // Immediately open the newly created Google Sheets copy in a new tab
+  openGoogleSheetInNewTab(sheet.spreadsheetUrl);
 
   return {
     ...sheet,
