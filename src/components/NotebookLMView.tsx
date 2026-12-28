@@ -29,6 +29,7 @@ import { buildAdminSubStrainHeaders } from "../admin/adminApiClient";
 import { SheetsAuthError } from "../utils/googleSheetsService";
 import {
   createAndExportMaterialReportPdf,
+  formatSheetsConnectError,
   type MaterialReportSheetResult,
 } from "../utils/materialReportSheetsExport";
 import type { NotebookReportMode } from "../utils/staticNotebookEngine";
@@ -92,13 +93,14 @@ function renderSourceIcon(type: NotebookSource["type"]) {
 }
 
 export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) => {
-  const { isAdmin, getSheetsAccessToken, connectGoogleSheets, clearSheetsToken } = useAuth();
+  const { isAdmin, hasSheetsAccess, getSheetsAccessToken, connectGoogleSheets, clearSheetsToken } = useAuth();
   const [notebooks, setNotebooks] = useState<NotebookWorkspace[]>([]);
   const [activeId, setActiveId] = useState<string>("");
   const [isLoadingList, setIsLoadingList] = useState<boolean>(true);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [exportingNoteId, setExportingNoteId] = useState<string | null>(null);
+  const [needsSheetsReconnect, setNeedsSheetsReconnect] = useState<boolean>(false);
   const [lastSheetExport, setLastSheetExport] = useState<MaterialReportSheetResult | null>(null);
 
   // Add Source / New Notebook modals
@@ -557,12 +559,30 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
     showTransientNotice("Copied NotebookLM source bundle to clipboard");
   };
 
+  const handleConnectSheetsDirectly = async () => {
+    setErrorBanner(null);
+    try {
+      await connectGoogleSheets(user?.email);
+      setNeedsSheetsReconnect(false);
+      showTransientNotice("Google Sheets connected! You can now export the Material Report.");
+    } catch (err: any) {
+      setErrorBanner(formatSheetsConnectError(err));
+    }
+  };
+
   const handleDownloadNotePdf = async (note: NotebookStudioNote) => {
     if (note.mode === "inventory_report") {
       if (exportingNoteId) return;
       setExportingNoteId(note.id);
       setErrorBanner(null);
       try {
+        // CRITICAL: request Google OAuth popup BEFORE any async fetch so browsers never block it
+        let token = needsSheetsReconnect ? null : getSheetsAccessToken();
+        if (!token) {
+          token = await connectGoogleSheets(user?.email);
+          setNeedsSheetsReconnect(false);
+        }
+
         // Ensure we have latest logs & branch requests before populating Google Sheet
         const adminHeaders = buildAdminSubStrainHeaders(user, isAdmin);
         const [freshReqs, freshLogs] = await Promise.all([
@@ -579,38 +599,23 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
         setBranchRequests(freshReqs);
         setAuditLogs(freshLogs);
 
-        let token = getSheetsAccessToken();
-        if (!token) {
-          token = await connectGoogleSheets(user?.email);
-        }
-
-        let result: MaterialReportSheetResult;
-        try {
-          result = await createAndExportMaterialReportPdf(token, {
-            items,
-            branchRequests: freshReqs,
-            auditLogs: freshLogs,
-          });
-        } catch (err: any) {
-          if (err instanceof SheetsAuthError) {
-            clearSheetsToken();
-            const refreshed = await connectGoogleSheets(user?.email);
-            result = await createAndExportMaterialReportPdf(refreshed, {
-              items,
-              branchRequests: freshReqs,
-              auditLogs: freshLogs,
-            });
-          } else {
-            throw err;
-          }
-        }
+        const result = await createAndExportMaterialReportPdf(token, {
+          items,
+          branchRequests: freshReqs,
+          auditLogs: freshLogs,
+        });
+        setNeedsSheetsReconnect(false);
         setLastSheetExport(result);
         setShowMaterialSheet(true);
         showTransientNotice(`Created Google Sheet & downloaded ${result.fileName}`);
       } catch (err: any) {
-        setErrorBanner(
-          err?.message || "Could not create Google Sheet and export PDF. Please reconnect your Google account."
-        );
+        if (err instanceof SheetsAuthError) {
+          clearSheetsToken();
+          setNeedsSheetsReconnect(true);
+          setErrorBanner(err.message);
+        } else {
+          setErrorBanner(formatSheetsConnectError(err));
+        }
       } finally {
         setExportingNoteId(null);
       }
@@ -759,15 +764,31 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
 
       {/* Status / Error Feedback */}
       {errorBanner && (
-        <div className="bg-rose-500/10 border border-rose-500/30 rounded-sm px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs text-rose-200">
-          <div className="flex items-start space-x-2">
+        <div className="bg-rose-500/10 border border-rose-500/30 rounded-sm px-3.5 py-2.5 flex flex-wrap items-start justify-between gap-3 text-xs text-rose-200">
+          <div className="flex items-start space-x-2 min-w-0 flex-1">
             <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-            <span>{errorBanner}</span>
+            <div className="space-y-1.5">
+              <span>{errorBanner}</span>
+              {needsSheetsReconnect && (
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleConnectSheetsDirectly()}
+                    className="px-2.5 py-1 rounded-sm bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-semibold uppercase tracking-[0.04em] cursor-pointer"
+                  >
+                    Reconnect Google Sheets
+                  </button>
+                  <span className="text-[10px] text-rose-300/90">
+                    Make sure the Google Sheets permission checkbox is checked in the popup.
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
           <button
             type="button"
             onClick={() => setErrorBanner(null)}
-            className="text-rose-300 hover:text-white"
+            className="text-rose-300 hover:text-white shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -1244,7 +1265,11 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                                   {note.mode === "inventory_report"
                                     ? exportingNoteId === note.id
                                       ? "Sheet..."
-                                      : "Sheet→.pdf"
+                                      : needsSheetsReconnect
+                                      ? "Reconnect→.pdf"
+                                      : hasSheetsAccess
+                                      ? "Sheet→.pdf"
+                                      : "Connect→.pdf"
                                     : ".pdf"}
                                 </span>
                               </button>

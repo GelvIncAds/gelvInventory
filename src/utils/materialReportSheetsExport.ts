@@ -51,19 +51,75 @@ const APPROVED_HEADERS = [
   "HQ Stock Adjustment",
 ];
 
+export function formatSheetsConnectError(err: any): string {
+  const code = String(err?.code || "");
+  const message = String(err?.message || "");
+  if (code === "auth/popup-blocked") {
+    return "Your browser blocked the Google sign-in popup. Allow pop-ups for this site and click 'Reconnect Google Sheets' again.";
+  }
+  if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+    return "Google sign-in was closed before finishing. Click again and allow Google Sheets permission.";
+  }
+  if (code === "auth/unauthorized-domain") {
+    return "This domain is not authorized for Google sign-in yet. Contact your administrator to add it in Firebase Auth.";
+  }
+  if (code === "auth/account-exists-with-different-credential") {
+    return "This email uses a different sign-in method. Sign in with Google directly to connect Google Sheets.";
+  }
+  return message || "Could not connect to Google Sheets. Allow pop-ups and try again.";
+}
+
 async function parseWorkspaceError(res: Response, fallback: string): Promise<Error> {
   let message = fallback;
+  let errStatus = "";
+  let firstReason = "";
+  let detailsText = "";
   try {
     const json = await res.json();
     if (json?.error?.message) {
-      message = json.error.message;
+      message = String(json.error.message);
     }
+    errStatus = String(json?.error?.status || "");
+    firstReason = String(json?.error?.errors?.[0]?.reason || "");
+    detailsText = JSON.stringify(json?.error?.details || "");
   } catch {
     // ignore parse failure
   }
-  if (res.status === 401 || res.status === 403) {
+
+  if (res.status === 401) {
     return new SheetsAuthError(
-      message || "Google Sheets/Drive permission is missing or expired. Please reconnect your Google account.",
+      "Google Sheets authorization expired. Click 'Reconnect Google Sheets' to sign in again.",
+      res.status
+    );
+  }
+
+  if (res.status === 403) {
+    const combined = `${message} ${errStatus} ${firstReason} ${detailsText}`.toLowerCase();
+    if (
+      combined.includes("has not been used") ||
+      combined.includes("is disabled") ||
+      combined.includes("accessnotconfigured") ||
+      combined.includes("service_disabled")
+    ) {
+      return new Error(
+        "The Google Sheets API is not enabled for this Google Cloud project yet. Enable it in Google Cloud Console and retry, or use 'PDF Snapshot' to download the report directly."
+      );
+    }
+    if (
+      combined.includes("insufficient") ||
+      combined.includes("scope") ||
+      combined.includes("autherror") ||
+      combined.includes("unauthenticated") ||
+      combined.includes("invalid_token") ||
+      combined.includes("access_token_scope_insufficient")
+    ) {
+      return new SheetsAuthError(
+        "Google Sheets permission is missing on your current Google session. Click 'Reconnect Google Sheets' and make sure Google Sheets access is checked.",
+        res.status
+      );
+    }
+    return new SheetsAuthError(
+      message || "Google Sheets access was denied. Click 'Reconnect Google Sheets' to grant permission.",
       res.status
     );
   }

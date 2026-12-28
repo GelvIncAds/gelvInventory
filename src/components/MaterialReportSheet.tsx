@@ -10,6 +10,7 @@ import { useAuth } from "../context/AuthContext";
 import { SheetsAuthError } from "../utils/googleSheetsService";
 import {
   createAndExportMaterialReportPdf,
+  formatSheetsConnectError,
   triggerPdfBlobDownload,
   type MaterialReportSheetResult,
 } from "../utils/materialReportSheetsExport";
@@ -32,10 +33,11 @@ export const MaterialReportSheet: React.FC<MaterialReportSheetProps> = ({
   onRefresh,
   onClose,
 }) => {
-  const { user, getSheetsAccessToken, connectGoogleSheets, clearSheetsToken } = useAuth();
+  const { user, hasSheetsAccess, getSheetsAccessToken, connectGoogleSheets, clearSheetsToken } = useAuth();
   const [sheetTab, setSheetTab] = useState<"changes" | "approved">("changes");
   const [searchQuery, setSearchQuery] = useState("");
   const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [needsSheetsReconnect, setNeedsSheetsReconnect] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [lastExportResult, setLastExportResult] = useState<MaterialReportSheetResult | null>(null);
 
@@ -139,36 +141,28 @@ export const MaterialReportSheet: React.FC<MaterialReportSheetProps> = ({
     setIsExportingPdf(true);
     setExportError(null);
     try {
-      let token = getSheetsAccessToken();
+      // Request Google OAuth popup synchronously inside click gesture when missing or needing reconnect
+      let token = needsSheetsReconnect ? null : getSheetsAccessToken();
       if (!token) {
         token = await connectGoogleSheets(user?.email);
+        setNeedsSheetsReconnect(false);
       }
 
-      try {
-        const result = await createAndExportMaterialReportPdf(token, {
-          items,
-          branchRequests,
-          auditLogs,
-        });
-        setLastExportResult(result);
-      } catch (err: any) {
-        if (err instanceof SheetsAuthError) {
-          clearSheetsToken();
-          const refreshedToken = await connectGoogleSheets(user?.email);
-          const result = await createAndExportMaterialReportPdf(refreshedToken, {
-            items,
-            branchRequests,
-            auditLogs,
-          });
-          setLastExportResult(result);
-        } else {
-          throw err;
-        }
-      }
+      const result = await createAndExportMaterialReportPdf(token, {
+        items,
+        branchRequests,
+        auditLogs,
+      });
+      setNeedsSheetsReconnect(false);
+      setLastExportResult(result);
     } catch (err: any) {
-      setExportError(
-        err?.message || "Could not create Google Sheet and export PDF. Please try reconnecting Google."
-      );
+      if (err instanceof SheetsAuthError) {
+        clearSheetsToken();
+        setNeedsSheetsReconnect(true);
+        setExportError(err.message);
+      } else {
+        setExportError(formatSheetsConnectError(err));
+      }
     } finally {
       setIsExportingPdf(false);
     }
@@ -221,7 +215,15 @@ export const MaterialReportSheet: React.FC<MaterialReportSheetProps> = ({
             ) : (
               <FileSpreadsheet className="w-3.5 h-3.5" />
             )}
-            <span>{isExportingPdf ? "Creating Sheet & PDF..." : "Google Sheet → PDF"}</span>
+            <span>
+              {isExportingPdf
+                ? "Creating Sheet & PDF..."
+                : needsSheetsReconnect
+                ? "Reconnect Sheets → PDF"
+                : hasSheetsAccess
+                ? "Google Sheet → PDF"
+                : "Connect Sheets → PDF"}
+            </span>
           </button>
           <button
             type="button"
@@ -257,16 +259,35 @@ export const MaterialReportSheet: React.FC<MaterialReportSheetProps> = ({
 
       {/* Google Sheets → PDF Export Result / Error Banner */}
       {exportError && (
-        <div className="px-4 py-2 border-b border-rose-500/30 bg-rose-500/10 flex items-center justify-between gap-2 text-xs text-rose-300">
-          <span>{exportError}</span>
-          <button
-            type="button"
-            onClick={() => setExportError(null)}
-            className="text-rose-300 hover:text-white cursor-pointer shrink-0"
-            aria-label="Dismiss error"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+        <div className="px-4 py-2.5 border-b border-rose-500/30 bg-rose-500/10 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-300">
+          <div className="space-y-1 flex-1 min-w-0">
+            <div>{exportError}</div>
+            {needsSheetsReconnect && (
+              <div className="text-[10px] text-rose-300/90">
+                Allow pop-ups for this site and check the Google Sheets permission box when signing in.
+              </div>
+            )}
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {needsSheetsReconnect && (
+              <button
+                type="button"
+                disabled={isExportingPdf}
+                onClick={() => void handleExportGoogleSheetPdf()}
+                className="px-2.5 py-1 rounded-sm bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-semibold uppercase tracking-[0.04em] cursor-pointer disabled:opacity-50"
+              >
+                Reconnect Google Sheets
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setExportError(null)}
+              className="text-rose-300 hover:text-white cursor-pointer shrink-0"
+              aria-label="Dismiss error"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       )}
       {lastExportResult && (
