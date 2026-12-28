@@ -182,7 +182,7 @@ function buildLiveRequestsSourceText(requests: BranchRequest[]): string {
   if (!requests.length) return "No branch requisitions currently recorded.";
   const lines = requests.slice(0, 60).map((req) => {
     const itemsSummary = (req.items || [])
-      .map((i) => `${i.itemTitle} x${i.requestedQuantity}`)
+      .map((i) => `${i.sku ? `[${i.sku}] ` : ""}${i.itemTitle} x${i.requestedQuantity}`)
       .join(", ");
     const approvedInfo = isApprovedRequestStatus(req.status)
       ? ` | APPROVED REQUEST ATTRIBUTION: Branch=${req.branchName} (${req.branchCode}), Requested By=${req.requesterName} (${req.requesterEmail}), Shipping=${req.shippingStatus || "Preparing for Dispatch"}, StockDeducted=${req.stockDeducted ? "Yes (Dispatched / Left HQ)" : "No (Still at HQ)"}`
@@ -193,21 +193,28 @@ function buildLiveRequestsSourceText(requests: BranchRequest[]): string {
 }
 
 function buildLiveLogsSourceText(logs: StockAuditLog[], items: AdItem[], requests: BranchRequest[]): string {
-  if (!logs.length) return "No audit logs currently recorded.";
-  const { stockChangesTable, approvedAllocationsTable } = buildMaterialStockMarkdownTables(logs, items, requests);
+  if (!logs.length && !items.length && !requests.length) {
+    return "No audit logs currently recorded.";
+  }
+  const { skuBreakdownTable, stockChangesTable, approvedAllocationsTable } =
+    buildMaterialStockMarkdownTables(logs, items, requests);
   const lines = logs.slice(0, 60).map(
     (log) =>
       `- ${log.timestamp} | ${log.itemTitle} | ${log.previousStock} -> ${log.newStock} | By: ${log.updatedBy} | Reason: ${log.reason}`
   );
   return [
+    `PER-SKU STOCK CHANGES & REQUESTERS TABLE (Exact stock changes per SKU; requester list ONLY from approved requests):`,
+    skuBreakdownTable,
+    "",
     `MATERIAL STOCK CHANGES TABLE (Branch & Requester ONLY for approved requests):`,
     stockChangesTable,
     "",
     `APPROVED BRANCH ALLOCATIONS TABLE (Approved Requests Only):`,
     approvedAllocationsTable,
     "",
-    `RAW RECENT AUDIT LOGS (${logs.length} total, showing up to 60):`,
-    ...lines,
+    logs.length > 0
+      ? `RAW RECENT AUDIT LOGS (${logs.length} total, showing up to 60):\n${lines.join("\n")}`
+      : "RAW RECENT AUDIT LOGS: None currently recorded.",
   ].join("\n");
 }
 
@@ -532,7 +539,7 @@ export function createNotebookRouter(deps: NotebookRouteDeps): express.Router {
       inventory_report: {
         title: "Material Report (Stock Changes Sheet)",
         instruction:
-          "Generate a formal Material Update & Stocks Report grounded strictly in the sources with: 1) Executive Summary & KPI Totals, 2) A Markdown table titled 'Material Stock Changes Sheet' explaining every stock change (columns: Date | SKU | Material | Prev | Change | New | Type | Approved Branch | Requested By | Requisition | Explanation) — ONLY populate Approved Branch and Requested By when linked to an approved request (otherwise use '—'), 3) A Markdown table titled 'Approved Branch Allocations (Approved Requests Only)' enumerating which branch and who specifically requested stock, plus whether stock has been deducted from HQ (only deducted once status enters Dispatched / leaves HQ), 4) Stock Health & Category Breakdown, 5) Urgent Restock List & Action Items. Cite [Source: ...] inline.",
+          "Generate a formal Material Update & Stocks Report grounded strictly in the sources with: 1) Executive Summary & KPI Totals, 2) A Markdown table titled 'Per-SKU Stock Changes & Requesters (Approved Requests Only)' showing exact stock number changes per SKU (columns: SKU | Material | Current Stock | Added | Deducted | Net Change | Last Change | Approved Qty | Requested By (Approved Requests Only)) — explicitly list every requester's name, branch, quantity, and requisition ID per SKU ONLY for approved requests (use '—' if none), 3) A Markdown table titled 'Material Stock Changes Sheet' explaining every stock change (columns: Date | SKU | Material | Prev | Change | New | Type | Approved Branch | Requested By | Requisition | Explanation) — ONLY populate Approved Branch and Requested By when linked to an approved request (otherwise use '—'), 4) A Markdown table titled 'Approved Branch Allocations (Approved Requests Only)' enumerating which branch and who specifically requested stock per SKU, plus whether stock has been deducted from HQ (only deducted once status enters Dispatched / leaves HQ), 5) Stock Health & Category Breakdown, 6) Urgent Restock List & Action Items. Cite [Source: ...] inline.",
       },
       requisitions_report: {
         title: "Branch Requisitions Report",

@@ -354,8 +354,18 @@ function buildInventoryReportText(
   const dupLogs = auditLogs.filter((l) =>
     `${l.itemTitle} ${l.reason}`.toLowerCase().includes("duplicate")
   );
-  const { stockChangesTable, approvedAllocationsTable, stockRows, approvedRows } =
-    buildMaterialStockMarkdownTables(auditLogs, items, branchRequests);
+  const {
+    skuBreakdownTable,
+    stockChangesTable,
+    approvedAllocationsTable,
+    skuRows,
+    stockRows,
+    approvedRows,
+  } = buildMaterialStockMarkdownTables(auditLogs, items, branchRequests);
+
+  const activeSkusWithActivity = skuRows.filter(
+    (s) => s.movementCount > 0 || s.approvedRequesters.length > 0
+  ).length;
 
   const catLines = Array.from(stats.byCategory.entries())
     .sort((a, b) => b[1].units - a[1].units)
@@ -403,15 +413,19 @@ function buildInventoryReportText(
     `Generated: ${generatedAt}`,
     "",
     "## Executive Summary",
-    `The catalog holds ${items.length} tracked SKU${items.length === 1 ? "" : "s"} totaling ${stats.totalUnits} active units across ${stats.byCategory.size} categories [Source: ${sourceTitle}]. ${stats.critical.length} item${stats.critical.length === 1 ? " is" : "s are"} critical or sold out, and ${stats.needsOrdering.length} additional item${stats.needsOrdering.length === 1 ? " requires" : "s require"} ordering. Stock changes table lists ${stockRows.length} recorded movement(s), and ${approvedRows.length} approved requisition(s) are enumerated with branch and requester details.`,
+    `The catalog holds ${items.length} tracked SKU${items.length === 1 ? "" : "s"} totaling ${stats.totalUnits} active units across ${stats.byCategory.size} categories [Source: ${sourceTitle}]. ${stats.critical.length} item${stats.critical.length === 1 ? " is" : "s are"} critical or sold out, and ${stats.needsOrdering.length} additional item${stats.needsOrdering.length === 1 ? " requires" : "s require"} ordering. ${activeSkusWithActivity} SKU(s) show logged stock number changes or approved branch requests, with ${stockRows.length} recorded movement(s) and ${approvedRows.length} approved requisition(s) attributed to specific branches and requesters.`,
     "",
     "## Key Metrics",
-    `• Total SKUs: ${items.length}`,
+    `• Total SKUs: ${items.length} (${activeSkusWithActivity} with stock movements or approved requests)`,
     `• Total Active Units: ${stats.totalUnits}`,
     `• Healthy: ${stats.healthy.length} | Needs Ordering: ${stats.needsOrdering.length} | Critical / Sold-Out: ${stats.critical.length}`,
     `• Recorded Material Stock Changes: ${stockRows.length}`,
     `• Approved Branch Requests (Attributed): ${approvedRows.length} (${approvedRows.filter((r) => r.stockDeducted).length} dispatched/deducted, ${pendingDispatchApproved} awaiting dispatch)`,
     `• Duplicate-SKU Deletions Logged: ${dupLogs.length}`,
+    "",
+    "## Per-SKU Stock Changes & Requesters (Approved Requests Only)",
+    "Shows exact stock number changes per SKU (Current, Added, Deducted, Net Change, Last Change) and enumerates who requested each SKU strictly from approved requests.",
+    skuBreakdownTable,
     "",
     "## Material Stock Changes Sheet (Tabled)",
     "Note: Stock is automatically deducted only when an approved requisition enters Dispatched status or leaves HQ. Branch and requester attribution applies exclusively to approved requests.",

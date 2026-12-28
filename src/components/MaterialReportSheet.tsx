@@ -5,6 +5,7 @@ import {
   buildApprovedRequestAllocations,
   buildMaterialReportCsv,
   buildMaterialStockChangeRows,
+  buildSkuStockReportRows,
 } from "../utils/materialStockReport";
 import { useAuth } from "../context/AuthContext";
 import { SheetsAuthError } from "../utils/googleSheetsService";
@@ -34,12 +35,17 @@ export const MaterialReportSheet: React.FC<MaterialReportSheetProps> = ({
   onClose,
 }) => {
   const { user, hasSheetsAccess, getSheetsAccessToken, connectGoogleSheets, clearSheetsToken } = useAuth();
-  const [sheetTab, setSheetTab] = useState<"changes" | "approved">("changes");
+  const [sheetTab, setSheetTab] = useState<"sku" | "changes" | "approved">("sku");
   const [searchQuery, setSearchQuery] = useState("");
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [needsSheetsReconnect, setNeedsSheetsReconnect] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [lastExportResult, setLastExportResult] = useState<MaterialReportSheetResult | null>(null);
+
+  const skuRows = useMemo(
+    () => buildSkuStockReportRows(items, auditLogs, branchRequests),
+    [items, auditLogs, branchRequests]
+  );
 
   const stockRows = useMemo(
     () => buildMaterialStockChangeRows(auditLogs, items, branchRequests),
@@ -52,6 +58,29 @@ export const MaterialReportSheet: React.FC<MaterialReportSheetProps> = ({
   );
 
   const query = searchQuery.trim().toLowerCase();
+
+  const filteredSkuRows = useMemo(() => {
+    if (!query) return skuRows;
+    return skuRows.filter((row) =>
+      [
+        row.sku,
+        row.itemTitle,
+        row.category,
+        row.lastChangeSummary,
+        row.approvedRequestersSummary,
+        ...row.approvedRequesters.flatMap((r) => [
+          r.requestId,
+          r.branchName,
+          r.branchCode,
+          r.requesterName,
+          r.requesterEmail,
+        ]),
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(query)
+    );
+  }, [skuRows, query]);
 
   const filteredStockRows = useMemo(() => {
     if (!query) return stockRows;
@@ -114,7 +143,7 @@ export const MaterialReportSheet: React.FC<MaterialReportSheetProps> = ({
   );
 
   const handleExportCsv = () => {
-    const csv = buildMaterialReportCsv(stockRows, approvedRows);
+    const csv = buildMaterialReportCsv(stockRows, approvedRows, skuRows);
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -324,8 +353,20 @@ export const MaterialReportSheet: React.FC<MaterialReportSheetProps> = ({
           <div className="flex items-center border border-slate-700/80 rounded-sm overflow-hidden">
             <button
               type="button"
-              onClick={() => setSheetTab("changes")}
+              onClick={() => setSheetTab("sku")}
               className={`px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors cursor-pointer ${
+                sheetTab === "sku"
+                  ? "bg-sky-600 text-white"
+                  : "bg-slate-900 text-slate-300 hover:bg-slate-800"
+              }`}
+              style={sheetTab === "sku" ? { color: "#ffffff" } : undefined}
+            >
+              Per-SKU Report ({skuRows.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSheetTab("changes")}
+              className={`px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors cursor-pointer border-l border-slate-700/80 ${
                 sheetTab === "changes"
                   ? "bg-sky-600 text-white"
                   : "bg-slate-900 text-slate-300 hover:bg-slate-800"
@@ -385,7 +426,107 @@ export const MaterialReportSheet: React.FC<MaterialReportSheetProps> = ({
 
       {/* Table Content */}
       <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
-        {sheetTab === "changes" ? (
+        {sheetTab === "sku" ? (
+          <table className="w-full text-left border-collapse text-[11px]">
+            <thead className="sticky top-0 z-10 bg-slate-950 border-b border-slate-800">
+              <tr className="text-[10px] font-mono uppercase tracking-[0.06em] text-slate-400">
+                <th className="px-3 py-2.5 whitespace-nowrap">SKU</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">Material</th>
+                <th className="px-3 py-2.5 text-right whitespace-nowrap">Current</th>
+                <th className="px-3 py-2.5 text-right whitespace-nowrap">Added</th>
+                <th className="px-3 py-2.5 text-right whitespace-nowrap">Deducted</th>
+                <th className="px-3 py-2.5 text-right whitespace-nowrap">Net</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">Last Change</th>
+                <th className="px-3 py-2.5 text-right whitespace-nowrap">Approved Qty</th>
+                <th className="px-3 py-2.5 min-w-[260px]">Requested By (Approved Requests Only)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/80">
+              {filteredSkuRows.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="px-4 py-8 text-center text-slate-400 text-xs">
+                    {skuRows.length === 0
+                      ? "No tracked SKUs loaded yet."
+                      : "No SKUs match your filter."}
+                  </td>
+                </tr>
+              ) : (
+                filteredSkuRows.map((row) => (
+                  <tr key={row.itemId} className="hover:bg-slate-800/40 align-top">
+                    <td className="px-3 py-2 font-mono text-amber-400 whitespace-nowrap font-bold">
+                      {row.sku}
+                    </td>
+                    <td className="px-3 py-2 max-w-[200px]">
+                      <div className="font-semibold text-white truncate" title={row.itemTitle}>
+                        {row.itemTitle}
+                      </div>
+                      <div className="text-[10px] font-mono text-slate-500">{row.category}</div>
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono font-bold text-white tabular-nums whitespace-nowrap">
+                      {row.currentStock}
+                      <span className="text-[10px] font-normal text-slate-500 ml-1">{row.unit}</span>
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono text-emerald-400 tabular-nums whitespace-nowrap">
+                      +{row.unitsAdded}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono text-rose-400 tabular-nums whitespace-nowrap">
+                      -{row.unitsDeducted}
+                    </td>
+                    <td
+                      className={`px-3 py-2 text-right font-mono font-bold tabular-nums whitespace-nowrap ${
+                        row.netChange > 0
+                          ? "text-emerald-400"
+                          : row.netChange < 0
+                          ? "text-rose-400"
+                          : "text-slate-400"
+                      }`}
+                    >
+                      {row.netChange > 0 ? `+${row.netChange}` : row.netChange}
+                    </td>
+                    <td className="px-3 py-2 font-mono whitespace-nowrap">
+                      <div className={row.movementCount > 0 ? "text-slate-200" : "text-slate-500"}>
+                        {row.lastChangeSummary}
+                      </div>
+                      {row.lastChangeTimestamp && (
+                        <div className="text-[10px] text-slate-500">
+                          {new Date(row.lastChangeTimestamp).toLocaleDateString()} · {row.movementCount} log{row.movementCount === 1 ? "" : "s"}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono font-bold text-sky-400 tabular-nums whitespace-nowrap">
+                      {row.approvedTotalRequested > 0 ? row.approvedTotalRequested : "—"}
+                    </td>
+                    <td className="px-3 py-2 text-slate-300 leading-relaxed">
+                      {row.approvedRequesters.length === 0 ? (
+                        <span className="text-slate-500">—</span>
+                      ) : (
+                        <ul className="space-y-1">
+                          {row.approvedRequesters.map((req, i) => (
+                            <li key={`${req.requestId}-${i}`} className="text-[11px] leading-snug">
+                              <span className="font-semibold text-white">{req.requesterName}</span>{" "}
+                              <span className="font-mono text-[10px] text-slate-400">
+                                ({req.branchName}, {req.branchCode})
+                              </span>{" "}
+                              — <span className="font-mono text-sky-400">{req.quantity} {req.unit}</span>{" "}
+                              <span className="font-mono text-[10px] text-slate-400">[{req.requestId}]</span>{" "}
+                              <span
+                                className={`font-mono text-[10px] font-semibold ${
+                                  req.stockDeducted ? "text-emerald-400" : "text-amber-400"
+                                }`}
+                              >
+                                {req.stockDeducted ? "Deducted" : "Pending Dispatch"}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        ) : sheetTab === "changes" ? (
           <table className="w-full text-left border-collapse text-[11px]">
             <thead className="sticky top-0 z-10 bg-slate-950 border-b border-slate-800">
               <tr className="text-[10px] font-mono uppercase tracking-[0.06em] text-slate-400">

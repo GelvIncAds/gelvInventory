@@ -4,8 +4,10 @@ import { getItemStockCondition } from "./stockThresholds";
 import {
   buildApprovedRequestAllocations,
   buildMaterialStockChangeRows,
+  buildSkuStockReportRows,
   type ApprovedRequestAllocationRow,
   type MaterialStockChangeRow,
+  type SkuStockReportRow,
 } from "./materialStockReport";
 
 // Editorial executive palette matching reference snapshot
@@ -111,6 +113,7 @@ export function generateMaterialReportExecutivePdfBlob(
     year: "numeric",
   }).toUpperCase();
 
+  const skuRows = buildSkuStockReportRows(items, auditLogs, branchRequests);
   const stockRows = buildMaterialStockChangeRows(auditLogs, items, branchRequests);
   const approvedRows = buildApprovedRequestAllocations(branchRequests);
 
@@ -721,11 +724,151 @@ export function generateMaterialReportExecutivePdfBlob(
     return y + 16;
   };
 
-  if (approvedRows.length > 0 || stockRows.length > maxPage1Rows) {
+  if (skuRows.length > 0 || approvedRows.length > 0 || stockRows.length > maxPage1Rows) {
     let cursorY = addDetailPageHeader(
-      "DETAILED MATERIAL SHEET & APPROVED ALLOCATIONS",
-      "Branch & requester attribution applies strictly to approved requisitions. HQ stock deducts only when status enters Dispatched / leaves HQ."
+      "PER-SKU STOCK CHANGES & APPROVED ALLOCATIONS",
+      "Exact stock number changes per SKU and requester attribution (strictly approved requisitions). HQ stock deducts only when Dispatched / leaves HQ."
     );
+
+    // Per-SKU Stock Changes & Requesters Table Card(s) — paginated with wrapped requester list
+    if (skuRows.length > 0) {
+      const kCols: Array<{ label: string; x: number; w: number; align?: "left" | "right" }> = [
+        { label: "SKU / MATERIAL", x: padX + 14, w: 112 },
+        { label: "CURR", x: padX + 132, w: 30, align: "right" },
+        { label: "+IN / -OUT", x: padX + 168, w: 48, align: "right" },
+        { label: "NET", x: padX + 222, w: 30, align: "right" },
+        { label: "LAST CHANGE", x: padX + 258, w: 74 },
+        { label: "REQUESTED BY (APPROVED ONLY)", x: padX + 338, w: 186 },
+      ];
+
+      // Pre-compute wrapped requester lines & height for every SKU row
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(5.9);
+      const measuredSkuRows = skuRows.map((row: SkuStockReportRow) => {
+        const reqText =
+          row.approvedRequesters.length === 0
+            ? "—"
+            : row.approvedRequesters
+                .map(
+                  (r) =>
+                    `${r.requesterName} (${r.branchCode}, ${r.quantity} ${r.unit}, ${r.requestId}${
+                      r.stockDeducted ? " - Deducted" : " - Pending"
+                    })`
+                )
+                .join("; ");
+        const reqLines = (doc.splitTextToSize(reqText, kCols[5].w) as string[]).slice(0, 4);
+        if (reqLines.length === 4 && reqText.length > 180) {
+          reqLines[3] = truncateText(doc, reqLines[3], kCols[5].w);
+        }
+        const rowH = Math.max(20, reqLines.length * 7.8 + 8);
+        return { row, reqLines, rowH };
+      });
+
+      let offset = 0;
+      while (offset < measuredSkuRows.length) {
+        const availH = pageH - cursorY - 38;
+        const maxBodyH = availH - 44;
+        if (maxBodyH < 24) {
+          cursorY = addDetailPageHeader(
+            "PER-SKU STOCK CHANGES & REQUESTERS (CONTINUED)",
+            "Exact stock changes per SKU and requester attribution from approved requests only."
+          );
+          continue;
+        }
+
+        let usedH = 0;
+        let count = 0;
+        while (offset + count < measuredSkuRows.length) {
+          const nextH = measuredSkuRows[offset + count].rowH;
+          if (count > 0 && usedH + nextH > maxBodyH) break;
+          usedH += nextH;
+          count += 1;
+        }
+
+        const chunk = measuredSkuRows.slice(offset, offset + count);
+        const kCardH = 44 + usedH;
+        drawCard(doc, padX, cursorY, contentW, kCardH);
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(9);
+        setText(doc, COLORS.ink);
+        const heading =
+          offset === 0
+            ? `PER-SKU STOCK CHANGES & REQUESTERS (${skuRows.length} SKUs)`
+            : `PER-SKU STOCK CHANGES & REQUESTERS (${offset + 1}-${offset + chunk.length} of ${skuRows.length})`;
+        doc.text(heading, padX + 14, cursorY + 18);
+
+        const khY = cursorY + 34;
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(6.0);
+        setText(doc, COLORS.muted);
+        kCols.forEach((c) => {
+          doc.text(c.label, c.align === "right" ? c.x + c.w : c.x, khY - 4, { align: c.align });
+        });
+        setDraw(doc, COLORS.forest);
+        doc.setLineWidth(1);
+        doc.line(padX + 12, khY, pageW - padX - 12, khY);
+
+        let ry = khY + 2;
+        chunk.forEach(({ row, reqLines, rowH }, i) => {
+          if (i % 2 === 0) {
+            setFill(doc, COLORS.rowAlt);
+            doc.rect(padX + 12, ry, contentW - 24, rowH, "F");
+          }
+
+          const ty = ry + 9.5;
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(6.1);
+          setText(doc, COLORS.amber);
+          doc.text(truncateText(doc, row.sku, kCols[0].w), kCols[0].x, ty);
+
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(5.8);
+          setText(doc, COLORS.ink);
+          doc.text(truncateText(doc, row.itemTitle, kCols[0].w), kCols[0].x, ty + 7.2);
+
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(6.4);
+          setText(doc, COLORS.ink);
+          doc.text(String(row.currentStock), kCols[1].x + kCols[1].w, ty, { align: "right" });
+
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(6.0);
+          setText(doc, COLORS.muted);
+          doc.text(`+${row.unitsAdded} / -${row.unitsDeducted}`, kCols[2].x + kCols[2].w, ty, {
+            align: "right",
+          });
+
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(6.3);
+          setText(doc, row.netChange > 0 ? COLORS.forest : row.netChange < 0 ? COLORS.rust : COLORS.subtle);
+          doc.text(row.netChange > 0 ? `+${row.netChange}` : String(row.netChange), kCols[3].x + kCols[3].w, ty, {
+            align: "right",
+          });
+
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(5.8);
+          setText(doc, row.movementCount > 0 ? COLORS.ink : COLORS.subtle);
+          doc.text(truncateText(doc, row.lastChangeSummary, kCols[4].w), kCols[4].x, ty);
+          if (row.movementCount > 0) {
+            setText(doc, COLORS.subtle);
+            doc.text(`${row.movementCount} log${row.movementCount === 1 ? "" : "s"}`, kCols[4].x, ty + 7.2);
+          }
+
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(5.9);
+          setText(doc, row.approvedRequesters.length > 0 ? COLORS.ink : COLORS.subtle);
+          reqLines.forEach((line, li) => {
+            doc.text(line, kCols[5].x, ty + li * 7.8);
+          });
+
+          ry += rowH;
+        });
+
+        offset += chunk.length;
+        cursorY += kCardH + 14;
+      }
+    }
 
     // Approved Requests Table Card(s) — paginated so zero rows are dropped
     if (approvedRows.length > 0) {

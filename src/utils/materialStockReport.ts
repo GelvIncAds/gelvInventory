@@ -72,10 +72,41 @@ export interface ApprovedRequestAllocationRow {
   totalUnits: number;
 }
 
+export interface SkuRequesterEntry {
+  requestId: string;
+  branchName: string;
+  branchCode: string;
+  requesterName: string;
+  requesterEmail: string;
+  quantity: number;
+  unit: string;
+  shippingStatus: string;
+  stockDeducted: boolean;
+}
+
+export interface SkuStockReportRow {
+  itemId: string;
+  sku: string;
+  itemTitle: string;
+  category: string;
+  unit: string;
+  currentStock: number;
+  unitsAdded: number;
+  unitsDeducted: number;
+  netChange: number;
+  movementCount: number;
+  lastChangeSummary: string;
+  lastChangeTimestamp: string;
+  /** Strictly from approved requisitions only. */
+  approvedTotalRequested: number;
+  approvedRequesters: SkuRequesterEntry[];
+  approvedRequestersSummary: string;
+}
+
 function extractRequestIdFromLog(log: StockAuditLog): string {
   if (log.requestId && log.requestId.trim()) return log.requestId.trim();
   const haystack = `${log.reason || ""} ${log.itemId || ""}`;
-  const match = haystack.match(/\b(REQ-[A-Z0-9-]+)\b/i);
+  const match = haystack.match(/\b((?:BR|REQ)-[A-Z0-9-]+)\b/i);
   return match ? match[1].toUpperCase() : "";
 }
 
@@ -89,6 +120,10 @@ function escapeCsvCell(value: string | number | undefined | null): string {
     return `"${s.replace(/"/g, '""')}"`;
   }
   return s;
+}
+
+function normalizeSkuKey(sku?: string | null): string {
+  return String(sku || "").trim().toUpperCase();
 }
 
 export function buildMaterialStockChangeRows(
@@ -122,6 +157,7 @@ export function buildMaterialStockChangeRows(
         titleLower.startsWith("hq notification sent") ||
         titleLower.startsWith("requisition cancelled") ||
         titleLower.startsWith("requisition deleted") ||
+        titleLower.startsWith("requisition emailed") ||
         reasonLower.includes("duplicate") ||
         reasonLower.includes("notification") ||
         reasonLower.includes("password") ||
@@ -174,6 +210,150 @@ export function buildMaterialStockChangeRows(
   );
 }
 
+export function buildSkuStockReportRows(
+  items: AdItem[] = [],
+  auditLogs: StockAuditLog[] = [],
+  branchRequests: BranchRequest[] = []
+): SkuStockReportRow[] {
+  const stockRows = buildMaterialStockChangeRows(auditLogs, items, branchRequests);
+
+  const byItemId = new Map<string, SkuStockReportRow>();
+  const bySkuKey = new Map<string, SkuStockReportRow>();
+
+  const registerRow = (row: SkuStockReportRow) => {
+    byItemId.set(row.itemId, row);
+    const skuKey = normalizeSkuKey(row.sku);
+    if (skuKey && skuKey !== "NO-SKU") {
+      bySkuKey.set(skuKey, row);
+    }
+  };
+
+  for (const item of items) {
+    registerRow({
+      itemId: item.id,
+      sku: item.sku || "NO-SKU",
+      itemTitle: item.title,
+      category: item.category || "Other",
+      unit: item.unit || "units",
+      currentStock: Number(item.stock || 0),
+      unitsAdded: 0,
+      unitsDeducted: 0,
+      netChange: 0,
+      movementCount: 0,
+      lastChangeSummary: "No logged change",
+      lastChangeTimestamp: "",
+      approvedTotalRequested: 0,
+      approvedRequesters: [],
+      approvedRequestersSummary: "—",
+    });
+  }
+
+  const findOrCreateSkuRow = (info: {
+    itemId?: string;
+    sku?: string;
+    itemTitle?: string;
+    category?: string;
+    unit?: string;
+  }): SkuStockReportRow => {
+    if (info.itemId && byItemId.has(info.itemId)) {
+      return byItemId.get(info.itemId)!;
+    }
+    const skuKey = normalizeSkuKey(info.sku);
+    if (skuKey && skuKey !== "NO-SKU" && bySkuKey.has(skuKey)) {
+      return bySkuKey.get(skuKey)!;
+    }
+    const row: SkuStockReportRow = {
+      itemId: info.itemId || `sku-${skuKey || info.itemTitle || Math.random().toString(36).slice(2)}`,
+      sku: info.sku || "NO-SKU",
+      itemTitle: info.itemTitle || info.sku || "Unknown Material",
+      category: info.category || "Other",
+      unit: info.unit || "units",
+      currentStock: 0,
+      unitsAdded: 0,
+      unitsDeducted: 0,
+      netChange: 0,
+      movementCount: 0,
+      lastChangeSummary: "No logged change",
+      lastChangeTimestamp: "",
+      approvedTotalRequested: 0,
+      approvedRequesters: [],
+      approvedRequestersSummary: "—",
+    };
+    registerRow(row);
+    return row;
+  };
+
+  // Aggregate exact stock number changes per SKU (stockRows is sorted newest-first)
+  for (const logRow of stockRows) {
+    const skuRow = findOrCreateSkuRow({
+      itemId: logRow.itemId,
+      sku: logRow.sku,
+      itemTitle: logRow.itemTitle,
+    });
+    if (logRow.delta > 0) {
+      skuRow.unitsAdded += logRow.delta;
+    } else if (logRow.delta < 0) {
+      skuRow.unitsDeducted += Math.abs(logRow.delta);
+    }
+    skuRow.netChange = skuRow.unitsAdded - skuRow.unitsDeducted;
+    skuRow.movementCount += 1;
+    if (!skuRow.lastChangeTimestamp) {
+      skuRow.lastChangeTimestamp = logRow.timestamp;
+      const deltaStr = logRow.delta > 0 ? `+${logRow.delta}` : String(logRow.delta);
+      skuRow.lastChangeSummary = `${logRow.previousStock} -> ${logRow.newStock} (${deltaStr})`;
+    }
+  }
+
+  // Enumerate who requested each SKU — strictly approved requests only
+  for (const req of branchRequests) {
+    if (!isApprovedRequestStatus(req.status)) continue;
+    for (const reqItem of req.items || []) {
+      const skuRow = findOrCreateSkuRow({
+        itemId: reqItem.itemId,
+        sku: reqItem.sku,
+        itemTitle: reqItem.itemTitle,
+        category: reqItem.category,
+        unit: reqItem.unit,
+      });
+      const qty = Number(reqItem.requestedQuantity || 0);
+      skuRow.approvedTotalRequested += qty;
+      skuRow.approvedRequesters.push({
+        requestId: req.id,
+        branchName: req.branchName,
+        branchCode: req.branchCode,
+        requesterName: req.requesterName,
+        requesterEmail: req.requesterEmail,
+        quantity: qty,
+        unit: reqItem.unit || skuRow.unit || "u",
+        shippingStatus: req.shippingStatus || "Preparing for Dispatch",
+        stockDeducted: Boolean(req.stockDeducted),
+      });
+    }
+  }
+
+  const results = Array.from(new Set(byItemId.values()));
+  for (const row of results) {
+    if (row.approvedRequesters.length > 0) {
+      row.approvedRequestersSummary = row.approvedRequesters
+        .map(
+          (r) =>
+            `${r.requesterName} (${r.branchCode}, ${r.quantity} ${r.unit}, ${r.requestId} — ${
+              r.stockDeducted ? "Deducted" : "Pending Dispatch"
+            })`
+        )
+        .join("; ");
+    }
+  }
+
+  // Show SKUs with stock movements or approved requesters first, then alphabetically by SKU
+  return results.sort((a, b) => {
+    const aActive = a.movementCount + a.approvedRequesters.length;
+    const bActive = b.movementCount + b.approvedRequesters.length;
+    if (aActive !== bActive) return bActive - aActive;
+    return a.sku.localeCompare(b.sku);
+  });
+}
+
 export function buildApprovedRequestAllocations(
   branchRequests: BranchRequest[] = []
 ): ApprovedRequestAllocationRow[] {
@@ -186,7 +366,10 @@ export function buildApprovedRequestAllocations(
         0
       );
       const itemsSummary = itemsList
-        .map((i) => `${i.itemTitle} (${i.requestedQuantity} ${i.unit || "u"})`)
+        .map((i) => {
+          const skuTag = i.sku ? `[${i.sku}] ` : "";
+          return `${skuTag}${i.itemTitle} (${i.requestedQuantity} ${i.unit || "u"})`;
+        })
         .join(", ");
       return {
         requestId: req.id,
@@ -212,13 +395,34 @@ export function buildMaterialStockMarkdownTables(
   items: AdItem[] = [],
   branchRequests: BranchRequest[] = []
 ): {
+  skuBreakdownTable: string;
   stockChangesTable: string;
   approvedAllocationsTable: string;
+  skuRows: SkuStockReportRow[];
   stockRows: MaterialStockChangeRow[];
   approvedRows: ApprovedRequestAllocationRow[];
 } {
+  const skuRows = buildSkuStockReportRows(items, auditLogs, branchRequests);
   const stockRows = buildMaterialStockChangeRows(auditLogs, items, branchRequests);
   const approvedRows = buildApprovedRequestAllocations(branchRequests);
+
+  const skuLines: string[] = [
+    "| SKU | Material | Current Stock | Added | Deducted | Net Change | Last Change | Approved Qty | Requested By (Approved Requests Only) |",
+    "| --- | --- | ---: | ---: | ---: | ---: | --- | ---: | --- |",
+  ];
+
+  if (skuRows.length === 0) {
+    skuLines.push(
+      "| — | No tracked SKUs loaded | 0 | +0 | -0 | 0 | — | 0 | — |"
+    );
+  } else {
+    for (const row of skuRows.slice(0, 80)) {
+      const netStr = row.netChange > 0 ? `+${row.netChange}` : String(row.netChange);
+      skuLines.push(
+        `| ${escapeCell(row.sku)} | ${escapeCell(row.itemTitle)} | ${row.currentStock} | +${row.unitsAdded} | -${row.unitsDeducted} | ${netStr} | ${escapeCell(row.lastChangeSummary)} | ${row.approvedTotalRequested} | ${escapeCell(row.approvedRequestersSummary)} |`
+      );
+    }
+  }
 
   const stockTableLines: string[] = [
     "| Date | SKU | Material | Prev | Change | New | Type | Approved Branch | Requested By | Requisition | Explanation |",
@@ -250,7 +454,7 @@ export function buildMaterialStockMarkdownTables(
   }
 
   const allocTableLines: string[] = [
-    "| Requisition | Branch | Requested By | Materials Requested | Total Units | Shipping Status | Stock Adjustment |",
+    "| Requisition | Branch | Requested By | Materials Requested (by SKU) | Total Units | Shipping Status | Stock Adjustment |",
     "| --- | --- | --- | --- | ---: | --- | --- |",
   ];
 
@@ -270,8 +474,10 @@ export function buildMaterialStockMarkdownTables(
   }
 
   return {
+    skuBreakdownTable: skuLines.join("\n"),
     stockChangesTable: stockTableLines.join("\n"),
     approvedAllocationsTable: allocTableLines.join("\n"),
+    skuRows,
     stockRows,
     approvedRows,
   };
@@ -279,10 +485,55 @@ export function buildMaterialStockMarkdownTables(
 
 export function buildMaterialReportCsv(
   stockRows: MaterialStockChangeRow[],
-  approvedRows: ApprovedRequestAllocationRow[]
+  approvedRows: ApprovedRequestAllocationRow[],
+  skuRows: SkuStockReportRow[] = []
 ): string {
-  const lines: string[] = [
-    "SECTION: MATERIAL STOCK CHANGES",
+  const lines: string[] = [];
+
+  if (skuRows.length > 0) {
+    lines.push("SECTION: PER-SKU STOCK CHANGES & REQUESTERS (APPROVED ONLY)");
+    lines.push(
+      [
+        "SKU",
+        "Material",
+        "Category",
+        "Current Stock",
+        "Units Added",
+        "Units Deducted",
+        "Net Change",
+        "Movement Count",
+        "Last Change",
+        "Approved Qty Requested",
+        "Requested By (Approved Requests Only)",
+      ]
+        .map(escapeCsvCell)
+        .join(",")
+    );
+
+    for (const s of skuRows) {
+      lines.push(
+        [
+          s.sku,
+          s.itemTitle,
+          s.category,
+          s.currentStock,
+          `+${s.unitsAdded}`,
+          `-${s.unitsDeducted}`,
+          s.netChange > 0 ? `+${s.netChange}` : s.netChange,
+          s.movementCount,
+          s.lastChangeSummary,
+          s.approvedTotalRequested,
+          s.approvedRequestersSummary === "—" ? "" : s.approvedRequestersSummary,
+        ]
+          .map(escapeCsvCell)
+          .join(",")
+      );
+    }
+    lines.push("");
+  }
+
+  lines.push("SECTION: MATERIAL STOCK CHANGES");
+  lines.push(
     [
       "Date",
       "SKU",
@@ -300,8 +551,8 @@ export function buildMaterialReportCsv(
       "Explanation",
     ]
       .map(escapeCsvCell)
-      .join(","),
-  ];
+      .join(",")
+  );
 
   for (const r of stockRows) {
     lines.push(
@@ -339,7 +590,7 @@ export function buildMaterialReportCsv(
       "Shipping Status",
       "Stock Deducted From HQ",
       "Total Units",
-      "Materials",
+      "Materials (by SKU)",
     ]
       .map(escapeCsvCell)
       .join(",")

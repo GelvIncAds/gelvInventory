@@ -3,8 +3,10 @@ import { getItemStockCondition } from "./stockThresholds";
 import {
   buildApprovedRequestAllocations,
   buildMaterialStockChangeRows,
+  buildSkuStockReportRows,
   type ApprovedRequestAllocationRow,
   type MaterialStockChangeRow,
+  type SkuStockReportRow,
 } from "./materialStockReport";
 import { SheetsAuthError } from "./googleSheetsService";
 import { generateMaterialReportExecutivePdfBlob } from "./materialReportExecutivePdf";
@@ -20,8 +22,23 @@ export interface MaterialReportSheetResult {
 }
 
 const SUMMARY_TAB = "Summary";
+const SKU_TAB = "Per-SKU Report";
 const CHANGES_TAB = "Stock Changes";
 const APPROVED_TAB = "Approved Requests";
+
+const SKU_HEADERS = [
+  "SKU",
+  "Material",
+  "Category",
+  "Current Stock",
+  "Added (+)",
+  "Deducted (-)",
+  "Net Change",
+  "Movements",
+  "Last Change",
+  "Approved Qty",
+  "Requested By (Approved Requests Only)",
+];
 
 const CHANGES_HEADERS = [
   "Date",
@@ -181,6 +198,32 @@ function buildSummaryValues(
   ];
 }
 
+function buildSkuValues(skuRows: SkuStockReportRow[]): (string | number)[][] {
+  if (skuRows.length === 0) {
+    return [
+      SKU_HEADERS,
+      ["—", "No tracked SKUs loaded", "—", 0, "+0", "-0", 0, 0, "—", 0, "—"],
+    ];
+  }
+
+  return [
+    SKU_HEADERS,
+    ...skuRows.map((row) => [
+      row.sku,
+      row.itemTitle,
+      row.category,
+      row.currentStock,
+      `+${row.unitsAdded}`,
+      `-${row.unitsDeducted}`,
+      row.netChange > 0 ? `+${row.netChange}` : row.netChange,
+      row.movementCount,
+      row.lastChangeSummary,
+      row.approvedTotalRequested,
+      row.approvedRequestersSummary,
+    ]),
+  ];
+}
+
 function buildChangesValues(stockRows: MaterialStockChangeRow[]): (string | number)[][] {
   if (stockRows.length === 0) {
     return [
@@ -324,14 +367,16 @@ export async function createMaterialReportGoogleSheet(
   const generatedAt = now.toLocaleString();
   const title = `GELV INC - Material Report (${dateTag})`;
 
+  const skuRows = buildSkuStockReportRows(data.items, data.auditLogs, data.branchRequests);
   const stockRows = buildMaterialStockChangeRows(data.auditLogs, data.items, data.branchRequests);
   const approvedRows = buildApprovedRequestAllocations(data.branchRequests);
 
   const summaryValues = buildSummaryValues(data.items, stockRows, approvedRows, generatedAt);
+  const skuValues = buildSkuValues(skuRows);
   const changesValues = buildChangesValues(stockRows);
   const approvedValues = buildApprovedValues(approvedRows);
 
-  // 1. Create spreadsheet with 3 structured sheets
+  // 1. Create spreadsheet with 4 structured sheets
   const createRes = await fetch("https://sheets.googleapis.com/v4/spreadsheets", {
     method: "POST",
     headers: {
@@ -344,6 +389,7 @@ export async function createMaterialReportGoogleSheet(
         {
           properties: {
             sheetId: 0,
+            index: 0,
             title: SUMMARY_TAB,
             gridProperties: {
               rowCount: Math.max(summaryValues.length + 4, 28),
@@ -354,7 +400,20 @@ export async function createMaterialReportGoogleSheet(
         },
         {
           properties: {
+            sheetId: 3,
+            index: 1,
+            title: SKU_TAB,
+            gridProperties: {
+              rowCount: Math.max(skuValues.length + 4, 24),
+              columnCount: SKU_HEADERS.length,
+              frozenRowCount: 1,
+            },
+          },
+        },
+        {
+          properties: {
             sheetId: 1,
+            index: 2,
             title: CHANGES_TAB,
             gridProperties: {
               rowCount: Math.max(changesValues.length + 4, 20),
@@ -366,6 +425,7 @@ export async function createMaterialReportGoogleSheet(
         {
           properties: {
             sheetId: 2,
+            index: 3,
             title: APPROVED_TAB,
             gridProperties: {
               rowCount: Math.max(approvedValues.length + 4, 20),
@@ -387,7 +447,7 @@ export async function createMaterialReportGoogleSheet(
   const spreadsheetUrl: string =
     created.spreadsheetUrl || `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`;
 
-  // 2. Write all 3 tabs in one batchUpdate
+  // 2. Write all 4 tabs in one batchUpdate
   const valuesRes = await fetch(
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values:batchUpdate`,
     {
@@ -402,6 +462,10 @@ export async function createMaterialReportGoogleSheet(
           {
             range: `'${SUMMARY_TAB}'!A1:D${summaryValues.length}`,
             values: summaryValues,
+          },
+          {
+            range: `'${SKU_TAB}'!A1:K${skuValues.length}`,
+            values: skuValues,
           },
           {
             range: `'${CHANGES_TAB}'!A1:L${changesValues.length}`,
@@ -448,6 +512,78 @@ export async function createMaterialReportGoogleSheet(
     columnWidthRequest(0, 1, 220),
     columnWidthRequest(0, 2, 130),
     columnWidthRequest(0, 3, 140),
+
+    // Per-SKU Report header & wrap/widths
+    headerFormatRequest(3, 0, SKU_HEADERS.length),
+    {
+      repeatCell: {
+        range: {
+          sheetId: 3,
+          startRowIndex: 1,
+          endRowIndex: Math.max(skuValues.length, 2),
+          startColumnIndex: 0,
+          endColumnIndex: SKU_HEADERS.length,
+        },
+        cell: {
+          userEnteredFormat: {
+            verticalAlignment: "TOP",
+            wrapStrategy: "WRAP",
+            textFormat: { fontSize: 9 },
+          },
+        },
+        fields: "userEnteredFormat(verticalAlignment,wrapStrategy,textFormat)",
+      },
+    },
+    {
+      repeatCell: {
+        range: {
+          sheetId: 3,
+          startRowIndex: 1,
+          endRowIndex: Math.max(skuValues.length, 2),
+          startColumnIndex: 3,
+          endColumnIndex: 8,
+        },
+        cell: { userEnteredFormat: { horizontalAlignment: "RIGHT" } },
+        fields: "userEnteredFormat(horizontalAlignment)",
+      },
+    },
+    {
+      repeatCell: {
+        range: {
+          sheetId: 3,
+          startRowIndex: 1,
+          endRowIndex: Math.max(skuValues.length, 2),
+          startColumnIndex: 9,
+          endColumnIndex: 10,
+        },
+        cell: { userEnteredFormat: { horizontalAlignment: "RIGHT" } },
+        fields: "userEnteredFormat(horizontalAlignment)",
+      },
+    },
+    columnWidthRequest(3, 0, 100),  // SKU
+    columnWidthRequest(3, 1, 195),  // Material
+    columnWidthRequest(3, 2, 120),  // Category
+    columnWidthRequest(3, 3, 85),   // Current Stock
+    columnWidthRequest(3, 4, 75),   // Added (+)
+    columnWidthRequest(3, 5, 80),   // Deducted (-)
+    columnWidthRequest(3, 6, 80),   // Net Change
+    columnWidthRequest(3, 7, 75),   // Movements
+    columnWidthRequest(3, 8, 130),  // Last Change
+    columnWidthRequest(3, 9, 85),   // Approved Qty
+    columnWidthRequest(3, 10, 320), // Requested By (Approved Only)
+    {
+      setBasicFilter: {
+        filter: {
+          range: {
+            sheetId: 3,
+            startRowIndex: 0,
+            endRowIndex: skuValues.length,
+            startColumnIndex: 0,
+            endColumnIndex: SKU_HEADERS.length,
+          },
+        },
+      },
+    },
 
     // Stock Changes header & wrap/widths
     headerFormatRequest(1, 0, CHANGES_HEADERS.length),
@@ -554,6 +690,34 @@ export async function createMaterialReportGoogleSheet(
       },
     },
   ];
+
+  // Color-code positive/negative net changes on Per-SKU Report tab
+  skuRows.forEach((row, idx) => {
+    if (row.netChange === 0) return;
+    formatRequests.push({
+      repeatCell: {
+        range: {
+          sheetId: 3,
+          startRowIndex: idx + 1,
+          endRowIndex: idx + 2,
+          startColumnIndex: 6,
+          endColumnIndex: 7,
+        },
+        cell: {
+          userEnteredFormat: {
+            textFormat: {
+              bold: true,
+              foregroundColor:
+                row.netChange > 0
+                  ? { red: 0.02, green: 0.59, blue: 0.41 }
+                  : { red: 0.88, green: 0.11, blue: 0.28 },
+            },
+          },
+        },
+        fields: "userEnteredFormat.textFormat",
+      },
+    });
+  });
 
   // Color-code positive/negative deltas on Stock Changes tab
   stockRows.forEach((row, idx) => {
