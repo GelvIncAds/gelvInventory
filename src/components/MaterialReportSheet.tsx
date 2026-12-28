@@ -1,11 +1,18 @@
 import React, { useMemo, useState } from "react";
-import { Download, RefreshCw, Search, Table2, X } from "lucide-react";
+import { Download, ExternalLink, FileSpreadsheet, Loader2, RefreshCw, Search, Table2, X } from "lucide-react";
 import type { AdItem, BranchRequest, StockAuditLog } from "../types";
 import {
   buildApprovedRequestAllocations,
   buildMaterialReportCsv,
   buildMaterialStockChangeRows,
 } from "../utils/materialStockReport";
+import { useAuth } from "../context/AuthContext";
+import { SheetsAuthError } from "../utils/googleSheetsService";
+import {
+  createAndExportMaterialReportPdf,
+  triggerPdfBlobDownload,
+  type MaterialReportSheetResult,
+} from "../utils/materialReportSheetsExport";
 
 interface MaterialReportSheetProps {
   items: AdItem[];
@@ -24,8 +31,12 @@ export const MaterialReportSheet: React.FC<MaterialReportSheetProps> = ({
   onRefresh,
   onClose,
 }) => {
+  const { user, getSheetsAccessToken, connectGoogleSheets, clearSheetsToken } = useAuth();
   const [sheetTab, setSheetTab] = useState<"changes" | "approved">("changes");
   const [searchQuery, setSearchQuery] = useState("");
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [lastExportResult, setLastExportResult] = useState<MaterialReportSheetResult | null>(null);
 
   const stockRows = useMemo(
     () => buildMaterialStockChangeRows(auditLogs, items, branchRequests),
@@ -112,6 +123,46 @@ export const MaterialReportSheet: React.FC<MaterialReportSheetProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const handleExportGoogleSheetPdf = async () => {
+    if (isExportingPdf) return;
+    setIsExportingPdf(true);
+    setExportError(null);
+    try {
+      let token = getSheetsAccessToken();
+      if (!token) {
+        token = await connectGoogleSheets(user?.email);
+      }
+
+      try {
+        const result = await createAndExportMaterialReportPdf(token, {
+          items,
+          branchRequests,
+          auditLogs,
+        });
+        setLastExportResult(result);
+      } catch (err: any) {
+        if (err instanceof SheetsAuthError) {
+          clearSheetsToken();
+          const refreshedToken = await connectGoogleSheets(user?.email);
+          const result = await createAndExportMaterialReportPdf(refreshedToken, {
+            items,
+            branchRequests,
+            auditLogs,
+          });
+          setLastExportResult(result);
+        } else {
+          throw err;
+        }
+      }
+    } catch (err: any) {
+      setExportError(
+        err?.message || "Could not create Google Sheet and export PDF. Please try reconnecting Google."
+      );
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
+
   return (
     <section
       aria-label="Material Report Stock Changes Sheet"
@@ -148,6 +199,21 @@ export const MaterialReportSheet: React.FC<MaterialReportSheetProps> = ({
           )}
           <button
             type="button"
+            disabled={isExportingPdf}
+            onClick={() => void handleExportGoogleSheetPdf()}
+            className="px-2.5 py-1.5 rounded-sm bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold uppercase tracking-[0.04em] flex items-center space-x-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+            style={{ color: "#ffffff" }}
+            title="Create a formatted Google Sheet with stock changes and export it back as a downloadable PDF"
+          >
+            {isExportingPdf ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+            )}
+            <span>{isExportingPdf ? "Creating Sheet & PDF..." : "Google Sheet → PDF"}</span>
+          </button>
+          <button
+            type="button"
             onClick={handleExportCsv}
             className="px-2.5 py-1.5 rounded-sm bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold uppercase tracking-[0.04em] flex items-center space-x-1.5 transition-colors cursor-pointer"
             style={{ color: "#ffffff" }}
@@ -168,6 +234,48 @@ export const MaterialReportSheet: React.FC<MaterialReportSheetProps> = ({
           )}
         </div>
       </div>
+
+      {/* Google Sheets → PDF Export Result / Error Banner */}
+      {exportError && (
+        <div className="px-4 py-2 border-b border-rose-500/30 bg-rose-500/10 flex items-center justify-between gap-2 text-xs text-rose-300">
+          <span>{exportError}</span>
+          <button
+            type="button"
+            onClick={() => setExportError(null)}
+            className="text-rose-300 hover:text-white cursor-pointer shrink-0"
+            aria-label="Dismiss error"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+      {lastExportResult && (
+        <div className="px-4 py-2 border-b border-emerald-500/30 bg-emerald-500/10 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-300">
+          <span>
+            Created Google Sheet <strong>{lastExportResult.title}</strong> ({lastExportResult.stockChangeCount} stock change{lastExportResult.stockChangeCount === 1 ? "" : "s"}, {lastExportResult.approvedCount} approved request{lastExportResult.approvedCount === 1 ? "" : "s"}) and downloaded PDF.
+          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => triggerPdfBlobDownload(lastExportResult.pdfBlob, lastExportResult.fileName)}
+              className="px-2 py-1 rounded-sm bg-slate-900 border border-slate-700 text-slate-200 hover:text-white text-[10px] font-semibold uppercase tracking-[0.04em] flex items-center gap-1 cursor-pointer"
+            >
+              <Download className="w-3 h-3" />
+              <span>Download PDF Again</span>
+            </button>
+            <a
+              href={lastExportResult.spreadsheetUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-2 py-1 rounded-sm bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-semibold uppercase tracking-[0.04em] flex items-center gap-1"
+              style={{ color: "#ffffff" }}
+            >
+              <span>Open in Google Sheets</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+        </div>
+      )}
 
       {/* KPI Strip + Tabs + Search */}
       <div className="px-4 py-2.5 border-b border-slate-800 bg-slate-950/60 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">

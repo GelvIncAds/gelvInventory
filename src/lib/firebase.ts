@@ -20,13 +20,15 @@ export const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfi
 // Initialize Firebase Auth
 export const auth = getAuth(app);
 
-// Initialize Google Auth Provider with Gmail send + Google Sheets capability
+// Initialize Google Auth Provider with Gmail send + Google Sheets + Drive file export capability
 export const GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
 export const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
+export const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.addScope(GMAIL_SEND_SCOPE);
 googleProvider.addScope(SHEETS_SCOPE);
+googleProvider.addScope(DRIVE_FILE_SCOPE);
 googleProvider.setCustomParameters({
   prompt: "select_account",
 });
@@ -55,6 +57,7 @@ export async function requestGmailSendAccess(loginHint?: string): Promise<string
   const provider = new GoogleAuthProvider();
   provider.addScope(GMAIL_SEND_SCOPE);
   provider.addScope(SHEETS_SCOPE);
+  provider.addScope(DRIVE_FILE_SCOPE);
   const customParams: Record<string, string> = {
     prompt: "consent select_account",
   };
@@ -77,6 +80,7 @@ export async function requestGoogleSheetsAccess(loginHint?: string): Promise<str
   const provider = new GoogleAuthProvider();
   provider.addScope(GMAIL_SEND_SCOPE);
   provider.addScope(SHEETS_SCOPE);
+  provider.addScope(DRIVE_FILE_SCOPE);
   const customParams: Record<string, string> = {
     prompt: "consent select_account",
   };

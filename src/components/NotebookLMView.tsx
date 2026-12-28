@@ -26,6 +26,11 @@ import { fetchBranchRequestsWithFallback } from "../utils/branchRequestStore";
 import { fetchEmployeeDirectory, readLocalEmployees } from "../utils/employeeStore";
 import { useAuth } from "../context/AuthContext";
 import { buildAdminSubStrainHeaders } from "../admin/adminApiClient";
+import { SheetsAuthError } from "../utils/googleSheetsService";
+import {
+  createAndExportMaterialReportPdf,
+  type MaterialReportSheetResult,
+} from "../utils/materialReportSheetsExport";
 import type { NotebookReportMode } from "../utils/staticNotebookEngine";
 import {
   BookOpen,
@@ -87,12 +92,14 @@ function renderSourceIcon(type: NotebookSource["type"]) {
 }
 
 export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) => {
-  const { isAdmin } = useAuth();
+  const { isAdmin, getSheetsAccessToken, connectGoogleSheets, clearSheetsToken } = useAuth();
   const [notebooks, setNotebooks] = useState<NotebookWorkspace[]>([]);
   const [activeId, setActiveId] = useState<string>("");
   const [isLoadingList, setIsLoadingList] = useState<boolean>(true);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [exportingNoteId, setExportingNoteId] = useState<string | null>(null);
+  const [lastSheetExport, setLastSheetExport] = useState<MaterialReportSheetResult | null>(null);
 
   // Add Source / New Notebook modals
   const [showAddSource, setShowAddSource] = useState<boolean>(false);
@@ -550,7 +557,66 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
     showTransientNotice("Copied NotebookLM source bundle to clipboard");
   };
 
-  const handleDownloadNotePdf = (note: NotebookStudioNote) => {
+  const handleDownloadNotePdf = async (note: NotebookStudioNote) => {
+    if (note.mode === "inventory_report") {
+      if (exportingNoteId) return;
+      setExportingNoteId(note.id);
+      setErrorBanner(null);
+      try {
+        // Ensure we have latest logs & branch requests before populating Google Sheet
+        const adminHeaders = buildAdminSubStrainHeaders(user, isAdmin);
+        const [freshReqs, freshLogs] = await Promise.all([
+          fetchBranchRequestsWithFallback({
+            canViewAllRequisitions: true,
+            userEmail: user?.email,
+            userRole: user?.role,
+            userBranchCode: user?.branchCode,
+            userBranchName: user?.branchName,
+            isAdmin,
+          }).catch(() => branchRequests),
+          fetchAuditLogsForNotebook(adminHeaders).catch(() => auditLogs),
+        ]);
+        setBranchRequests(freshReqs);
+        setAuditLogs(freshLogs);
+
+        let token = getSheetsAccessToken();
+        if (!token) {
+          token = await connectGoogleSheets(user?.email);
+        }
+
+        let result: MaterialReportSheetResult;
+        try {
+          result = await createAndExportMaterialReportPdf(token, {
+            items,
+            branchRequests: freshReqs,
+            auditLogs: freshLogs,
+          });
+        } catch (err: any) {
+          if (err instanceof SheetsAuthError) {
+            clearSheetsToken();
+            const refreshed = await connectGoogleSheets(user?.email);
+            result = await createAndExportMaterialReportPdf(refreshed, {
+              items,
+              branchRequests: freshReqs,
+              auditLogs: freshLogs,
+            });
+          } else {
+            throw err;
+          }
+        }
+        setLastSheetExport(result);
+        setShowMaterialSheet(true);
+        showTransientNotice(`Created Google Sheet & downloaded ${result.fileName}`);
+      } catch (err: any) {
+        setErrorBanner(
+          err?.message || "Could not create Google Sheet and export PDF. Please reconnect your Google account."
+        );
+      } finally {
+        setExportingNoteId(null);
+      }
+      return;
+    }
+
     try {
       const pdf = new jsPDF({ unit: "pt", format: "a4" });
       const pageWidth = pdf.internal.pageSize.getWidth();
@@ -712,6 +778,24 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
         <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-sm px-3.5 py-2 flex items-center space-x-2 text-xs font-semibold text-emerald-300">
           <Check className="w-3.5 h-3.5" />
           <span>{statusNotice}</span>
+        </div>
+      )}
+
+      {lastSheetExport && (
+        <div className="bg-sky-500/10 border border-sky-500/30 rounded-sm px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-200">
+          <span>
+            Material Report Google Sheet ready: <strong>{lastSheetExport.title}</strong> ({lastSheetExport.stockChangeCount} stock change{lastSheetExport.stockChangeCount === 1 ? "" : "s"}, {lastSheetExport.approvedCount} approved request{lastSheetExport.approvedCount === 1 ? "" : "s"})
+          </span>
+          <a
+            href={lastSheetExport.spreadsheetUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-2.5 py-1 rounded-sm bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold uppercase tracking-[0.04em] inline-flex items-center space-x-1"
+            style={{ color: "#ffffff" }}
+          >
+            <span>Open Google Sheet</span>
+            <ExternalLink className="w-3 h-3" />
+          </a>
         </div>
       )}
 
@@ -1142,12 +1226,27 @@ export const NotebookLMView: React.FC<NotebookLMViewProps> = ({ items, user }) =
                             {!isAudio && (
                               <button
                                 type="button"
-                                onClick={() => handleDownloadNotePdf(note)}
-                                className="px-1.5 py-0.5 rounded-sm bg-slate-900 hover:bg-sky-600/25 border border-slate-700 hover:border-sky-500/50 text-[10px] font-mono text-slate-300 hover:text-white flex items-center space-x-1"
-                                title="Download report as PDF"
+                                disabled={exportingNoteId === note.id}
+                                onClick={() => void handleDownloadNotePdf(note)}
+                                className="px-1.5 py-0.5 rounded-sm bg-slate-900 hover:bg-sky-600/25 border border-slate-700 hover:border-sky-500/50 text-[10px] font-mono text-slate-300 hover:text-white flex items-center space-x-1 disabled:opacity-50 cursor-pointer"
+                                title={
+                                  note.mode === "inventory_report"
+                                    ? "Create Google Sheet with stock changes and export as downloadable PDF"
+                                    : "Download report as PDF"
+                                }
                               >
-                                <Download className="w-3 h-3" />
-                                <span>.pdf</span>
+                                {exportingNoteId === note.id ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <Download className="w-3 h-3" />
+                                )}
+                                <span>
+                                  {note.mode === "inventory_report"
+                                    ? exportingNoteId === note.id
+                                      ? "Sheet..."
+                                      : "Sheet→.pdf"
+                                    : ".pdf"}
+                                </span>
                               </button>
                             )}
                             <button

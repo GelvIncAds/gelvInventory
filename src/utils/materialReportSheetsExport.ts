@@ -1,0 +1,603 @@
+import type { AdItem, BranchRequest, StockAuditLog } from "../types";
+import { getItemStockCondition } from "./stockThresholds";
+import {
+  buildApprovedRequestAllocations,
+  buildMaterialStockChangeRows,
+  type ApprovedRequestAllocationRow,
+  type MaterialStockChangeRow,
+} from "./materialStockReport";
+import { SheetsAuthError } from "./googleSheetsService";
+
+export interface MaterialReportSheetResult {
+  spreadsheetId: string;
+  spreadsheetUrl: string;
+  title: string;
+  pdfBlob: Blob;
+  fileName: string;
+  stockChangeCount: number;
+  approvedCount: number;
+}
+
+const SUMMARY_TAB = "Summary";
+const CHANGES_TAB = "Stock Changes";
+const APPROVED_TAB = "Approved Requests";
+
+const CHANGES_HEADERS = [
+  "Date",
+  "SKU",
+  "Material",
+  "Prev Stock",
+  "Change",
+  "New Stock",
+  "Type",
+  "Approved Branch",
+  "Requested By",
+  "Requisition",
+  "Explanation",
+  "Updated By",
+];
+
+const APPROVED_HEADERS = [
+  "Requisition ID",
+  "Branch",
+  "Branch Code",
+  "Requested By",
+  "Requester Email",
+  "Role",
+  "Materials Requested",
+  "Total Units",
+  "Shipping Status",
+  "HQ Stock Adjustment",
+];
+
+async function parseWorkspaceError(res: Response, fallback: string): Promise<Error> {
+  let message = fallback;
+  try {
+    const json = await res.json();
+    if (json?.error?.message) {
+      message = json.error.message;
+    }
+  } catch {
+    // ignore parse failure
+  }
+  if (res.status === 401 || res.status === 403) {
+    return new SheetsAuthError(
+      message || "Google Sheets/Drive permission is missing or expired. Please reconnect your Google account.",
+      res.status
+    );
+  }
+  return new Error(message);
+}
+
+function buildSummaryValues(
+  items: AdItem[],
+  stockRows: MaterialStockChangeRow[],
+  approvedRows: ApprovedRequestAllocationRow[],
+  generatedAt: string
+): (string | number)[][] {
+  const totalUnits = items.reduce((sum, i) => sum + Number(i.stock || 0), 0);
+  const criticalCount = items.filter((i) => getItemStockCondition(i).isCritical).length;
+  const lowCount = items.filter((i) => {
+    const c = getItemStockCondition(i);
+    return c.needsOrdering && !c.isCritical;
+  }).length;
+  const healthyCount = Math.max(0, items.length - criticalCount - lowCount);
+  const deductedApproved = approvedRows.filter((r) => r.stockDeducted).length;
+  const pendingDispatchApproved = approvedRows.length - deductedApproved;
+  const totalOut = stockRows.filter((r) => r.delta < 0).reduce((s, r) => s + Math.abs(r.delta), 0);
+  const totalIn = stockRows.filter((r) => r.delta > 0).reduce((s, r) => s + r.delta, 0);
+
+  const byCategory = new Map<string, { skus: number; units: number; alerts: number }>();
+  for (const item of items) {
+    const cur = byCategory.get(item.category) || { skus: 0, units: 0, alerts: 0 };
+    cur.skus += 1;
+    cur.units += Number(item.stock || 0);
+    if (getItemStockCondition(item).needsOrdering) cur.alerts += 1;
+    byCategory.set(item.category, cur);
+  }
+
+  const categoryRows = Array.from(byCategory.entries())
+    .sort((a, b) => b[1].units - a[1].units)
+    .map(([cat, v]) => [cat, v.skus, v.units, v.alerts]);
+
+  return [
+    ["GELV INC Advertising — Material Update & Stocks Report", "", "", ""],
+    ["Generated", generatedAt, "", ""],
+    ["Stock Rule", "HQ stock deducts ONLY when an approved request enters Dispatched / leaves HQ.", "", ""],
+    ["Attribution Rule", "Branch & requester attribution applies exclusively to approved requests.", "", ""],
+    ["", "", "", ""],
+    ["KEY METRICS", "Value", "", ""],
+    ["Total Tracked SKUs", items.length, "", ""],
+    ["Total Active Units", totalUnits, "", ""],
+    ["Healthy SKUs", healthyCount, "", ""],
+    ["Needs Ordering (Low Stock)", lowCount, "", ""],
+    ["Critical / Sold-Out SKUs", criticalCount, "", ""],
+    ["Recorded Material Stock Changes", stockRows.length, "", ""],
+    ["Units Added (Restocks)", totalIn, "", ""],
+    ["Units Deducted (Outbound)", totalOut, "", ""],
+    ["Approved Branch Requests (Total)", approvedRows.length, "", ""],
+    ["Approved — Dispatched / Deducted", deductedApproved, "", ""],
+    ["Approved — Pending Dispatch (At HQ)", pendingDispatchApproved, "", ""],
+    ["", "", "", ""],
+    ["STOCK BY CATEGORY", "SKUs", "Active Units", "Low/Critical Alerts"],
+    ...(categoryRows.length > 0 ? categoryRows : [["No inventory loaded", 0, 0, 0]]),
+  ];
+}
+
+function buildChangesValues(stockRows: MaterialStockChangeRow[]): (string | number)[][] {
+  if (stockRows.length === 0) {
+    return [
+      CHANGES_HEADERS,
+      [
+        "—",
+        "—",
+        "No material stock changes logged yet",
+        0,
+        0,
+        0,
+        "—",
+        "—",
+        "—",
+        "—",
+        "Adjust stock or mark an approved requisition as Dispatched to populate this sheet.",
+        "—",
+      ],
+    ];
+  }
+
+  return [
+    CHANGES_HEADERS,
+    ...stockRows.map((row) => [
+      new Date(row.timestamp).toLocaleString(),
+      row.sku,
+      row.itemTitle,
+      row.previousStock,
+      row.delta > 0 ? `+${row.delta}` : row.delta,
+      row.newStock,
+      row.changeType,
+      row.isApprovedRequest ? `${row.branchName} (${row.branchCode})` : "—",
+      row.isApprovedRequest ? `${row.requesterName} (${row.requesterEmail})` : "—",
+      row.isApprovedRequest
+        ? `${row.requestId}${row.shippingStatus ? ` (${row.shippingStatus})` : ""}`
+        : "—",
+      row.reason,
+      row.updatedBy,
+    ]),
+  ];
+}
+
+function buildApprovedValues(approvedRows: ApprovedRequestAllocationRow[]): (string | number)[][] {
+  if (approvedRows.length === 0) {
+    return [
+      APPROVED_HEADERS,
+      [
+        "—",
+        "—",
+        "—",
+        "No approved requisitions yet",
+        "—",
+        "—",
+        "Pending, declined, and cancelled requests are excluded.",
+        0,
+        "—",
+        "—",
+      ],
+    ];
+  }
+
+  return [
+    APPROVED_HEADERS,
+    ...approvedRows.map((row) => [
+      row.requestId,
+      row.branchName,
+      row.branchCode,
+      row.requesterName,
+      row.requesterEmail,
+      row.requesterRole,
+      row.itemsSummary,
+      row.totalUnits,
+      row.shippingStatus,
+      row.stockDeducted
+        ? `Deducted${row.stockDeductedAt ? ` (${new Date(row.stockDeductedAt).toLocaleDateString()})` : ""}`
+        : "Pending Dispatch (Still at HQ)",
+    ]),
+  ];
+}
+
+function columnWidthRequest(sheetId: number, colIndex: number, pixelSize: number) {
+  return {
+    updateDimensionProperties: {
+      range: {
+        sheetId,
+        dimension: "COLUMNS",
+        startIndex: colIndex,
+        endIndex: colIndex + 1,
+      },
+      properties: { pixelSize },
+      fields: "pixelSize",
+    },
+  };
+}
+
+function headerFormatRequest(sheetId: number, rowIndex: number, endColumnIndex: number) {
+  return {
+    repeatCell: {
+      range: {
+        sheetId,
+        startRowIndex: rowIndex,
+        endRowIndex: rowIndex + 1,
+        startColumnIndex: 0,
+        endColumnIndex,
+      },
+      cell: {
+        userEnteredFormat: {
+          backgroundColor: { red: 0.06, green: 0.09, blue: 0.16 },
+          textFormat: {
+            foregroundColor: { red: 0.96, green: 0.98, blue: 1 },
+            bold: true,
+            fontSize: 9,
+          },
+          verticalAlignment: "MIDDLE",
+          horizontalAlignment: "LEFT",
+          wrapStrategy: "WRAP",
+        },
+      },
+      fields:
+        "userEnteredFormat(backgroundColor,textFormat,verticalAlignment,horizontalAlignment,wrapStrategy)",
+    },
+  };
+}
+
+export async function createMaterialReportGoogleSheet(
+  accessToken: string,
+  data: {
+    items: AdItem[];
+    branchRequests: BranchRequest[];
+    auditLogs: StockAuditLog[];
+  }
+): Promise<{
+  spreadsheetId: string;
+  spreadsheetUrl: string;
+  title: string;
+  stockChangeCount: number;
+  approvedCount: number;
+}> {
+  const now = new Date();
+  const dateTag = now.toISOString().slice(0, 10);
+  const generatedAt = now.toLocaleString();
+  const title = `GELV INC - Material Report (${dateTag})`;
+
+  const stockRows = buildMaterialStockChangeRows(data.auditLogs, data.items, data.branchRequests);
+  const approvedRows = buildApprovedRequestAllocations(data.branchRequests);
+
+  const summaryValues = buildSummaryValues(data.items, stockRows, approvedRows, generatedAt);
+  const changesValues = buildChangesValues(stockRows);
+  const approvedValues = buildApprovedValues(approvedRows);
+
+  // 1. Create spreadsheet with 3 structured sheets
+  const createRes = await fetch("https://sheets.googleapis.com/v4/spreadsheets", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      properties: { title },
+      sheets: [
+        {
+          properties: {
+            sheetId: 0,
+            title: SUMMARY_TAB,
+            gridProperties: {
+              rowCount: Math.max(summaryValues.length + 4, 28),
+              columnCount: 4,
+              hideGridlines: false,
+            },
+          },
+        },
+        {
+          properties: {
+            sheetId: 1,
+            title: CHANGES_TAB,
+            gridProperties: {
+              rowCount: Math.max(changesValues.length + 4, 20),
+              columnCount: CHANGES_HEADERS.length,
+              frozenRowCount: 1,
+            },
+          },
+        },
+        {
+          properties: {
+            sheetId: 2,
+            title: APPROVED_TAB,
+            gridProperties: {
+              rowCount: Math.max(approvedValues.length + 4, 20),
+              columnCount: APPROVED_HEADERS.length,
+              frozenRowCount: 1,
+            },
+          },
+        },
+      ],
+    }),
+  });
+
+  if (!createRes.ok) {
+    throw await parseWorkspaceError(createRes, "Failed to create Material Report Google Sheet.");
+  }
+
+  const created = await createRes.json();
+  const spreadsheetId: string = created.spreadsheetId;
+  const spreadsheetUrl: string =
+    created.spreadsheetUrl || `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`;
+
+  // 2. Write all 3 tabs in one batchUpdate
+  const valuesRes = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values:batchUpdate`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        valueInputOption: "USER_ENTERED",
+        data: [
+          {
+            range: `'${SUMMARY_TAB}'!A1:D${summaryValues.length}`,
+            values: summaryValues,
+          },
+          {
+            range: `'${CHANGES_TAB}'!A1:L${changesValues.length}`,
+            values: changesValues,
+          },
+          {
+            range: `'${APPROVED_TAB}'!A1:J${approvedValues.length}`,
+            values: approvedValues,
+          },
+        ],
+      }),
+    }
+  );
+
+  if (!valuesRes.ok) {
+    throw await parseWorkspaceError(valuesRes, "Failed to populate Material Report Google Sheet.");
+  }
+
+  // 3. Apply clean formatting & column widths so the exported PDF is crisp and tabled (best-effort)
+  const formatRequests: any[] = [
+    // Summary banner row
+    {
+      repeatCell: {
+        range: { sheetId: 0, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: 4 },
+        cell: {
+          userEnteredFormat: {
+            backgroundColor: { red: 0.06, green: 0.09, blue: 0.16 },
+            textFormat: { foregroundColor: { red: 1, green: 1, blue: 1 }, bold: true, fontSize: 12 },
+            verticalAlignment: "MIDDLE",
+          },
+        },
+        fields: "userEnteredFormat(backgroundColor,textFormat,verticalAlignment)",
+      },
+    },
+    {
+      mergeCells: {
+        range: { sheetId: 0, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: 4 },
+        mergeType: "MERGE_ALL",
+      },
+    },
+    headerFormatRequest(0, 5, 4),
+    headerFormatRequest(0, 18, 4),
+    columnWidthRequest(0, 0, 270),
+    columnWidthRequest(0, 1, 220),
+    columnWidthRequest(0, 2, 130),
+    columnWidthRequest(0, 3, 140),
+
+    // Stock Changes header & wrap/widths
+    headerFormatRequest(1, 0, CHANGES_HEADERS.length),
+    {
+      repeatCell: {
+        range: {
+          sheetId: 1,
+          startRowIndex: 1,
+          endRowIndex: Math.max(changesValues.length, 2),
+          startColumnIndex: 0,
+          endColumnIndex: CHANGES_HEADERS.length,
+        },
+        cell: {
+          userEnteredFormat: {
+            verticalAlignment: "TOP",
+            wrapStrategy: "WRAP",
+            textFormat: { fontSize: 9 },
+          },
+        },
+        fields: "userEnteredFormat(verticalAlignment,wrapStrategy,textFormat)",
+      },
+    },
+    {
+      repeatCell: {
+        range: {
+          sheetId: 1,
+          startRowIndex: 1,
+          endRowIndex: Math.max(changesValues.length, 2),
+          startColumnIndex: 3,
+          endColumnIndex: 6,
+        },
+        cell: { userEnteredFormat: { horizontalAlignment: "RIGHT" } },
+        fields: "userEnteredFormat(horizontalAlignment)",
+      },
+    },
+    columnWidthRequest(1, 0, 135), // Date
+    columnWidthRequest(1, 1, 95),  // SKU
+    columnWidthRequest(1, 2, 185), // Material
+    columnWidthRequest(1, 3, 70),  // Prev
+    columnWidthRequest(1, 4, 65),  // Change
+    columnWidthRequest(1, 5, 70),  // New
+    columnWidthRequest(1, 6, 125), // Type
+    columnWidthRequest(1, 7, 155), // Approved Branch
+    columnWidthRequest(1, 8, 175), // Requested By
+    columnWidthRequest(1, 9, 135), // Requisition
+    columnWidthRequest(1, 10, 260), // Explanation
+    columnWidthRequest(1, 11, 145), // Updated By
+    {
+      setBasicFilter: {
+        filter: {
+          range: {
+            sheetId: 1,
+            startRowIndex: 0,
+            endRowIndex: changesValues.length,
+            startColumnIndex: 0,
+            endColumnIndex: CHANGES_HEADERS.length,
+          },
+        },
+      },
+    },
+
+    // Approved Requests header & wrap/widths
+    headerFormatRequest(2, 0, APPROVED_HEADERS.length),
+    {
+      repeatCell: {
+        range: {
+          sheetId: 2,
+          startRowIndex: 1,
+          endRowIndex: Math.max(approvedValues.length, 2),
+          startColumnIndex: 0,
+          endColumnIndex: APPROVED_HEADERS.length,
+        },
+        cell: {
+          userEnteredFormat: {
+            verticalAlignment: "TOP",
+            wrapStrategy: "WRAP",
+            textFormat: { fontSize: 9 },
+          },
+        },
+        fields: "userEnteredFormat(verticalAlignment,wrapStrategy,textFormat)",
+      },
+    },
+    columnWidthRequest(2, 0, 125), // Requisition
+    columnWidthRequest(2, 1, 165), // Branch
+    columnWidthRequest(2, 2, 85),  // Branch Code
+    columnWidthRequest(2, 3, 145), // Requested By
+    columnWidthRequest(2, 4, 195), // Email
+    columnWidthRequest(2, 5, 115), // Role
+    columnWidthRequest(2, 6, 260), // Materials
+    columnWidthRequest(2, 7, 80),  // Total Units
+    columnWidthRequest(2, 8, 145), // Shipping Status
+    columnWidthRequest(2, 9, 165), // HQ Stock Adjustment
+    {
+      setBasicFilter: {
+        filter: {
+          range: {
+            sheetId: 2,
+            startRowIndex: 0,
+            endRowIndex: approvedValues.length,
+            startColumnIndex: 0,
+            endColumnIndex: APPROVED_HEADERS.length,
+          },
+        },
+      },
+    },
+  ];
+
+  // Color-code positive/negative deltas on Stock Changes tab
+  stockRows.forEach((row, idx) => {
+    if (row.delta === 0) return;
+    formatRequests.push({
+      repeatCell: {
+        range: {
+          sheetId: 1,
+          startRowIndex: idx + 1,
+          endRowIndex: idx + 2,
+          startColumnIndex: 4,
+          endColumnIndex: 5,
+        },
+        cell: {
+          userEnteredFormat: {
+            textFormat: {
+              bold: true,
+              foregroundColor:
+                row.delta > 0
+                  ? { red: 0.02, green: 0.59, blue: 0.41 }
+                  : { red: 0.88, green: 0.11, blue: 0.28 },
+            },
+          },
+        },
+        fields: "userEnteredFormat.textFormat",
+      },
+    });
+  });
+
+  await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}:batchUpdate`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ requests: formatRequests }),
+    }
+  ).catch(() => {
+    // Non-critical styling failure
+  });
+
+  return {
+    spreadsheetId,
+    spreadsheetUrl,
+    title,
+    stockChangeCount: stockRows.length,
+    approvedCount: approvedRows.length,
+  };
+}
+
+export async function exportGoogleSheetToPdfBlob(
+  accessToken: string,
+  spreadsheetId: string
+): Promise<Blob> {
+  const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(spreadsheetId)}/export?mimeType=application%2Fpdf`;
+  const res = await fetch(url, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  if (!res.ok) {
+    throw await parseWorkspaceError(
+      res,
+      "Failed to export Google Sheet as PDF. Make sure Google Drive permission is granted."
+    );
+  }
+
+  return await res.blob();
+}
+
+export function triggerPdfBlobDownload(blob: Blob, fileName: string): void {
+  const objectUrl = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = objectUrl;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}
+
+export async function createAndExportMaterialReportPdf(
+  accessToken: string,
+  data: {
+    items: AdItem[];
+    branchRequests: BranchRequest[];
+    auditLogs: StockAuditLog[];
+  }
+): Promise<MaterialReportSheetResult> {
+  const sheet = await createMaterialReportGoogleSheet(accessToken, data);
+  const pdfBlob = await exportGoogleSheetToPdfBlob(accessToken, sheet.spreadsheetId);
+  const fileName = `${sheet.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.pdf`;
+  triggerPdfBlobDownload(pdfBlob, fileName);
+
+  return {
+    ...sheet,
+    pdfBlob,
+    fileName,
+  };
+}
