@@ -82,11 +82,6 @@ interface AuthContextType {
 
 const ADMIN_EMAILS_LOWER = new Set([
   "jade.gelv8@gmail.com",
-  "jys@gelvinc.com",
-  "admin@gelvinc.com",
-  "supplychain@gelvinc.com",
-  "hq@gelvinc.com",
-  "operations@gelvinc.com",
 ]);
 
 function isAdminEmail(email?: string | null): boolean {
@@ -96,7 +91,6 @@ function isAdminEmail(email?: string | null): boolean {
 
 function getDefaultAdminRoleForEmail(email: string): string {
   const normalized = email.trim().toLowerCase();
-  if (normalized === "jys@gelvinc.com") return "CEO";
   if (normalized === "jade.gelv8@gmail.com") return "Admin Assistant";
   return "Admin";
 }

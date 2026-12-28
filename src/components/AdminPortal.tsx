@@ -1548,7 +1548,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               </p>
             </div>
             <span className="px-3 py-1 bg-amber-500/15 text-amber-300 text-xs font-bold rounded-sm border border-amber-500/30">
-              Auto-Dispatched to: jade.gelv8@gmail.com, admin@gelvinc.com
+              Auto-Dispatched to: jade.gelv8@gmail.com, admingelv@gmail.com
             </span>
           </div>
 
@@ -1558,7 +1558,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             ) : (
               inquiries.map((inq) => {
                 const matchedItem = items.find((i) => i.id === inq.itemId);
-                const recipients = inq.sentToAdmins || ["jade.gelv8@gmail.com", "admin@gelvinc.com"];
+                const recipients = inq.sentToAdmins || ["jade.gelv8@gmail.com", "admingelv@gmail.com"];
 
                 return (
                   <div key={inq.id} className="p-4 bg-slate-950 rounded-sm border border-slate-800 text-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -1726,6 +1726,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               return filteredList.map((req) => {
                 const isApproved = req.status === "Approved & Dispatched";
                 const isDeclined = req.status === "Declined";
+                const isCancelled = req.status === "Cancelled";
                 const isShipped = req.shippingStatus === "Shipped Out & En Route";
                 const isDelivered = req.shippingStatus === "Delivered" || req.status === "Completed";
                 const notifCount = req.notifications?.length || 0;
@@ -1777,7 +1778,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
                       <div className="flex items-center space-x-2">
                         <span
-                          className={`px-3 py-1 rounded-sm text-xs font-extrabold uppercase ${ isApproved ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30" : isDeclined ? "bg-rose-500/15 text-rose-300 border border-rose-500/30" : "bg-amber-500/15 text-amber-300 border border-amber-500/30" }`}
+                          className={`px-3 py-1 rounded-sm text-xs font-extrabold uppercase ${ isApproved ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30" : isDeclined || isCancelled ? "bg-rose-500/15 text-rose-300 border border-rose-500/30" : "bg-amber-500/15 text-amber-300 border border-amber-500/30" }`}
                         >
                           {req.status}
                         </span>
@@ -1947,7 +1948,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                           </button>
                         )}
 
-                        {!isDeclined && !isApproved && (
+                        {!isDeclined && !isApproved && !isCancelled && (
                           <button
                             onClick={() => handleOpenDispatchModal(req, "decline")}
                             className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 font-bold text-xs rounded-sm border border-rose-500/30 transition-all flex items-center space-x-1"
@@ -2322,7 +2323,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-800">
                     {/* External Mailto Link */}
                     <a
-                      href={`mailto:${encodeURIComponent(dispatchModalReq.requesterEmail)}?cc=jade.gelv8@gmail.com,admingelv@gmail.com,admin@gelvinc.com&subject=${encodeURIComponent(
+                      href={`mailto:${encodeURIComponent(dispatchModalReq.requesterEmail)}?cc=jade.gelv8@gmail.com,admingelv@gmail.com&subject=${encodeURIComponent(
                         notifySubject
                       )}&body=${encodeURIComponent(notifyMessage)}`}
                       target="_blank"

@@ -146,7 +146,13 @@ export function readLocalEmployees(): EmployeeAccount[] {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
+        const gmailOnly = parsed.filter((emp: EmployeeAccount) =>
+          String(emp?.email || "").trim().toLowerCase().endsWith("@gmail.com")
+        );
+        if (gmailOnly.length !== parsed.length) {
+          localStorage.setItem(EMPLOYEES_STORAGE_KEY, JSON.stringify(gmailOnly));
+        }
+        return gmailOnly.length > 0 ? gmailOnly : [...INITIAL_EMPLOYEES];
       }
     }
   } catch {

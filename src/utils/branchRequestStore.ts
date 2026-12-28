@@ -1,4 +1,4 @@
-import { collection, doc, getDocs, limit, query, setDoc, where } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDocs, limit, query, setDoc, where } from "firebase/firestore";
 import { auth, db } from "../lib/firebase";
 import { BranchRequest, BranchRequestItem } from "../types";
 import { handleFirestoreError, OperationType, safeParseJsonResponse } from "./employeeStore";
@@ -213,7 +213,7 @@ export async function createBranchRequestWithFallback(payload: {
     createdAt: now,
     updatedAt: now,
     dispatchedToEmail: resolvedTargets.join(", "),
-    sentToEmails: [...resolvedTargets, "admin@gelvinc.com"],
+    sentToEmails: [...resolvedTargets],
   };
 
   const list = [created, ...getLocalBranchRequests().filter((r) => r.id !== created.id)];
@@ -232,4 +232,136 @@ export async function createBranchRequestWithFallback(payload: {
   }
 
   return created;
+}
+
+export interface BranchRequestActorContext {
+  userEmail?: string;
+  userName?: string;
+  userRole?: string;
+  userBranchCode?: string;
+  userBranchName?: string;
+  isAdmin?: boolean;
+}
+
+function buildActorHeaders(actor: BranchRequestActorContext): Record<string, string> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (actor.userEmail) headers["x-user-email"] = actor.userEmail;
+  if (actor.userName) headers["x-user-name"] = actor.userName;
+  if (actor.userRole) headers["x-user-role"] = actor.userRole;
+  if (actor.userBranchCode) headers["x-user-branch-code"] = actor.userBranchCode;
+  if (actor.userBranchName) headers["x-user-branch-name"] = actor.userBranchName;
+  if (actor.isAdmin) headers["x-admin-session"] = "true";
+  return headers;
+}
+
+export async function cancelBranchRequestWithFallback(
+  targetReq: BranchRequest,
+  actor: BranchRequestActorContext,
+  reason?: string
+): Promise<BranchRequest> {
+  const now = new Date().toISOString();
+  const actorLabel = actor.userName || actor.userEmail || "Employee";
+  const cleanedReason = (reason || "").trim().slice(0, 300);
+
+  let updated: BranchRequest = {
+    ...targetReq,
+    status: "Cancelled",
+    updatedAt: now,
+    hqNotes: cleanedReason
+      ? `Cancelled by ${actorLabel}: ${cleanedReason}`
+      : `Cancelled by ${actorLabel} on ${new Date(now).toLocaleDateString()}.`,
+  };
+
+  let serverHandled = false;
+  try {
+    const res = await fetch(
+      `/api/branch-requests/${encodeURIComponent(targetReq.id)}/cancel`,
+      {
+        method: "POST",
+        headers: buildActorHeaders(actor),
+        body: JSON.stringify({ actorName: actorLabel, reason: cleanedReason }),
+      }
+    );
+    const parsed = await safeParseJsonResponse(res);
+    if (res.ok && parsed.isJson && parsed.data?.success && parsed.data.data) {
+      updated = parsed.data.data;
+      serverHandled = true;
+    } else if (parsed.isJson && !res.ok && (res.status === 403 || res.status === 400)) {
+      throw new Error(parsed.data?.error || "Unable to cancel requisition.");
+    }
+  } catch (err: any) {
+    const msg = String(err?.message || "").toLowerCase();
+    if (msg.includes("permission") || msg.includes("cannot be cancelled")) {
+      throw err;
+    }
+  }
+
+  const nextLocal = getLocalBranchRequests().map((r) => (r.id === updated.id ? updated : r));
+  if (!nextLocal.some((r) => r.id === updated.id)) {
+    nextLocal.unshift(updated);
+  }
+  saveLocalBranchRequests(nextLocal);
+
+  if (auth.currentUser) {
+    try {
+      const { pdfDataUrl: _omit, ...compactDoc } = updated;
+      await setDoc(doc(db, COLLECTION_PATH, updated.id), stripUndefinedDeep(compactDoc), { merge: true });
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.UPDATE, `${COLLECTION_PATH}/${updated.id}`);
+      } catch (loggedErr) {
+        console.warn("Firestore branch_requests cancel warning:", loggedErr);
+      }
+      if (!serverHandled) {
+        throw new Error("Could not cancel this requisition right now.");
+      }
+    }
+  }
+
+  return updated;
+}
+
+export async function deleteBranchRequestWithFallback(
+  reqId: string,
+  actor: BranchRequestActorContext
+): Promise<void> {
+  const actorLabel = actor.userName || actor.userEmail || "Employee";
+  let serverHandled = false;
+
+  try {
+    const res = await fetch(`/api/branch-requests/${encodeURIComponent(reqId)}`, {
+      method: "DELETE",
+      headers: buildActorHeaders(actor),
+      body: JSON.stringify({ actorName: actorLabel }),
+    });
+    const parsed = await safeParseJsonResponse(res);
+    if (res.ok && parsed.isJson && parsed.data?.success) {
+      serverHandled = true;
+    } else if (parsed.isJson && !res.ok && res.status === 403) {
+      throw new Error(parsed.data?.error || "You do not have permission to delete this requisition.");
+    }
+  } catch (err: any) {
+    const msg = String(err?.message || "").toLowerCase();
+    if (msg.includes("permission")) {
+      throw err;
+    }
+  }
+
+  const nextLocal = getLocalBranchRequests().filter((r) => r.id !== reqId);
+  saveLocalBranchRequests(nextLocal);
+
+  if (auth.currentUser) {
+    try {
+      await deleteDoc(doc(db, COLLECTION_PATH, reqId));
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.DELETE, `${COLLECTION_PATH}/${reqId}`);
+      } catch (loggedErr) {
+        console.warn("Firestore branch_requests delete warning:", loggedErr);
+      }
+      if (!serverHandled) {
+        throw new Error("Could not delete this requisition right now.");
+      }
+    }
+  }
 }

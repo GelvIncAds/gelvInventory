@@ -977,7 +977,7 @@ function apiSubmitInquiry(payload) {
     totalAmount: Number(item.dailyPrice || 0) * Number(payload.durationDays || 1) * qty,
     status: 'Confirmed',
     createdAt: new Date().toISOString(),
-    sentToAdminsJson: JSON.stringify([HQ_TARGET_EMAIL, 'JYS@gelvinc.com'])
+    sentToAdminsJson: JSON.stringify([HQ_TARGET_EMAIL, HQ_SECONDARY_EMAIL])
   };
   inquiries.unshift(inq);
   writeSheetObjects_('Inquiries', inquiries);
@@ -1932,127 +1932,5 @@ function getInitialEmployees_() {
 }
 
 function getSeedBranchRequests_() {
-  const now = Date.now();
-  return [
-    {
-      id: 'BR-892011',
-      branchName: 'Great Print & Sign',
-      branchCode: 'GPS-02',
-      requesterName: 'Marco Reyes',
-      requesterEmail: 'gps.branch@gelvinc.com',
-      requesterRole: 'Graphic Artist',
-      requiredByDate: new Date(now + 3 * 86400000).toISOString().split('T')[0],
-      priority: 'High Priority',
-      purpose: 'Restock heavy gloss tarpaulin rolls for city billboard campaigns',
-      items: [{
-        itemId: 'item-1',
-        itemTitle: 'Heavy-Duty Frontlit Gloss Tarpaulin 13oz',
-        category: 'Tarpaulin',
-        dimensions: '10ft x 164ft (3.2m x 50m)',
-        requestedQuantity: 8,
-        unit: 'rolls'
-      }],
-      status: 'Approved & Dispatched',
-      shippingStatus: 'Shipped Out & En Route',
-      courierName: 'GELV Logistics Fleet - Truck #4',
-      trackingNumber: 'TRK-GPS-49201',
-      estimatedDeliveryDate: new Date(now + 2 * 86400000).toISOString().split('T')[0],
-      shippedAt: new Date(now - 3600000 * 6).toISOString(),
-      createdAt: new Date(now - 86400000 * 2).toISOString(),
-      updatedAt: new Date(now - 3600000 * 6).toISOString(),
-      dispatchedToEmail: HQ_TARGET_EMAIL,
-      sentToEmails: [HQ_TARGET_EMAIL, 'gps.branch@gelvinc.com'],
-      notifications: [{
-        id: 'notif-1',
-        type: 'Waybill & Shipment Dispatched',
-        title: 'Materials Shipped to Great Print & Sign',
-        message: 'Your requisition of 8 rolls has been dispatched via Logistics Truck #4. Waybill: TRK-GPS-49201.',
-        recipientEmail: 'gps.branch@gelvinc.com',
-        sentBy: 'HQ Admin (' + HQ_TARGET_EMAIL + ')',
-        timestamp: new Date(now - 3600000 * 6).toISOString()
-      }]
-    },
-    {
-      id: 'BR-741029',
-      branchName: 'VG Formera',
-      branchCode: 'VGF-03',
-      requesterName: 'Victoria Garcia',
-      requesterEmail: 'vgf.branch@gelvinc.com',
-      requesterRole: 'Branch Manager',
-      requiredByDate: new Date(now + 5 * 86400000).toISOString().split('T')[0],
-      priority: 'Normal',
-      purpose: 'Panaflex flex banners and lightbox backdrops for commercial clients',
-      items: [{
-        itemId: 'item-3',
-        itemTitle: 'Commercial Panaflex Backlit Substrate Flex Banner',
-        category: 'Panaflex',
-        dimensions: '8.2ft x 164ft (2.5m x 50m)',
-        requestedQuantity: 5,
-        unit: 'rolls'
-      }],
-      status: 'Pending HQ Review',
-      shippingStatus: 'Pending Fulfillment',
-      createdAt: new Date(now - 86400000).toISOString(),
-      updatedAt: new Date(now - 86400000).toISOString(),
-      dispatchedToEmail: HQ_TARGET_EMAIL,
-      sentToEmails: [HQ_TARGET_EMAIL, 'vgf.branch@gelvinc.com'],
-      notifications: []
-    },
-    {
-      id: 'BR-618302',
-      branchName: 'Kulay Advertising',
-      branchCode: 'KUL-04',
-      requesterName: 'Danilo Cruz',
-      requesterEmail: 'kulay.branch@gelvinc.com',
-      requesterRole: 'Operations Manager',
-      requiredByDate: new Date(now + 4 * 86400000).toISOString().split('T')[0],
-      priority: 'Emergency Restock',
-      purpose: 'Vehicle wrap vinyl sticker rolls for fleet branding project',
-      items: [{
-        itemId: 'item-5',
-        itemTitle: 'Self-Adhesive Premium Gloss Vinyl Sticker Roll',
-        category: 'Stickers',
-        dimensions: '4.5ft x 164ft (1.37m x 50m)',
-        requestedQuantity: 6,
-        unit: 'rolls'
-      }],
-      status: 'Pending HQ Review',
-      shippingStatus: 'Pending Fulfillment',
-      createdAt: new Date(now - 3600000 * 12).toISOString(),
-      updatedAt: new Date(now - 3600000 * 12).toISOString(),
-      dispatchedToEmail: HQ_TARGET_EMAIL,
-      sentToEmails: [HQ_TARGET_EMAIL, 'kulay.branch@gelvinc.com'],
-      notifications: []
-    },
-    {
-      id: 'BR-552914',
-      branchName: 'Taytay Print & Sign',
-      branchCode: 'TPS-05',
-      requesterName: 'Elena Santos',
-      requesterEmail: 'taytay.branch@gelvinc.com',
-      requesterRole: 'Logistics',
-      requiredByDate: new Date(now + 6 * 86400000).toISOString().split('T')[0],
-      priority: 'Normal',
-      purpose: 'Large format satin photographic paper replenishment',
-      items: [{
-        itemId: 'item-8',
-        itemTitle: 'Large Format Microporous Satin Photo Paper Roll',
-        category: 'Photopapers',
-        dimensions: '3ft x 100ft (0.914m x 30m)',
-        requestedQuantity: 4,
-        unit: 'rolls'
-      }],
-      status: 'Approved & Dispatched',
-      shippingStatus: 'Delivered',
-      courierName: 'Direct Branch Dispatch',
-      trackingNumber: 'TRK-TPS-91023',
-      estimatedDeliveryDate: new Date(now - 86400000).toISOString().split('T')[0],
-      shippedAt: new Date(now - 86400000 * 2).toISOString(),
-      createdAt: new Date(now - 86400000 * 3).toISOString(),
-      updatedAt: new Date(now - 86400000).toISOString(),
-      dispatchedToEmail: HQ_TARGET_EMAIL,
-      sentToEmails: [HQ_TARGET_EMAIL, 'taytay.branch@gelvinc.com'],
-      notifications: []
-    }
-  ];
+  return [];
 }

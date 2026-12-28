@@ -159,7 +159,7 @@ export interface BranchRequest {
   priority: 'Normal' | 'High Priority' | 'Emergency Restock';
   purpose: string;
   items: BranchRequestItem[];
-  status: 'Pending HQ Review' | 'Approved & Dispatched' | 'Partial Delivery' | 'Completed' | 'Declined';
+  status: 'Pending HQ Review' | 'Approved & Dispatched' | 'Partial Delivery' | 'Completed' | 'Declined' | 'Cancelled';
   shippingStatus?: 'Pending Fulfillment' | 'Preparing for Dispatch' | 'Shipped Out & En Route' | 'Delivered' | 'Ready for Pickup';
   courierName?: string;
   trackingNumber?: string;

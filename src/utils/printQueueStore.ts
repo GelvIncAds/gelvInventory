@@ -57,7 +57,7 @@ export function getPrintQueueActor(user: GoogleUser | null, isAdmin: boolean): {
     return {
       isSignedIn: true,
       isGelvEmployee: true,
-      email: "admin@gelvinc.com",
+      email: "jade.gelv8@gmail.com",
       name: "HQ Admin",
       branchCode: GELV_MAIN_BRANCH_CODE,
       branchName: GELV_MAIN_BRANCH_NAME,

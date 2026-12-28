@@ -292,7 +292,7 @@ export function generateRequestPDF(
   doc.setFont("helvetica", "bold");
   doc.setTextColor(51, 65, 85);
   doc.text(
-    "• Primary Dispatch Recipient: jade.gelv8@gmail.com\n• Operations Team: admin@gelvinc.com\n• GELV INC Central Inventory Real-time Database",
+    "• Primary Dispatch Recipient: jade.gelv8@gmail.com\n• Operations Team: admingelv@gmail.com\n• GELV INC Central Inventory Real-time Database",
     margin + 3,
     y
   );

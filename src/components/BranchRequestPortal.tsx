@@ -50,7 +50,9 @@ import {
   sendGmailMessageWithAttachment,
 } from "../utils/gmailSender";
 import {
+  cancelBranchRequestWithFallback,
   createBranchRequestWithFallback,
+  deleteBranchRequestWithFallback,
   fetchBranchRequestsWithFallback,
 } from "../utils/branchRequestStore";
 import { OFFICIAL_BRANCHES, COMPANY_ROLES } from "../data/branches";
@@ -79,6 +81,9 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
   } = useAuth();
   const canViewAllRequisitions = Boolean(
     user ? hasAdminDbAccess(user.role, user.temporaryAdminClearance) : isAdmin
+  );
+  const canDeleteRequisition = Boolean(
+    isAdmin && (!user || hasAdminDbAccess(user.role, user.temporaryAdminClearance))
   );
   const [activeTab, setActiveTab] = useState<"form" | "history">("form");
 
@@ -188,6 +193,13 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
   const [historyFilterStatus, setHistoryFilterStatus] = useState<string>("All");
   const [historyFilterBranch, setHistoryFilterBranch] = useState<string>("All");
   const [expandedNotifReqIds, setExpandedNotifReqIds] = useState<Record<string, boolean>>({});
+  const [manageTargetReq, setManageTargetReq] = useState<BranchRequest | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [isMutatingReq, setIsMutatingReq] = useState(false);
+  const [historyActionNotice, setHistoryActionNotice] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   const lastSyncedEmailRef = useRef<string | null>(null);
 
@@ -1538,6 +1550,7 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                   <option value="Approved &amp; Dispatched">Approved &amp; Dispatched</option>
                   <option value="Completed">Completed</option>
                   <option value="Declined">Declined</option>
+                  <option value="Cancelled">Cancelled</option>
                 </select>
               </div>
             </div>
@@ -1614,6 +1627,26 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
             ) : null}
           </div>
 
+          {historyActionNotice && (
+            <div
+              className={`p-3 rounded-sm border text-xs flex items-center justify-between gap-2 ${
+                historyActionNotice.type === "success"
+                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                  : "bg-rose-500/10 border-rose-500/30 text-rose-300"
+              }`}
+            >
+              <span>{historyActionNotice.text}</span>
+              <button
+                type="button"
+                onClick={() => setHistoryActionNotice(null)}
+                className="text-current opacity-70 hover:opacity-100 cursor-pointer shrink-0"
+                aria-label="Dismiss notice"
+              >
+                &times;
+              </button>
+            </div>
+          )}
+
           {/* History List */}
           {isLoadingHistory ? (
             <div className="p-10 text-center text-slate-500 font-mono text-xs uppercase tracking-[0.06em]">
@@ -1633,10 +1666,13 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
               {filteredHistory.map((req) => {
                 const isApproved = req.status === "Approved & Dispatched";
                 const isDeclined = req.status === "Declined";
+                const isCancelled = req.status === "Cancelled";
                 const isShipped = req.shippingStatus === "Shipped Out & En Route";
                 const isDelivered = req.shippingStatus === "Delivered" || req.status === "Completed";
                 const notifList = req.notifications || [];
                 const isExpanded = expandedNotifReqIds[req.id];
+                const showCancelBtn = Boolean(user || isAdmin) && !isCancelled && !isDelivered;
+                const showDeleteBtn = canDeleteRequisition && (isCancelled || isDelivered);
 
                 return (
                   <div
@@ -1695,7 +1731,7 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                           className={`font-bold ${
                             isApproved
                               ? "text-emerald-400"
-                              : isDeclined
+                              : isDeclined || isCancelled
                               ? "text-rose-400"
                               : "text-amber-400"
                           }`}
@@ -1925,6 +1961,21 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
                           <Download className="w-3.5 h-3.5 text-sky-400" />
                           <span>PDF Slip</span>
                         </button>
+
+                        {(showCancelBtn || showDeleteBtn) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCancelReason("");
+                              setHistoryActionNotice(null);
+                              setManageTargetReq(req);
+                            }}
+                            className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/40 text-rose-400 text-[11px] font-semibold uppercase tracking-[0.04em] rounded-sm transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>{showDeleteBtn ? "Delete" : "Cancel"}</span>
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -2078,6 +2129,180 @@ export const BranchRequestPortal: React.FC<BranchRequestPortalProps> = ({
           </div>
         </div>
       )}
+      {/* CANCEL / DELETE REQUISITION CONFIRMATION MODAL */}
+      {manageTargetReq && (() => {
+        const canCancelTarget =
+          manageTargetReq.status !== "Cancelled" &&
+          manageTargetReq.status !== "Completed" &&
+          manageTargetReq.shippingStatus !== "Delivered";
+        const canDeleteTarget = canDeleteRequisition && !canCancelTarget;
+        const actorCtx = {
+          userEmail: user?.email,
+          userName: user?.name || user?.email,
+          userRole: user?.role,
+          userBranchCode: user?.branchCode,
+          userBranchName: user?.branchName,
+          isAdmin,
+        };
+
+        const handleCancelRequest = async () => {
+          if (isMutatingReq) return;
+          setIsMutatingReq(true);
+          setHistoryActionNotice(null);
+          try {
+            const updated = await cancelBranchRequestWithFallback(
+              manageTargetReq,
+              actorCtx,
+              cancelReason
+            );
+            setHistory((prev) =>
+              prev.map((r) => (r.id === updated.id ? updated : r))
+            );
+            setHistoryActionNotice({
+              type: "success",
+              text: canDeleteRequisition
+                ? `Requisition ${updated.id} has been marked as Cancelled. Click "Delete" to remove it permanently.`
+                : `Requisition ${updated.id} has been marked as Cancelled.`,
+            });
+            setManageTargetReq(null);
+            setCancelReason("");
+          } catch (err: any) {
+            setHistoryActionNotice({
+              type: "error",
+              text: err?.message || "Could not cancel this requisition.",
+            });
+          } finally {
+            setIsMutatingReq(false);
+          }
+        };
+
+        const handleDeleteRequest = async () => {
+          if (isMutatingReq || !canDeleteTarget) return;
+          setIsMutatingReq(true);
+          setHistoryActionNotice(null);
+          try {
+            await deleteBranchRequestWithFallback(manageTargetReq.id, actorCtx);
+            setHistory((prev) => prev.filter((r) => r.id !== manageTargetReq.id));
+            setHistoryActionNotice({
+              type: "success",
+              text: `Requisition ${manageTargetReq.id} has been permanently deleted.`,
+            });
+            setManageTargetReq(null);
+            setCancelReason("");
+          } catch (err: any) {
+            setHistoryActionNotice({
+              type: "error",
+              text: err?.message || "Could not delete this requisition.",
+            });
+          } finally {
+            setIsMutatingReq(false);
+          }
+        };
+
+        return (
+          <div
+            onClick={() => {
+              if (!isMutatingReq) setManageTargetReq(null);
+            }}
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[1px] flex items-center justify-center p-4"
+          >
+            <div
+              role="dialog"
+              aria-label={canCancelTarget ? "Cancel requisition" : "Delete requisition"}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-sm shadow-2xl p-5 space-y-4 text-xs"
+            >
+              <div className="flex items-start justify-between gap-2 border-b border-slate-800 pb-3">
+                <div>
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                    <span>
+                      {canCancelTarget
+                        ? `Cancel Requisition ${manageTargetReq.id}`
+                        : `Delete Requisition ${manageTargetReq.id}`}
+                    </span>
+                  </h3>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {manageTargetReq.branchName} · {manageTargetReq.items.length} item(s) · Status: {manageTargetReq.status}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={isMutatingReq}
+                  onClick={() => setManageTargetReq(null)}
+                  className="text-slate-400 hover:text-white text-lg leading-none cursor-pointer disabled:opacity-50"
+                  aria-label="Close modal"
+                >
+                  &times;
+                </button>
+              </div>
+
+              {canCancelTarget && (
+                <div className="space-y-1.5">
+                  <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">
+                    Reason for Cancelling (Optional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={cancelReason}
+                    onChange={(e) => setCancelReason(e.target.value)}
+                    maxLength={300}
+                    placeholder="e.g. No longer needed, submitted duplicate request..."
+                    className="w-full p-2 rounded-sm bg-slate-950 border border-slate-700/80 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 outline-none"
+                  />
+                </div>
+              )}
+
+              <div className="space-y-2">
+                {canCancelTarget && (
+                  <button
+                    type="button"
+                    disabled={isMutatingReq}
+                    onClick={handleCancelRequest}
+                    className="w-full px-3.5 py-2.5 rounded-sm bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/40 text-amber-300 text-left transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <div className="font-bold flex items-center gap-1.5">
+                      <XCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{isMutatingReq ? "Processing..." : "Cancel Request"}</span>
+                    </div>
+                    <div className="text-[10px] text-slate-400 mt-0.5">
+                      Keeps this request in history marked as Cancelled for reference.
+                    </div>
+                  </button>
+                )}
+
+                {canDeleteTarget && (
+                  <button
+                    type="button"
+                    disabled={isMutatingReq}
+                    onClick={handleDeleteRequest}
+                    className="w-full px-3.5 py-2.5 rounded-sm bg-rose-600 hover:bg-rose-500 text-white text-left transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <div className="font-bold flex items-center gap-1.5">
+                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>{isMutatingReq ? "Processing..." : "Delete Request Permanently"}</span>
+                    </div>
+                    <div className="text-[10px] text-white/85 mt-0.5">
+                      Removes this requisition completely from history and storage.
+                    </div>
+                  </button>
+                )}
+              </div>
+
+              <div className="pt-2 border-t border-slate-800 flex justify-end">
+                <button
+                  type="button"
+                  disabled={isMutatingReq}
+                  onClick={() => setManageTargetReq(null)}
+                  className="px-3.5 py-1.5 rounded-sm bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  {canCancelTarget ? "Keep Request" : "Close"}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

@@ -280,6 +280,15 @@ function loadData() {
       saveData();
     }
 
+    // Keep only accounts connected to a @gmail.com address
+    const beforeEmpCount = employeesDb.length;
+    employeesDb = employeesDb.filter((emp) =>
+      String(emp.email || "").trim().toLowerCase().endsWith("@gmail.com")
+    );
+    if (employeesDb.length !== beforeEmpCount) {
+      saveData();
+    }
+
     // Ensure all employees carry accurate adminDbAccess flag, enforce jade.gelv8@gmail.com as Admin Assistant, and write JSON files
     employeesDb = employeesDb.map((emp) => {
       const isJade = emp.email?.trim().toLowerCase() === "jade.gelv8@gmail.com";
@@ -314,134 +323,7 @@ function loadData() {
 }
 
 function getSeedBranchRequests(): BranchRequest[] {
-  return [
-    {
-      id: "BR-892011",
-      branchName: "Great Print & Sign",
-      branchCode: "GPS-02",
-      requesterName: "Marco Reyes",
-      requesterEmail: "gps.branch@gelvinc.com",
-      requesterRole: "Branch Production Lead",
-      requiredByDate: new Date(Date.now() + 3 * 86400000).toISOString().split("T")[0],
-      priority: "High Priority",
-      purpose: "Restock heavy gloss tarpaulin rolls for city billboard campaigns",
-      items: [
-        {
-          itemId: "item-1",
-          itemTitle: "Heavy-Duty Frontlit Gloss Tarpaulin 13oz",
-          category: "Tarpaulin",
-          dimensions: "10ft x 164ft (3.2m x 50m)",
-          requestedQuantity: 8,
-          unit: "rolls"
-        }
-      ],
-      status: "Approved & Dispatched",
-      shippingStatus: "Shipped Out & En Route",
-      courierName: "GELV Logistics Fleet - Truck #4",
-      trackingNumber: "TRK-GPS-49201",
-      estimatedDeliveryDate: new Date(Date.now() + 2 * 86400000).toISOString().split("T")[0],
-      shippedAt: new Date(Date.now() - 3600000 * 6).toISOString(),
-      createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
-      updatedAt: new Date(Date.now() - 3600000 * 6).toISOString(),
-      dispatchedToEmail: "jade.gelv8@gmail.com",
-      sentToEmails: ["jade.gelv8@gmail.com", "gps.branch@gelvinc.com"],
-      notifications: [
-        {
-          id: "notif-1",
-          type: "Waybill & Shipment Dispatched",
-          title: "Materials Shipped to Great Print & Sign",
-          message: "Your requisition of 8 rolls has been dispatched via Logistics Truck #4. Waybill: TRK-GPS-49201.",
-          recipientEmail: "gps.branch@gelvinc.com",
-          sentBy: "HQ Admin (jade.gelv8@gmail.com)",
-          timestamp: new Date(Date.now() - 3600000 * 6).toISOString(),
-          delivered: true
-        }
-      ]
-    },
-    {
-      id: "BR-741029",
-      branchName: "VG Formera",
-      branchCode: "VGF-03",
-      requesterName: "Carla Bautista",
-      requesterEmail: "vgf.branch@gelvinc.com",
-      requesterRole: "Branch Manager / Artist",
-      requiredByDate: new Date(Date.now() + 5 * 86400000).toISOString().split("T")[0],
-      priority: "Normal",
-      purpose: "Panaflex flex banners and lightbox backdrops for commercial clients",
-      items: [
-        {
-          itemId: "item-3",
-          itemTitle: "Commercial Panaflex Backlit Substrate Flex Banner",
-          category: "Panaflex",
-          dimensions: "8.2ft x 164ft (2.5m x 50m)",
-          requestedQuantity: 5,
-          unit: "rolls"
-        }
-      ],
-      status: "Pending HQ Review",
-      createdAt: new Date(Date.now() - 86400000).toISOString(),
-      updatedAt: new Date(Date.now() - 86400000).toISOString(),
-      dispatchedToEmail: "jade.gelv8@gmail.com",
-      sentToEmails: ["jade.gelv8@gmail.com", "vgf.branch@gelvinc.com"]
-    },
-    {
-      id: "BR-618302",
-      branchName: "Kulay Advertising",
-      branchCode: "KUL-04",
-      requesterName: "Danilo Cruz",
-      requesterEmail: "kulay.branch@gelvinc.com",
-      requesterRole: "Studio Branch Manager",
-      requiredByDate: new Date(Date.now() + 4 * 86400000).toISOString().split("T")[0],
-      priority: "Emergency Restock",
-      purpose: "Vehicle wrap vinyl sticker rolls for fleet branding project",
-      items: [
-        {
-          itemId: "item-5",
-          itemTitle: "Self-Adhesive Premium Gloss Vinyl Sticker Roll",
-          category: "Stickers",
-          dimensions: "4.5ft x 164ft (1.37m x 50m)",
-          requestedQuantity: 6,
-          unit: "rolls"
-        }
-      ],
-      status: "Pending HQ Review",
-      createdAt: new Date(Date.now() - 3600000 * 12).toISOString(),
-      updatedAt: new Date(Date.now() - 3600000 * 12).toISOString(),
-      dispatchedToEmail: "jade.gelv8@gmail.com",
-      sentToEmails: ["jade.gelv8@gmail.com", "kulay.branch@gelvinc.com"]
-    },
-    {
-      id: "BR-552914",
-      branchName: "Taytay Print & Sign",
-      branchCode: "TPS-05",
-      requesterName: "Elena Santos",
-      requesterEmail: "taytay.branch@gelvinc.com",
-      requesterRole: "Branch Production Specialist",
-      requiredByDate: new Date(Date.now() + 6 * 86400000).toISOString().split("T")[0],
-      priority: "Normal",
-      purpose: "Large format satin photographic paper replenishment",
-      items: [
-        {
-          itemId: "item-8",
-          itemTitle: "Large Format Microporous Satin Photo Paper Roll",
-          category: "Photopapers",
-          dimensions: "3ft x 100ft (0.914m x 30m)",
-          requestedQuantity: 4,
-          unit: "rolls"
-        }
-      ],
-      status: "Approved & Dispatched",
-      shippingStatus: "Delivered",
-      courierName: "Direct Branch Dispatch",
-      trackingNumber: "TRK-TPS-91023",
-      estimatedDeliveryDate: new Date(Date.now() - 86400000).toISOString().split("T")[0],
-      shippedAt: new Date(Date.now() - 86400000 * 2).toISOString(),
-      createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
-      updatedAt: new Date(Date.now() - 86400000).toISOString(),
-      dispatchedToEmail: "jade.gelv8@gmail.com",
-      sentToEmails: ["jade.gelv8@gmail.com", "taytay.branch@gelvinc.com"]
-    }
-  ];
+  return [];
 }
 
 const inventorySseClients = new Set<express.Response>();
@@ -650,7 +532,7 @@ function resolvePrintQueueCaller(req: express.Request): {
 
   if (isAdminSession) {
     return {
-      email: "admin@gelvinc.com",
+      email: "jade.gelv8@gmail.com",
       name: "HQ Admin",
       branchCode: "GELV-01",
       branchName: "GELV INC Advertising",
@@ -782,11 +664,6 @@ async function startServer() {
 
     const SERVER_ADMIN_EMAILS = new Set([
       "jade.gelv8@gmail.com",
-      "jys@gelvinc.com",
-      "admin@gelvinc.com",
-      "supplychain@gelvinc.com",
-      "hq@gelvinc.com",
-      "operations@gelvinc.com",
     ]);
 
     if (callerEmail) {
@@ -794,7 +671,7 @@ async function startServer() {
       const isKnownAdminEmail = SERVER_ADMIN_EMAILS.has(callerEmail);
       let effectiveRole = emp ? emp.role : callerRole;
       if (isKnownAdminEmail && (!effectiveRole || !hasAdminDbAccess(effectiveRole))) {
-        effectiveRole = callerEmail === "jade.gelv8@gmail.com" ? "Admin Assistant" : callerEmail === "jys@gelvinc.com" ? "CEO" : "Admin";
+        effectiveRole = callerEmail === "jade.gelv8@gmail.com" ? "Admin Assistant" : "Admin";
       }
       const tempActive = emp ? hasActiveTempClearance(emp.temporaryAdminClearance) : false;
       const authorized = Boolean((effectiveRole && hasAdminDbAccess(effectiveRole)) || tempActive || isKnownAdminEmail || callerAdminSession);
@@ -1656,7 +1533,7 @@ async function startServer() {
     item.lastUpdated = new Date().toISOString();
 
     const totalAmount = item.dailyPrice * durationDays * requestedUnits;
-    const defaultAdmins = ["jade.gelv8@gmail.com", "JYS@gelvinc.com", "admin@gelvinc.com", "ops@gelvinc.com"];
+    const defaultAdmins = ["jade.gelv8@gmail.com", "admingelv@gmail.com"];
     const adminRecipients = sentToAdmins && Array.isArray(sentToAdmins) ? sentToAdmins : defaultAdmins;
 
     const newInquiry: Inquiry = {
@@ -1828,7 +1705,7 @@ async function startServer() {
       updatedAt: new Date().toISOString(),
       pdfDataUrl: pdfDataUrl || undefined,
       dispatchedToEmail: primaryTargetEmail,
-      sentToEmails: [...targetEmails, "admin@gelvinc.com"],
+      sentToEmails: [...targetEmails],
     };
 
     branchRequestsDb.unshift(newReq);
@@ -2004,6 +1881,130 @@ async function startServer() {
       success: true,
       message: `Requisition ${targetReq.id} status updated to '${targetReq.status}' and requestor notified!`,
       data: targetReq
+    });
+  });
+
+  function canManageBranchRequest(req: express.Request, targetReq: BranchRequest): boolean {
+    const callerEmail = (req.headers["x-user-email"] as string | undefined)?.trim().toLowerCase() || "";
+    const callerRole = (req.headers["x-user-role"] as string | undefined)?.trim() || "";
+    const callerBranchCode = (req.headers["x-user-branch-code"] as string | undefined)?.trim().toLowerCase() || "";
+    const callerBranchName = (req.headers["x-user-branch-name"] as string | undefined)?.trim().toLowerCase() || "";
+    const callerAdminSession = (req.headers["x-admin-session"] as string | undefined)?.trim() === "true";
+
+    const matchedEmp = callerEmail
+      ? employeesDb.find((e) => e.email.toLowerCase() === callerEmail)
+      : undefined;
+
+    const effectiveRole = matchedEmp ? matchedEmp.role : callerRole;
+    const effectiveBranchCode = (matchedEmp?.branchCode || callerBranchCode).toLowerCase();
+    const effectiveBranchName = (matchedEmp?.branchName || callerBranchName).toLowerCase();
+
+    const isPrivileged = Boolean(
+      (effectiveRole && hasAdminDbAccess(effectiveRole)) ||
+      (matchedEmp && hasActiveTempClearance(matchedEmp.temporaryAdminClearance)) ||
+      callerAdminSession
+    );
+    if (isPrivileged) return true;
+
+    if (callerEmail && targetReq.requesterEmail.toLowerCase() === callerEmail) return true;
+    if (effectiveBranchCode && targetReq.branchCode.toLowerCase() === effectiveBranchCode) return true;
+    if (effectiveBranchName && targetReq.branchName.toLowerCase() === effectiveBranchName) return true;
+    return false;
+  }
+
+  // POST /api/branch-requests/:id/cancel - Cancel a pre-existing branch requisition
+  app.post("/api/branch-requests/:id/cancel", (req, res) => {
+    const requestIndex = branchRequestsDb.findIndex((r) => r.id === req.params.id);
+    if (requestIndex === -1) {
+      return res.status(404).json({ success: false, error: "Branch request not found." });
+    }
+
+    const targetReq = branchRequestsDb[requestIndex];
+    if (!canManageBranchRequest(req, targetReq)) {
+      return res.status(403).json({
+        success: false,
+        error: "You do not have permission to cancel this requisition.",
+      });
+    }
+
+    if (targetReq.status === "Completed" || targetReq.shippingStatus === "Delivered") {
+      return res.status(400).json({
+        success: false,
+        error: "Completed or delivered requisitions cannot be cancelled.",
+      });
+    }
+
+    const actor =
+      String(req.body?.actorName || req.headers["x-user-name"] || req.headers["x-user-email"] || "Employee").trim();
+    const reason = String(req.body?.reason || "").trim().slice(0, 300);
+    const now = new Date().toISOString();
+
+    targetReq.status = "Cancelled";
+    targetReq.updatedAt = now;
+    targetReq.hqNotes = reason
+      ? `Cancelled by ${actor}: ${reason}`
+      : `Cancelled by ${actor} on ${new Date(now).toLocaleDateString()}.`;
+
+    auditLogs.unshift({
+      id: `log-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      itemId: targetReq.id,
+      itemTitle: `Requisition Cancelled: ${targetReq.id}`,
+      previousStock: 0,
+      newStock: 0,
+      updatedBy: actor,
+      timestamp: now,
+      reason: reason
+        ? `Cancelled branch requisition ${targetReq.id} (${targetReq.branchName}) - ${reason}`
+        : `Cancelled branch requisition ${targetReq.id} (${targetReq.branchName})`,
+    });
+
+    saveData();
+
+    res.json({
+      success: true,
+      message: `Requisition ${targetReq.id} has been cancelled.`,
+      data: targetReq,
+    });
+  });
+
+  // DELETE /api/branch-requests/:id - Permanently delete a pre-existing branch requisition
+  app.delete("/api/branch-requests/:id", (req, res) => {
+    const requestIndex = branchRequestsDb.findIndex((r) => r.id === req.params.id);
+    if (requestIndex === -1) {
+      return res.status(404).json({ success: false, error: "Branch request not found." });
+    }
+
+    const targetReq = branchRequestsDb[requestIndex];
+    const isAdminSessionActive = (req.headers["x-admin-session"] as string | undefined)?.trim() === "true";
+    const authResult = authorizeAdminSubStrainCaller(req);
+    if (!isAdminSessionActive || !authResult.authorized) {
+      return res.status(403).json({
+        success: false,
+        error: "Only active administrators can permanently delete requisitions.",
+      });
+    }
+
+    const actor =
+      String(req.body?.actorName || req.headers["x-user-name"] || req.headers["x-user-email"] || "Employee").trim();
+    branchRequestsDb.splice(requestIndex, 1);
+
+    auditLogs.unshift({
+      id: `log-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      itemId: targetReq.id,
+      itemTitle: `Requisition Deleted: ${targetReq.id}`,
+      previousStock: 0,
+      newStock: 0,
+      updatedBy: actor,
+      timestamp: new Date().toISOString(),
+      reason: `Deleted branch requisition ${targetReq.id} (${targetReq.branchName}, submitted by ${targetReq.requesterEmail})`,
+    });
+
+    saveData();
+
+    res.json({
+      success: true,
+      message: `Requisition ${targetReq.id} has been deleted.`,
+      deletedId: targetReq.id,
     });
   });
 

@@ -187,7 +187,21 @@ function readLocalProfiles(): Record<string, ChatSenderProfile> {
     const raw = localStorage.getItem(CHAT_PROFILES_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === "object") return parsed;
+      if (parsed && typeof parsed === "object") {
+        const filtered: Record<string, ChatSenderProfile> = {};
+        let removedAny = false;
+        for (const [key, val] of Object.entries(parsed)) {
+          if (key.trim().toLowerCase().endsWith("@gmail.com")) {
+            filtered[key] = val as ChatSenderProfile;
+          } else {
+            removedAny = true;
+          }
+        }
+        if (removedAny) {
+          localStorage.setItem(CHAT_PROFILES_STORAGE_KEY, JSON.stringify(filtered));
+        }
+        return filtered;
+      }
     }
   } catch {
     // ignore storage errors
