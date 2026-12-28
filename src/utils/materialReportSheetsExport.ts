@@ -7,6 +7,7 @@ import {
   type MaterialStockChangeRow,
 } from "./materialStockReport";
 import { SheetsAuthError } from "./googleSheetsService";
+import { generateMaterialReportExecutivePdfBlob } from "./materialReportExecutivePdf";
 
 export interface MaterialReportSheetResult {
   spreadsheetId: string;
@@ -591,8 +592,12 @@ export async function createAndExportMaterialReportPdf(
   }
 ): Promise<MaterialReportSheetResult> {
   const sheet = await createMaterialReportGoogleSheet(accessToken, data);
-  const pdfBlob = await exportGoogleSheetToPdfBlob(accessToken, sheet.spreadsheetId);
-  const fileName = `${sheet.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.pdf`;
+  const { blob: pdfBlob, fileName } = generateMaterialReportExecutivePdfBlob({
+    items: data.items,
+    branchRequests: data.branchRequests,
+    auditLogs: data.auditLogs,
+    sheetUrl: sheet.spreadsheetUrl,
+  });
   triggerPdfBlobDownload(pdfBlob, fileName);
 
   return {

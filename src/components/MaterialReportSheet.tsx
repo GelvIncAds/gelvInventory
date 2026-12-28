@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Download, ExternalLink, FileSpreadsheet, Loader2, RefreshCw, Search, Table2, X } from "lucide-react";
+import { Download, ExternalLink, FileSpreadsheet, FileText, Loader2, RefreshCw, Search, Table2, X } from "lucide-react";
 import type { AdItem, BranchRequest, StockAuditLog } from "../types";
 import {
   buildApprovedRequestAllocations,
@@ -13,6 +13,7 @@ import {
   triggerPdfBlobDownload,
   type MaterialReportSheetResult,
 } from "../utils/materialReportSheetsExport";
+import { generateMaterialReportExecutivePdfBlob } from "../utils/materialReportExecutivePdf";
 
 interface MaterialReportSheetProps {
   items: AdItem[];
@@ -123,6 +124,16 @@ export const MaterialReportSheet: React.FC<MaterialReportSheetProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const handleDownloadExecutivePdf = () => {
+    const { blob, fileName } = generateMaterialReportExecutivePdfBlob({
+      items,
+      branchRequests,
+      auditLogs,
+      sheetUrl: lastExportResult?.spreadsheetUrl,
+    });
+    triggerPdfBlobDownload(blob, fileName);
+  };
+
   const handleExportGoogleSheetPdf = async () => {
     if (isExportingPdf) return;
     setIsExportingPdf(true);
@@ -211,6 +222,15 @@ export const MaterialReportSheet: React.FC<MaterialReportSheetProps> = ({
               <FileSpreadsheet className="w-3.5 h-3.5" />
             )}
             <span>{isExportingPdf ? "Creating Sheet & PDF..." : "Google Sheet → PDF"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadExecutivePdf}
+            className="px-2.5 py-1.5 rounded-sm bg-slate-800 hover:bg-slate-700 border border-slate-700/80 text-slate-100 text-[11px] font-semibold uppercase tracking-[0.04em] flex items-center space-x-1.5 transition-colors cursor-pointer"
+            title="Download formatted Material Report snapshot PDF directly"
+          >
+            <FileText className="w-3.5 h-3.5 text-emerald-400" />
+            <span>PDF Snapshot</span>
           </button>
           <button
             type="button"
