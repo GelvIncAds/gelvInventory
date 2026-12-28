@@ -60,6 +60,7 @@ export async function requestGmailSendAccess(loginHint?: string): Promise<string
   provider.addScope(DRIVE_FILE_SCOPE);
   const customParams: Record<string, string> = {
     prompt: "consent select_account",
+    include_granted_scopes: "true",
   };
   if (loginHint && loginHint.trim()) {
     customParams.login_hint = loginHint.trim();
@@ -83,6 +84,7 @@ export async function requestGoogleSheetsAccess(loginHint?: string): Promise<str
   provider.addScope(DRIVE_FILE_SCOPE);
   const customParams: Record<string, string> = {
     prompt: "consent select_account",
+    include_granted_scopes: "true",
   };
   if (loginHint && loginHint.trim()) {
     customParams.login_hint = loginHint.trim();

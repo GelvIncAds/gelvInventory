@@ -176,6 +176,9 @@ export interface BranchRequest {
   pdfDataUrl?: string;
   dispatchedToEmail?: string;
   sentToEmails?: string[];
+  emailSentAt?: string;
+  emailSentTo?: string;
+  emailMessageId?: string;
 }
 
 export interface StockAuditLog {

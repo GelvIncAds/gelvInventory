@@ -365,3 +365,63 @@ export async function deleteBranchRequestWithFallback(
     }
   }
 }
+
+export async function markBranchRequestEmailedWithFallback(
+  targetReq: BranchRequest,
+  meta: {
+    emailSentTo: string;
+    emailMessageId: string;
+    actorName?: string;
+    userEmail?: string;
+  }
+): Promise<BranchRequest> {
+  const sentAt = new Date().toISOString();
+  let updated: BranchRequest = {
+    ...targetReq,
+    emailSentAt: sentAt,
+    emailSentTo: meta.emailSentTo,
+    emailMessageId: meta.emailMessageId,
+    updatedAt: sentAt,
+  };
+
+  try {
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (meta.userEmail) headers["x-user-email"] = meta.userEmail;
+    if (meta.actorName) headers["x-user-name"] = meta.actorName;
+    const res = await fetch(
+      `/api/branch-requests/${encodeURIComponent(targetReq.id)}/mark-emailed`,
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          emailSentTo: meta.emailSentTo,
+          emailMessageId: meta.emailMessageId,
+          actorName: meta.actorName,
+        }),
+      }
+    );
+    const parsed = await safeParseJsonResponse(res);
+    if (res.ok && parsed.isJson && parsed.data?.success && parsed.data.data) {
+      updated = parsed.data.data;
+    }
+  } catch {
+    // Express unavailable (static GitHub Pages fallback)
+  }
+
+  const nextLocal = getLocalBranchRequests().map((r) => (r.id === updated.id ? updated : r));
+  if (!nextLocal.some((r) => r.id === updated.id)) {
+    nextLocal.unshift(updated);
+  }
+  saveLocalBranchRequests(nextLocal);
+
+  if (auth.currentUser) {
+    try {
+      const { pdfDataUrl: _omit, ...compactDoc } = updated;
+      await setDoc(doc(db, COLLECTION_PATH, updated.id), stripUndefinedDeep(compactDoc), { merge: true });
+    } catch {
+      // ignore secondary mirror warning
+    }
+  }
+
+  return updated;
+}

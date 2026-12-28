@@ -1720,14 +1720,14 @@ async function startServer() {
       newStock: 0,
       updatedBy: `${requesterName} (${branchName})`,
       timestamp: new Date().toISOString(),
-      reason: `Submitted requisition request (${newReq.id}) with ${items.length} line(s) - dispatched to ${primaryTargetEmail}`,
+      reason: `Submitted requisition request (${newReq.id}) with ${items.length} line(s) — ready to email ${primaryTargetEmail}`,
     });
 
     saveData();
 
     res.status(201).json({
       success: true,
-      message: `Branch Requisition ${newReq.id} submitted successfully and dispatched to ${primaryTargetEmail}!`,
+      message: `Branch Requisition ${newReq.id} filed and PDF generated. Ready to email ${primaryTargetEmail}!`,
       data: newReq
     });
   });
@@ -1992,6 +1992,42 @@ async function startServer() {
     res.json({
       success: true,
       message: `Requisition ${targetReq.id} has been cancelled.`,
+      data: targetReq,
+    });
+  });
+
+  // POST /api/branch-requests/:id/mark-emailed - Record verified client-side Gmail send metadata
+  app.post("/api/branch-requests/:id/mark-emailed", (req, res) => {
+    const requestIndex = branchRequestsDb.findIndex((r) => r.id === req.params.id);
+    if (requestIndex === -1) {
+      return res.status(404).json({ success: false, error: "Branch request not found." });
+    }
+
+    const targetReq = branchRequestsDb[requestIndex];
+    const sentTo = String(req.body?.emailSentTo || targetReq.dispatchedToEmail || "").trim().slice(0, 320);
+    const messageId = String(req.body?.emailMessageId || "sent").trim().slice(0, 128);
+    const sentAt = new Date().toISOString();
+
+    targetReq.emailSentAt = sentAt;
+    targetReq.emailSentTo = sentTo;
+    targetReq.emailMessageId = messageId;
+    targetReq.updatedAt = sentAt;
+
+    auditLogs.unshift({
+      id: `log-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      itemId: targetReq.id,
+      itemTitle: `Requisition Emailed: ${targetReq.id}`,
+      previousStock: 0,
+      newStock: 0,
+      updatedBy: String(req.body?.actorName || req.headers["x-user-name"] || req.headers["x-user-email"] || targetReq.requesterName).trim(),
+      timestamp: sentAt,
+      reason: `Branch requisition ${targetReq.id} PDF emailed via Gmail to ${sentTo}`,
+    });
+
+    saveData();
+
+    res.json({
+      success: true,
       data: targetReq,
     });
   });

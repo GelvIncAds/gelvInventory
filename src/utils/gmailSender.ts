@@ -140,31 +140,111 @@ export interface SendGmailRequisitionParams {
   };
 }
 
+function sanitizeHeaderValue(value: string): string {
+  return value.replace(/[\r\n]+/g, " ").trim();
+}
+
+function parseEmailList(raw?: string): string[] {
+  if (!raw) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of raw.split(/[,;]+/)) {
+    const cleaned = sanitizeHeaderValue(part);
+    if (!cleaned || !cleaned.includes("@")) continue;
+    const key = cleaned.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(cleaned);
+    }
+  }
+  return out;
+}
+
+function normalizeBase64Payload(raw: string): string {
+  let cleaned = raw.trim();
+  const marker = "base64,";
+  const markerIdx = cleaned.indexOf(marker);
+  if (markerIdx !== -1) {
+    cleaned = cleaned.slice(markerIdx + marker.length);
+  }
+  return cleaned.replace(/-/g, "+").replace(/_/g, "/").replace(/[\r\n\s]+/g, "");
+}
+
+export function buildGmailWebComposeUrl(params: {
+  to: string;
+  cc?: string;
+  subject: string;
+  body: string;
+}): string {
+  const qs = new URLSearchParams({
+    view: "cm",
+    fs: "1",
+    to: parseEmailList(params.to).join(","),
+    su: params.subject,
+    body: params.body,
+  });
+  const ccList = parseEmailList(params.cc);
+  if (ccList.length > 0) {
+    qs.set("cc", ccList.join(","));
+  }
+  return `https://mail.google.com/mail/?${qs.toString()}`;
+}
+
+export function formatGmailConnectError(err: any): string {
+  const code = String(err?.code || "");
+  const message = String(err?.message || "");
+  if (code === "auth/popup-blocked") {
+    return "Your browser blocked the Google sign-in popup. Allow pop-ups for this site and click again, or use 'Open in Gmail Web' below.";
+  }
+  if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+    return "Google sign-in was closed before finishing. Click 'Connect & Send' again and approve Gmail send permission.";
+  }
+  if (code === "auth/unauthorized-domain") {
+    return "This domain is not authorized for Google sign-in yet. Use 'Open in Gmail Web' below or contact your administrator.";
+  }
+  if (code === "auth/account-exists-with-different-credential") {
+    return "This email uses a different sign-in method. Sign in with your Google account directly or use 'Open in Gmail Web' below.";
+  }
+  return message || "Could not connect to Google Gmail. Allow pop-ups and try again, or use 'Open in Gmail Web' below.";
+}
+
 export async function sendGmailMessageWithAttachment(
   params: SendGmailRequisitionParams
 ): Promise<{ messageId: string; threadId?: string }> {
   const { accessToken, to, cc, replyTo, subject, body, attachment } = params;
   if (!accessToken) {
-    throw new GmailAuthExpiredError("Gmail access token is missing.");
+    throw new GmailAuthExpiredError("Gmail access token is missing. Click 'Connect & Send' to authorize Gmail.");
   }
 
+  const toList = parseEmailList(to);
+  if (toList.length === 0) {
+    throw new Error("Please enter at least one valid recipient Gmail address in the 'To' field.");
+  }
+  const toSet = new Set(toList.map((e) => e.toLowerCase()));
+  const ccList = parseEmailList(cc).filter((e) => !toSet.has(e.toLowerCase()));
+  const replyToList = parseEmailList(replyTo);
+
+  const safeSubject = sanitizeHeaderValue(subject);
   const boundary = `gelv_boundary_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
   const headers: string[] = [
-    `To: ${to.trim()}`,
+    `To: ${toList.join(", ")}`,
   ];
-  if (cc && cc.trim()) {
-    headers.push(`Cc: ${cc.trim()}`);
+  if (ccList.length > 0) {
+    headers.push(`Cc: ${ccList.join(", ")}`);
   }
-  if (replyTo && replyTo.trim()) {
-    headers.push(`Reply-To: ${replyTo.trim()}`);
+  if (replyToList.length > 0) {
+    headers.push(`Reply-To: ${replyToList[0]}`);
   }
-  headers.push(`Subject: ${encodeMimeHeaderSubject(subject)}`);
+  headers.push(`Subject: ${encodeMimeHeaderSubject(safeSubject)}`);
   headers.push("MIME-Version: 1.0");
 
   let mimePayload = "";
+  const normalizedAttachmentData = attachment?.base64Data
+    ? normalizeBase64Payload(attachment.base64Data)
+    : "";
 
-  if (attachment && attachment.base64Data) {
-    const safeFilename = attachment.filename.replace(/["\r\n]/g, "_");
+  if (attachment && normalizedAttachmentData) {
+    const safeFilename = sanitizeHeaderValue(attachment.filename).replace(/["\\]/g, "_") || "requisition.pdf";
     headers.push(`Content-Type: multipart/mixed; boundary="${boundary}"`);
 
     mimePayload = [
@@ -181,7 +261,7 @@ export async function sendGmailMessageWithAttachment(
       `Content-Disposition: attachment; filename="${safeFilename}"`,
       "Content-Transfer-Encoding: base64",
       "",
-      wrapBase6476(attachment.base64Data),
+      wrapBase6476(normalizedAttachmentData),
       "",
       `--${boundary}--`,
     ].join("\r\n");
@@ -203,14 +283,48 @@ export async function sendGmailMessageWithAttachment(
   });
 
   if (response.status === 401) {
-    throw new GmailAuthExpiredError("Gmail authorization expired (401). Please reconnect Gmail and try again.");
+    throw new GmailAuthExpiredError(
+      "Gmail authorization expired. Click 'Reconnect Gmail & Send' to sign in again and send this requisition."
+    );
   }
 
   const resultJson = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const apiErrMsg =
+    const apiErrMsg = String(
       resultJson?.error?.message ||
-      `Gmail API request failed with status ${response.status}`;
+        `Gmail API request failed with status ${response.status}`
+    );
+    const errStatus = String(resultJson?.error?.status || "");
+    const firstReason = String(resultJson?.error?.errors?.[0]?.reason || "");
+    const detailsText = JSON.stringify(resultJson?.error?.details || "");
+    const combined = `${apiErrMsg} ${errStatus} ${firstReason} ${detailsText}`.toLowerCase();
+
+    if (
+      response.status === 403 &&
+      (combined.includes("insufficient") ||
+        combined.includes("scope") ||
+        combined.includes("autherror") ||
+        combined.includes("unauthenticated") ||
+        combined.includes("invalid_token") ||
+        combined.includes("access_token_scope_insufficient"))
+    ) {
+      throw new GmailAuthExpiredError(
+        "Gmail send permission is missing on your current Google session. Click 'Reconnect Gmail & Send' and make sure the Gmail permission checkbox is allowed."
+      );
+    }
+
+    if (
+      response.status === 403 &&
+      (combined.includes("has not been used") ||
+        combined.includes("is disabled") ||
+        combined.includes("accessnotconfigured") ||
+        combined.includes("service_disabled"))
+    ) {
+      throw new Error(
+        "The Gmail API is disabled for this Google Cloud project. Enable Gmail API in Google Cloud Console, or use 'Open in Gmail Web' below to send immediately."
+      );
+    }
+
     throw new Error(apiErrMsg);
   }
 
