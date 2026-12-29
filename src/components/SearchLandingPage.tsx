@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Package, Search, X, ArrowRight } from "lucide-react";
 import type { AdItem } from "../types";
 import { getItemStockCondition } from "../utils/stockThresholds";
+import { SITE_LOGO_ALT, SITE_LOGO_URL } from "../config/branding";
 
 interface SearchLandingPageProps {
   items: AdItem[];
@@ -130,6 +131,24 @@ export const SearchLandingPage: React.FC<SearchLandingPageProps> = ({
     <div className="relative flex-1 w-full bg-slate-950 text-slate-100 flex items-center justify-center px-4 sm:px-6 py-10 overflow-x-hidden">
       {/* Centered live search box */}
       <div className="relative w-full max-w-2xl -mt-10 sm:-mt-14">
+        <div className="flex items-center justify-center gap-3 mb-5">
+          <div className="w-12 h-12 rounded-sm overflow-hidden border border-slate-700/90 bg-slate-900 shrink-0">
+            <img
+              src={SITE_LOGO_URL}
+              alt={SITE_LOGO_ALT}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <div className="leading-tight">
+            <div className="text-lg sm:text-xl font-bold uppercase tracking-[0.08em] text-slate-100">
+              GELV INC <span className="text-sky-400">Advertising</span>
+            </div>
+            <div className="text-[11px] uppercase tracking-[0.08em] text-slate-400">
+              Live Inventory Search
+            </div>
+          </div>
+        </div>
         <div
           className={`flex items-center h-12 sm:h-13 px-3.5 sm:px-4 rounded-sm bg-slate-900 border transition-colors duration-150 ${
             hasQuery

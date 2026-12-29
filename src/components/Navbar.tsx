@@ -1,12 +1,12 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import { hasAdminDbAccess } from "../utils/roleAccess";
+import { SITE_LOGO_ALT, SITE_LOGO_URL } from "../config/branding";
 import {
   Search,
   Database,
   ShieldAlert,
   LogOut,
-  Radio,
   Building2,
   UserPlus,
   LogIn,
@@ -120,8 +120,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="flex items-center gap-2 text-left whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-sky-500 rounded-sm group cursor-pointer"
               title="Return to landing page"
             >
-              <div className="w-7 h-7 rounded-sm bg-slate-800 border border-slate-600/80 flex items-center justify-center text-sky-400 group-hover:border-sky-500/80 group-hover:text-sky-300 transition-colors shrink-0">
-                <Radio className="w-3.5 h-3.5" />
+              <div className="w-7 h-7 rounded-sm bg-slate-800 border border-slate-600/80 flex items-center justify-center overflow-hidden group-hover:border-sky-500/80 transition-colors shrink-0">
+                <img
+                  src={SITE_LOGO_URL}
+                  alt={SITE_LOGO_ALT}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
               </div>
               <div className="leading-none">
                 <span className="text-xs font-bold uppercase tracking-[0.08em] text-slate-100">
