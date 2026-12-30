@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { EmployeeAccount } from "../types";
 import { OFFICIAL_BRANCHES } from "../data/branches";
 import { useAuth } from "../context/AuthContext";
-import { hasAdminDbAccess, hasActiveTemporaryClearance, getRoleAccessMeta, ROLES_BY_HIERARCHY } from "../utils/roleAccess";
+import { hasAdminDbAccess, hasActiveTemporaryClearance, getRoleAccessMeta, isProbationaryRole, ROLES_BY_HIERARCHY } from "../utils/roleAccess";
 import { buildAdminSubStrainHeaders } from "../admin/adminApiClient";
 import {
   fetchEmployeeDirectory,
@@ -368,7 +368,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
           ...formData,
           tempPassword: formData.tempPassword.trim() || generatePassword(),
         };
-        if (!hasAdminDbAccess(formData.role) && formData.grantTempClearance) {
+        if (!hasAdminDbAccess(formData.role) && !isProbationaryRole(formData.role) && formData.grantTempClearance) {
           createPayload.temporaryAdminClearance = {
             active: true,
             grantedAt: new Date().toISOString(),
@@ -517,7 +517,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
     const matchesBranch = branchFilter === "All" || emp.branchName === branchFilter || emp.branchCode === branchFilter;
     const matchesStatus = statusFilter === "All" || emp.status === statusFilter;
     const empHasPermanentAdmin = hasAdminDbAccess(emp.role);
-    const empHasTempAdmin = !empHasPermanentAdmin && hasActiveTemporaryClearance(emp.temporaryAdminClearance);
+    const empHasTempAdmin = !empHasPermanentAdmin && !isProbationaryRole(emp.role) && hasActiveTemporaryClearance(emp.temporaryAdminClearance);
     const empHasAdmin = empHasPermanentAdmin || empHasTempAdmin;
     const matchesAccess =
       accessFilter === "All" ||
@@ -788,7 +788,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                               <ShieldCheck className="w-3 h-3" />
                               <span>Admin DB Access</span>
                             </span>
-                          ) : hasActiveTemporaryClearance(emp.temporaryAdminClearance) ? (
+                          ) : !isProbationaryRole(emp.role) && hasActiveTemporaryClearance(emp.temporaryAdminClearance) ? (
                             <div className="space-y-0.5">
                               <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-sm bg-violet-500/20 border border-violet-500/40 text-violet-200 text-[10px] font-bold">
                                 <Clock className="w-3 h-3 text-violet-300" />
@@ -801,7 +801,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                           ) : (
                             <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-sm bg-slate-800/80 border border-slate-700 text-slate-400 text-[10px] font-semibold">
                               <Lock className="w-2.5 h-2.5" />
-                              <span>Standard Only (No Admin DB)</span>
+                              <span>{isProbationaryRole(emp.role) ? "No Admin Access (Probationary)" : "Standard Only (No Admin DB)"}</span>
                             </span>
                           )}
                         </div>
@@ -832,7 +832,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end space-x-1.5">
                           {/* Temporary Trainee Admin Clearance Button */}
-                          {!hasAdminDbAccess(emp.role) && (
+                          {!hasAdminDbAccess(emp.role) && !isProbationaryRole(emp.role) && (
                             <button
                               onClick={() => handleOpenTempClearanceModal(emp)}
                               title={
@@ -988,7 +988,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
                   >
                     {ROLES_BY_HIERARCHY.map(r => (
                       <option key={r} value={r} className="bg-slate-900">
-                        {r} {hasAdminDbAccess(r) ? "— Admin DB Access" : "— Branch Only"}
+                        {r} {hasAdminDbAccess(r) ? "— Admin DB Access" : isProbationaryRole(r) ? "— No Admin Access" : "— Branch Only"}
                       </option>
                     ))}
                   </select>
@@ -1105,7 +1105,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
               </div>
 
               {/* Optional Trainee Temporary Clearance during Provisioning */}
-              {!editingEmployee && !hasAdminDbAccess(formData.role) && (
+              {!editingEmployee && !hasAdminDbAccess(formData.role) && !isProbationaryRole(formData.role) && (
                 <div className="bg-violet-950/30 border border-violet-500/30 rounded-sm p-4 space-y-3">
                   <label className="flex items-center justify-between cursor-pointer">
                     <div className="flex items-center space-x-2">

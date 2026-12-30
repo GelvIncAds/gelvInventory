@@ -20,7 +20,7 @@ import {
   ExternalLink,
   Info
 } from "lucide-react";
-import { OFFICIAL_BRANCHES, COMPANY_ROLES } from "../data/branches";
+import { OFFICIAL_BRANCHES, DEFAULT_NEW_USER_ROLE } from "../data/branches";
 
 export const GoogleAuthModal: React.FC = () => {
   const { 
@@ -41,7 +41,6 @@ export const GoogleAuthModal: React.FC = () => {
   const [signUpEmail, setSignUpEmail] = useState("");
   const [signUpPassword, setSignUpPassword] = useState("");
   const [signUpBranch, setSignUpBranch] = useState(OFFICIAL_BRANCHES[1].name);
-  const [signUpRole, setSignUpRole] = useState("Graphic Artist");
   const [showSignUpPassword, setShowSignUpPassword] = useState(false);
 
   // Sign In Form State
@@ -104,7 +103,7 @@ export const GoogleAuthModal: React.FC = () => {
       email: signUpEmail.trim(),
       password: signUpPassword,
       branchName: signUpBranch,
-      role: signUpRole
+      role: DEFAULT_NEW_USER_ROLE
     });
   };
 
@@ -449,22 +448,12 @@ export const GoogleAuthModal: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400 mb-1">
-                      Work Role
-                    </label>
-                    <div className="relative">
-                      <Briefcase className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2.5 pointer-events-none" />
-                      <select
-                        value={signUpRole}
-                        onChange={(e) => setSignUpRole(e.target.value)}
-                        className="w-full pl-8 pr-2 py-2 text-xs border border-slate-700/80 rounded-sm bg-slate-950 text-slate-100 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none"
-                      >
-                        {COMPANY_ROLES.map((r) => (
-                          <option key={r} value={r}>
-                            {r}
-                          </option>
-                        ))}
-                      </select>
+                    <span className="block text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400 mb-1">
+                      Account Role
+                    </span>
+                    <div className="relative flex items-center pl-8 pr-2.5 py-2 text-xs border border-slate-800 rounded-sm bg-slate-900/70 text-slate-300 select-none">
+                      <Briefcase className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 pointer-events-none" />
+                      <span className="truncate">{DEFAULT_NEW_USER_ROLE}</span>
                     </div>
                   </div>
                 </div>

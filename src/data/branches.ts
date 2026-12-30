@@ -18,9 +18,12 @@ export const COMPANY_ROLES = [
   "Sales Executive",
   "Field Supervisor",
   "Logistics",
+  "Probationary Employee",
   "CEO",
   "Operations Manager",
 ] as const;
+
+export const DEFAULT_NEW_USER_ROLE = "Probationary Employee" as const;
 
 export const MANAGER_ROLES_CATALOG = COMPANY_ROLES;
 

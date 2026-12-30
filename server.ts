@@ -52,8 +52,14 @@ const ADMIN_DB_ROLES = new Set([
   "CEO",
 ]);
 
+function isProbationaryRole(role?: string | null): boolean {
+  if (!role || typeof role !== "string") return false;
+  return role.trim().toLowerCase().includes("probationary");
+}
+
 function hasAdminDbAccess(role?: string | null): boolean {
   if (!role || typeof role !== "string") return false;
+  if (isProbationaryRole(role)) return false;
   const trimmed = role.trim();
   if (!trimmed) return false;
   if (ADMIN_DB_ROLES.has(trimmed)) return true;
@@ -77,6 +83,7 @@ function hasActiveTempClearance(clearance?: TemporaryAdminClearance | null): boo
 
 function hasEmployeeAdminAccess(emp?: EmployeeAccount | null): boolean {
   if (!emp) return false;
+  if (isProbationaryRole(emp.role)) return false;
   return hasAdminDbAccess(emp.role) || hasActiveTempClearance(emp.temporaryAdminClearance);
 }
 
@@ -684,8 +691,8 @@ async function startServer() {
       if (isKnownAdminEmail && (!effectiveRole || !hasAdminDbAccess(effectiveRole))) {
         effectiveRole = callerEmail === "jade.gelv8@gmail.com" ? "Admin Assistant" : "Admin";
       }
-      const tempActive = emp ? hasActiveTempClearance(emp.temporaryAdminClearance) : false;
-      const authorized = Boolean((effectiveRole && hasAdminDbAccess(effectiveRole)) || tempActive || isKnownAdminEmail);
+      const tempActive = emp && !isProbationaryRole(effectiveRole) ? hasActiveTempClearance(emp.temporaryAdminClearance) : false;
+      const authorized = Boolean(!isProbationaryRole(effectiveRole) && ((effectiveRole && hasAdminDbAccess(effectiveRole)) || tempActive || isKnownAdminEmail));
       if (!authorized) {
         return {
           authorized: false,
@@ -3448,7 +3455,7 @@ async function startServer() {
 
     const assignedRole = isJadeAdmin
       ? "Admin Assistant"
-      : (role || "Graphic Artist");
+      : "Probationary Employee";
     const newEmp: EmployeeAccount = {
       id: `EMP-${Date.now().toString().slice(-4)}`,
       uid: `uid-${Date.now()}`,
@@ -3457,14 +3464,16 @@ async function startServer() {
       branchName: isJadeAdmin ? "GELV INC Advertising" : (branchName || "GELV INC Advertising"),
       branchCode: isJadeAdmin ? "GELV-01" : (branchCode || "GELV-01"),
       role: assignedRole,
-      adminDbAccess: hasAdminDbAccess(assignedRole),
-      department: "Branch Operations",
+      adminDbAccess: isJadeAdmin ? true : false,
+      department: isJadeAdmin ? "Administration" : "Probationary",
       status: "Active",
       authProvider: (authProvider as any) || "google",
       createdAt: new Date().toISOString(),
       lastLogin: new Date().toISOString(),
       picture: picture || undefined,
-      recoveryNote: "Auto-registered via authenticated sign-in"
+      recoveryNote: isJadeAdmin
+        ? "Auto-registered via authenticated sign-in"
+        : "Auto-registered as Probationary Employee (no admin access)"
     };
 
     employeesDb.unshift(newEmp);

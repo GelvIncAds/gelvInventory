@@ -7,7 +7,7 @@ import { TemporaryAdminClearance } from "../types";
  * 4 - Senior Management (Operations Manager) — Full Admin DB Access
  * 2 - Administration (Admin Executive, Admin Assistant) — Full Admin DB Access
  * 1 - Branch Management & Field Supervision (Branch Manager, Field Supervisor, Sales Executive) — Branch Access Only
- * 0 - Staff & Production (Sales Assistant, Graphic Artist, Logistics) — Branch Access Only
+ * 0 - Staff, Production & Probationary (Sales Assistant, Graphic Artist, Logistics, Probationary Employee) — No Admin Access
  */
 export const ROLE_HIERARCHY_RANK: Record<string, number> = {
   "CEO": 5,
@@ -21,6 +21,7 @@ export const ROLE_HIERARCHY_RANK: Record<string, number> = {
   "Sales Assistant": 0,
   "Graphic Artist": 0,
   "Logistics": 0,
+  "Probationary Employee": 0,
 };
 
 export const ADMIN_DB_MINIMUM_RANK = 2; // Admin / Admin Assistant / Admin Executive and above (excludes Branch Manager)
@@ -58,10 +59,19 @@ export function hasActiveTemporaryClearance(
  * OR if the user holds an active Temporary Trainee Admin Clearance.
  * Branch Managers have branch-only access.
  */
+export function isProbationaryRole(role?: string | null): boolean {
+  if (!role || typeof role !== "string") return false;
+  return role.trim().toLowerCase().includes("probationary");
+}
+
 export function hasAdminDbAccess(
   role?: string | null,
   temporaryClearance?: TemporaryAdminClearance | null
 ): boolean {
+  if (isProbationaryRole(role)) {
+    return false;
+  }
+
   if (hasActiveTemporaryClearance(temporaryClearance)) {
     return true;
   }
@@ -98,6 +108,7 @@ export function getRoleTierRank(role?: string | null): number {
   const trimmed = role.trim();
   if (trimmed in ROLE_HIERARCHY_RANK) return ROLE_HIERARCHY_RANK[trimmed];
   const lower = trimmed.toLowerCase();
+  if (lower.includes("probationary")) return 0;
   if (lower.includes("ceo")) return 5;
   if (lower.includes("operations manager") || lower.includes("ops manager") || lower.includes("general manager")) return 4;
   if (lower.includes("branch manager")) return 1;
@@ -121,6 +132,17 @@ export function getRoleAccessMeta(
   const roleHasAccess = hasAdminDbAccess(role);
   const tempActive = hasActiveTemporaryClearance(temporaryClearance);
   const isBranchManager = String(role || "").toLowerCase().includes("branch manager");
+
+  if (isProbationaryRole(role)) {
+    return {
+      hasAccess: false,
+      isTemporary: false,
+      rank: 0,
+      tierLabel: "Probationary Tier",
+      badgeText: "No Admin Access",
+      description: "New probationary account with no admin access until assigned a permanent role by an administrator.",
+    };
+  }
 
   if (rank >= 5) {
     return {

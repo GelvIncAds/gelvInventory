@@ -19,7 +19,7 @@ import {
   FirebaseUser 
 } from "../lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
-import { OFFICIAL_BRANCHES } from "../data/branches";
+import { OFFICIAL_BRANCHES, DEFAULT_NEW_USER_ROLE } from "../data/branches";
 import { INITIAL_EMPLOYEES } from "../data/initialEmployees";
 import { hasAdminDbAccess, hasActiveTemporaryClearance } from "../utils/roleAccess";
 import {
@@ -106,7 +106,7 @@ function getAuthoritativeRole(email?: string | null, candidateRole?: string | nu
     }
     return getDefaultAdminRoleForEmail(email!);
   }
-  return trimmed || "Graphic Artist";
+  return trimmed || DEFAULT_NEW_USER_ROLE;
 }
 
 function healCachedUserSession(parsed: GoogleUser | null): GoogleUser | null {
@@ -458,7 +458,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
           let branchName = isUserAdmin ? "GELV INC Advertising" : "Great Print & Sign";
           let branchCode = isUserAdmin ? "GELV-01" : "GPS-02";
-          let role = isUserAdmin ? getDefaultAdminRoleForEmail(userEmail) : "Graphic Artist";
+          let role: string = isUserAdmin ? getDefaultAdminRoleForEmail(userEmail) : DEFAULT_NEW_USER_ROLE;
 
           const empRecord = await resolveEmployeeRecord(userEmail);
           if (empRecord) {
@@ -581,9 +581,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const branchObj = OFFICIAL_BRANCHES.find(b => b.name === branchName) || OFFICIAL_BRANCHES[1];
       const branchCode = branchObj.code;
-      const userRole = role || branchObj.managerRole || "Graphic Artist";
       const normalizedEmail = email.trim().toLowerCase();
       const isUserAdmin = isAdminEmail(normalizedEmail);
+      // Newly self-registered accounts are always placed on Probationary Employee (no admin access)
+      const userRole: string = isUserAdmin ? getDefaultAdminRoleForEmail(normalizedEmail) : DEFAULT_NEW_USER_ROLE;
 
       // Create Firebase Auth user
       const credential = await createUserWithEmailAndPassword(auth, normalizedEmail, password);
@@ -603,7 +604,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const existingEmp = await resolveEmployeeRecord(normalizedEmail);
       const resolvedBranchName = existingEmp?.branchName || (isUserAdmin ? "GELV INC Advertising" : branchName);
       const resolvedBranchCode = existingEmp?.branchCode || (isUserAdmin ? "GELV-01" : branchCode);
-      const resolvedRole = getAuthoritativeRole(normalizedEmail, existingEmp?.role || (isUserAdmin ? getDefaultAdminRoleForEmail(normalizedEmail) : userRole));
+      const resolvedRole = getAuthoritativeRole(normalizedEmail, existingEmp?.role || userRole);
 
       // Store in Firestore
       try {
@@ -692,7 +693,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         let branchName = isUserAdmin ? "GELV INC Advertising" : "Great Print & Sign";
         let branchCode = isUserAdmin ? "GELV-01" : "GPS-02";
-        let role = isUserAdmin ? getDefaultAdminRoleForEmail(normalizedEmail) : "Graphic Artist";
+        let role: string = isUserAdmin ? getDefaultAdminRoleForEmail(normalizedEmail) : DEFAULT_NEW_USER_ROLE;
 
         const empRecord = await resolveEmployeeRecord(normalizedEmail);
         if (empRecord) {
@@ -857,7 +858,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       let branchCode = empRecord?.branchCode || (isUserAdmin ? "GELV-01" : branchObj.code);
       let role = getAuthoritativeRole(
         userEmail,
-        empRecord?.role || (isUserAdmin ? getDefaultAdminRoleForEmail(userEmail) : options?.preferredRole)
+        empRecord?.role || (isUserAdmin ? getDefaultAdminRoleForEmail(userEmail) : DEFAULT_NEW_USER_ROLE)
       );
       const photoURL = fbUser.photoURL || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(fbUser.displayName || userEmail)}`;
 
