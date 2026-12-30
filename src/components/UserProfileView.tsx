@@ -32,9 +32,27 @@ import {
   RotateCcw,
   MessageSquare,
   AlertCircle,
-  X
+  X,
+  SlidersHorizontal,
+  ImagePlus,
+  Lock
 } from "lucide-react";
 import { OFFICIAL_BRANCHES } from "../data/branches";
+import { LANDING_BACKGROUND_URL } from "../config/branding";
+import {
+  BLUR_PRESETS,
+  DEFAULT_BLUR_LEVEL,
+  clearLegacySharedBackgroundKeys,
+  compressLandingImage,
+  deletePrivateLandingPref,
+  fetchPrivateLandingPref,
+  getLandingUserScopeKey,
+  persistScopedLandingPref,
+  readScopedBlurLevel,
+  readScopedCustomBg,
+  removeScopedLandingPref,
+  savePrivateLandingPref,
+} from "../utils/landingBackground";
 import {
   MAX_NICKNAME_LENGTH,
   compressAvatarFile,
@@ -48,7 +66,7 @@ interface UserProfileViewProps {
 }
 
 export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) => {
-  const { user, isAdmin, logout, updateUserProfile } = useAuth();
+  const { user, firebaseUser, isAdmin, logout, updateUserProfile } = useAuth();
 
   const [provisioningJson, setProvisioningJson] = useState<{ fileName: string; data: any } | null>(null);
   const [isLoadingJson, setIsLoadingJson] = useState<boolean>(false);
@@ -67,6 +85,81 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
   const [showIdentityModal, setShowIdentityModal] = useState<boolean>(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
+  // Private landing background editor state
+  const userScopeKey = React.useMemo(
+    () => getLandingUserScopeKey(firebaseUser?.uid, user?.id, user?.email),
+    [firebaseUser?.uid, user?.id, user?.email]
+  );
+  const [showBgModal, setShowBgModal] = useState<boolean>(false);
+  const [customBgUrl, setCustomBgUrl] = useState<string | null>(() => readScopedCustomBg(null));
+  const [blurLevel, setBlurLevel] = useState<number>(() => readScopedBlurLevel(null));
+  const [bgError, setBgError] = useState<string | null>(null);
+  const [isUploadingBg, setIsUploadingBg] = useState<boolean>(false);
+  const [bgSavedNote, setBgSavedNote] = useState<string | null>(null);
+  const bgFileInputRef = React.useRef<HTMLInputElement>(null);
+  const blurSaveTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isHydratingBgRef = React.useRef<boolean>(false);
+
+  const activeBgUrl = customBgUrl || LANDING_BACKGROUND_URL;
+  const activeBlur = BLUR_PRESETS[blurLevel] || BLUR_PRESETS[DEFAULT_BLUR_LEVEL];
+  const isBgCustomOrModified = Boolean(customBgUrl) || blurLevel !== DEFAULT_BLUR_LEVEL;
+
+  useEffect(() => {
+    clearLegacySharedBackgroundKeys();
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    isHydratingBgRef.current = true;
+    setBgError(null);
+
+    if (blurSaveTimerRef.current) {
+      clearTimeout(blurSaveTimerRef.current);
+      blurSaveTimerRef.current = null;
+    }
+
+    if (!userScopeKey) {
+      setCustomBgUrl(null);
+      setBlurLevel(DEFAULT_BLUR_LEVEL);
+      isHydratingBgRef.current = false;
+      return;
+    }
+
+    setCustomBgUrl(readScopedCustomBg(userScopeKey));
+    setBlurLevel(readScopedBlurLevel(userScopeKey));
+
+    const uid = firebaseUser?.uid;
+    if (!uid) {
+      isHydratingBgRef.current = false;
+      return;
+    }
+
+    fetchPrivateLandingPref(uid)
+      .then((remote) => {
+        if (cancelled || !remote) return;
+        setCustomBgUrl(remote.customBgUrl);
+        setBlurLevel(remote.blurLevel);
+        persistScopedLandingPref(userScopeKey, remote.blurLevel, remote.customBgUrl);
+      })
+      .finally(() => {
+        if (!cancelled) {
+          isHydratingBgRef.current = false;
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userScopeKey, firebaseUser?.uid]);
+
+  useEffect(() => {
+    return () => {
+      if (blurSaveTimerRef.current) {
+        clearTimeout(blurSaveTimerRef.current);
+      }
+    };
+  }, []);
+
   useEffect(() => {
     if (!user) return;
     setNicknameDraft(user.nickname || "");
@@ -74,13 +167,16 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
   }, [user?.email, user?.nickname, user?.picture]);
 
   useEffect(() => {
-    if (!showIdentityModal) return;
+    if (!showIdentityModal && !showBgModal) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setShowIdentityModal(false);
+      if (e.key === "Escape") {
+        setShowIdentityModal(false);
+        setShowBgModal(false);
+      }
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [showIdentityModal]);
+  }, [showIdentityModal, showBgModal]);
 
   // Fetch individual user provisioning JSON and their recent branch requests
   useEffect(() => {
@@ -273,6 +369,90 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
     setShowIdentityModal(true);
   };
 
+  const openBgModal = () => {
+    setBgError(null);
+    setBgSavedNote(null);
+    setShowBgModal(true);
+  };
+
+  const handleSelectBlur = (nextBlur: number) => {
+    setBlurLevel(nextBlur);
+    setBgError(null);
+    setBgSavedNote(null);
+    if (!userScopeKey) return;
+    const { storageError } = persistScopedLandingPref(userScopeKey, nextBlur, customBgUrl);
+    if (storageError) {
+      setBgError(storageError);
+    }
+    const uid = firebaseUser?.uid;
+    if (uid && !isHydratingBgRef.current) {
+      if (blurSaveTimerRef.current) {
+        clearTimeout(blurSaveTimerRef.current);
+      }
+      blurSaveTimerRef.current = setTimeout(() => {
+        savePrivateLandingPref(uid, nextBlur, customBgUrl);
+      }, 600);
+    }
+  };
+
+  const handleBgFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setBgError(null);
+    setBgSavedNote(null);
+    setIsUploadingBg(true);
+    try {
+      const dataUrl = await compressLandingImage(file);
+      if (userScopeKey) {
+        const { storageError } = persistScopedLandingPref(userScopeKey, blurLevel, dataUrl);
+        if (storageError) {
+          setBgError(storageError);
+        }
+      }
+      setCustomBgUrl(dataUrl);
+
+      const uid = firebaseUser?.uid;
+      if (uid) {
+        if (blurSaveTimerRef.current) {
+          clearTimeout(blurSaveTimerRef.current);
+          blurSaveTimerRef.current = null;
+        }
+        if (dataUrl.length <= 680000) {
+          await savePrivateLandingPref(uid, blurLevel, dataUrl);
+          setBgSavedNote("Private background photo updated.");
+        } else {
+          setBgError("Saved on this device only — photo was too large to sync to your account.");
+        }
+      } else {
+        setBgSavedNote("Private background photo updated on this device.");
+      }
+    } catch (err: any) {
+      setBgError(err?.message || "Could not upload this photo.");
+    } finally {
+      setIsUploadingBg(false);
+    }
+  };
+
+  const handleResetLandingBg = async () => {
+    if (blurSaveTimerRef.current) {
+      clearTimeout(blurSaveTimerRef.current);
+      blurSaveTimerRef.current = null;
+    }
+    setBgError(null);
+    setBgSavedNote(null);
+    setCustomBgUrl(null);
+    setBlurLevel(DEFAULT_BLUR_LEVEL);
+    if (userScopeKey) {
+      removeScopedLandingPref(userScopeKey);
+    }
+    const uid = firebaseUser?.uid;
+    if (uid) {
+      await deletePrivateLandingPref(uid);
+    }
+    setBgSavedNote("Background reset to default.");
+  };
+
   return (
     <div className="max-w-5xl mx-auto space-y-5 animate-in fade-in duration-200 pb-10">
       {/* Profile Header Card */}
@@ -344,11 +524,11 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
           </div>
 
           {/* Header Action Buttons */}
-          <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto shrink-0">
+          <div className="grid grid-cols-2 gap-1.5 w-full sm:w-auto shrink-0">
             <button
               type="button"
               onClick={openIdentityModal}
-              className="flex-1 sm:flex-initial px-3.5 py-1.5 rounded-sm bg-sky-600/15 hover:bg-sky-600/25 text-sky-300 text-[11px] font-semibold uppercase tracking-[0.04em] border border-sky-500/40 transition-colors flex items-center justify-center space-x-1.5 cursor-pointer whitespace-nowrap"
+              className="px-3.5 py-1.5 rounded-sm bg-sky-600/15 hover:bg-sky-600/25 text-sky-300 text-[11px] font-semibold uppercase tracking-[0.04em] border border-sky-500/40 transition-colors flex items-center justify-center space-x-1.5 cursor-pointer whitespace-nowrap"
             >
               <Camera className="w-3.5 h-3.5 text-sky-400" />
               <span>Edit Profile</span>
@@ -356,10 +536,18 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
             <button
               type="button"
               onClick={() => onNavigate("settings")}
-              className="flex-1 sm:flex-initial px-3.5 py-1.5 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold uppercase tracking-[0.04em] border border-slate-700 transition-colors flex items-center justify-center space-x-1.5 cursor-pointer whitespace-nowrap"
+              className="px-3.5 py-1.5 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold uppercase tracking-[0.04em] border border-slate-700 transition-colors flex items-center justify-center space-x-1.5 cursor-pointer whitespace-nowrap"
             >
               <Settings className="w-3.5 h-3.5 text-slate-400" />
               <span>Settings</span>
+            </button>
+            <button
+              type="button"
+              onClick={openBgModal}
+              className="px-3.5 py-1.5 rounded-sm bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold uppercase tracking-[0.04em] border border-slate-700 transition-colors flex items-center justify-center space-x-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
+              <span>Wallpaper</span>
             </button>
             <button
               type="button"
@@ -367,7 +555,7 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
                 await logout();
                 onNavigate("catalog");
               }}
-              className="flex-1 sm:flex-initial px-3.5 py-1.5 rounded-sm bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors flex items-center justify-center space-x-1.5 cursor-pointer whitespace-nowrap"
+              className="px-3.5 py-1.5 rounded-sm bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors flex items-center justify-center space-x-1.5 cursor-pointer whitespace-nowrap"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Log Out</span>
@@ -790,6 +978,163 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onNavigate }) 
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Private Landing Background Popup Modal */}
+      {showBgModal && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={() => setShowBgModal(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Change Landing Page Background"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-sm shadow-2xl p-5 space-y-4 animate-in zoom-in-95 duration-150"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div className="flex items-center space-x-2.5">
+                <SlidersHorizontal className="w-4 h-4 text-sky-400" />
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-[0.07em] text-white">
+                    Change Background
+                  </h3>
+                  <p className="text-[11px] text-slate-400 inline-flex items-center gap-1 mt-0.5">
+                    <Lock className="w-3 h-3 text-emerald-400 shrink-0" />
+                    <span>Private — only visible to you</span>
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowBgModal(false)}
+                className="p-1 rounded-sm text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                aria-label="Close background settings"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <input
+              ref={bgFileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              onChange={handleBgFileChange}
+              className="hidden"
+              aria-label="Upload landing page background photo"
+            />
+
+            <div className="relative h-36 w-full rounded-sm overflow-hidden border border-slate-700/80 bg-slate-950">
+              <img
+                src={activeBgUrl}
+                alt="Landing background preview"
+                className={`w-full h-full object-cover object-center transition-all duration-200 ${activeBlur.imgClass}`}
+              />
+              <div className="absolute inset-0 bg-gradient-to-b from-slate-950/35 to-slate-950/55" />
+              <span className="absolute bottom-2 right-2 text-[10px] font-mono text-slate-100 bg-slate-950/75 px-1.5 py-0.5 rounded-sm border border-slate-700/70">
+                {activeBlur.label} · {activeBlur.pxLabel}
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-[11px]">
+                <label
+                  htmlFor="profile-landing-blur-slider"
+                  className="font-semibold uppercase tracking-[0.05em] text-slate-300"
+                >
+                  Blur Level
+                </label>
+                <span className="font-mono text-sky-400">
+                  {activeBlur.label} ({activeBlur.pxLabel})
+                </span>
+              </div>
+              <input
+                id="profile-landing-blur-slider"
+                type="range"
+                min={0}
+                max={BLUR_PRESETS.length - 1}
+                step={1}
+                value={blurLevel}
+                onChange={(e) => handleSelectBlur(Number(e.target.value))}
+                className="w-full accent-sky-500 cursor-pointer"
+              />
+              <div className="grid grid-cols-6 gap-1">
+                {BLUR_PRESETS.map((preset) => (
+                  <button
+                    key={preset.level}
+                    type="button"
+                    onClick={() => handleSelectBlur(preset.level)}
+                    className={`py-1.5 rounded-sm text-[10px] font-medium border transition-colors cursor-pointer ${
+                      blurLevel === preset.level
+                        ? "bg-sky-600 border-sky-500 text-white"
+                        : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-100 hover:border-slate-600"
+                    }`}
+                  >
+                    {preset.shortLabel}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {bgError && (
+              <div className="p-2.5 rounded-sm bg-rose-500/10 border border-rose-500/35 text-rose-300 text-[11px] flex items-center gap-2">
+                <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                <span>{bgError}</span>
+              </div>
+            )}
+
+            {bgSavedNote && !bgError && (
+              <div className="p-2.5 rounded-sm bg-emerald-500/10 border border-emerald-500/35 text-emerald-300 text-[11px] flex items-center gap-2">
+                <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span>{bgSavedNote}</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => bgFileInputRef.current?.click()}
+                  disabled={isUploadingBg}
+                  className="px-3 py-1.5 rounded-sm bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white text-[11px] font-semibold uppercase tracking-[0.04em] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  {isUploadingBg ? (
+                    <RefreshCcw className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <ImagePlus className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {isUploadingBg
+                      ? "Uploading..."
+                      : customBgUrl
+                      ? "Replace Photo"
+                      : "Upload Photo"}
+                  </span>
+                </button>
+                {isBgCustomOrModified && (
+                  <button
+                    type="button"
+                    onClick={handleResetLandingBg}
+                    className="px-2.5 py-1.5 rounded-sm bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-semibold uppercase tracking-[0.04em] inline-flex items-center gap-1 transition-colors cursor-pointer"
+                    title="Reset background photo and blur to default"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Reset</span>
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowBgModal(false)}
+                className="px-3.5 py-1.5 rounded-sm bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
