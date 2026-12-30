@@ -27,6 +27,7 @@ import {
   handleFirestoreError,
   OperationType,
   safeParseJsonResponse,
+  syncSelfRegisteredEmployeeToCloud,
   testFirestoreConnection,
 } from "../utils/employeeStore";
 import { getDefaultAvatarUrl, isValidAvatarUrl, sanitizeNickname } from "../utils/avatar";
@@ -493,17 +494,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             }
           } else {
             // Seed user profile
+            const seededPicture = savedPicture || fbUser.photoURL || getDefaultAvatarUrl(fbUser.displayName || userEmail);
+            const seededName = fbUser.displayName || userEmail.split("@")[0];
+            const nowIso = new Date().toISOString();
             await setDoc(userDocRef, {
               id: fbUser.uid,
-              name: fbUser.displayName || userEmail.split("@")[0],
+              name: seededName,
               email: userEmail,
-              picture: savedPicture || fbUser.photoURL || getDefaultAvatarUrl(fbUser.displayName || userEmail),
+              picture: seededPicture,
               branchName,
               branchCode,
               role,
-              createdAt: new Date().toISOString(),
-              lastLogin: new Date().toISOString()
+              createdAt: nowIso,
+              lastLogin: nowIso
             }, { merge: true });
+            await syncSelfRegisteredEmployeeToCloud({
+              uid: fbUser.uid,
+              name: seededName,
+              email: userEmail,
+              branchName,
+              branchCode,
+              role,
+              picture: seededPicture,
+              authProvider: fbUser.providerData.some((p) => p.providerId === "google.com") ? "google" : "password",
+              createdAt: nowIso,
+              lastLogin: nowIso,
+            }).catch(() => {});
           }
 
           const resolvedPicture =
@@ -637,8 +653,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
 
       // Sync to backend to generate persistent employee record and individual JSON provisioning file
+      let syncedEmployeeRecord: any = null;
       try {
-        await fetch("/api/admin/employees/sync-user", {
+        const syncRes = await fetch("/api/admin/employees/sync-user", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -651,9 +668,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             authProvider: "password"
           })
         });
+        const { isJson, data: syncJson } = await safeParseJsonResponse(syncRes);
+        if (syncRes.ok && isJson && syncJson?.success && syncJson.data) {
+          syncedEmployeeRecord = syncJson.data;
+        }
       } catch (syncErr) {
         console.warn("Backend user provisioning sync warning:", syncErr);
       }
+
+      // Always mirror directly to Firestore employees collection so Employee Tracker sees every sign-up immediately
+      await syncSelfRegisteredEmployeeToCloud(
+        syncedEmployeeRecord || {
+          uid: fbUser.uid,
+          name,
+          email: normalizedEmail,
+          branchName: signedUpUser.branchName,
+          branchCode: signedUpUser.branchCode,
+          role: signedUpUser.role,
+          picture: photoURL,
+          authProvider: "password",
+        }
+      ).catch(() => {});
 
       setUser(signedUpUser);
       setIsAdmin(hasAdminDbAccess(signedUpUser.role, signedUpUser.temporaryAdminClearance));
@@ -898,6 +933,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const effectivePhoto = savedPicture || photoURL;
 
       // Sync with backend Employee Directory (provisions new Google accounts and refreshes lastLogin/picture)
+      let syncedGoogleEmp: any = null;
       try {
         const syncRes = await fetch("/api/admin/employees/sync-user", {
           method: "POST",
@@ -912,20 +948,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             authProvider: "google",
           }),
         });
-        if (syncRes.ok) {
-          const syncJson = await syncRes.json();
-          if (syncJson.success && syncJson.data) {
-            branchName = syncJson.data.branchName || branchName;
-            branchCode = syncJson.data.branchCode || branchCode;
-            role = getAuthoritativeRole(userEmail, syncJson.data.role || role);
-            if (!savedNickname && syncJson.data.nickname) {
-              savedNickname = sanitizeNickname(syncJson.data.nickname);
-            }
+        const { isJson, data: syncJson } = await safeParseJsonResponse(syncRes);
+        if (syncRes.ok && isJson && syncJson?.success && syncJson.data) {
+          syncedGoogleEmp = syncJson.data;
+          branchName = syncJson.data.branchName || branchName;
+          branchCode = syncJson.data.branchCode || branchCode;
+          role = getAuthoritativeRole(userEmail, syncJson.data.role || role);
+          if (!savedNickname && syncJson.data.nickname) {
+            savedNickname = sanitizeNickname(syncJson.data.nickname);
           }
         }
       } catch (syncErr) {
         console.warn("Google SSO backend sync warning:", syncErr);
       }
+
+      // Always mirror directly to Firestore employees collection so Employee Tracker stays in sync across environments
+      await syncSelfRegisteredEmployeeToCloud(
+        syncedGoogleEmp || {
+          uid: fbUser.uid,
+          name: empRecord?.name || fbUser.displayName || userEmail.split("@")[0],
+          nickname: savedNickname,
+          email: userEmail,
+          branchName,
+          branchCode,
+          role,
+          picture: effectivePhoto,
+          authProvider: "google",
+        }
+      ).catch(() => {});
 
       const tempClearance = empRecord?.temporaryAdminClearance ?? null;
       const signedInGoogleUser: GoogleUser = {

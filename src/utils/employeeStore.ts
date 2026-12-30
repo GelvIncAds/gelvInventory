@@ -146,13 +146,7 @@ export function readLocalEmployees(): EmployeeAccount[] {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        const gmailOnly = parsed.filter((emp: EmployeeAccount) =>
-          String(emp?.email || "").trim().toLowerCase().endsWith("@gmail.com")
-        );
-        if (gmailOnly.length !== parsed.length) {
-          localStorage.setItem(EMPLOYEES_STORAGE_KEY, JSON.stringify(gmailOnly));
-        }
-        return gmailOnly.length > 0 ? gmailOnly : [...INITIAL_EMPLOYEES];
+        return parsed.filter((emp: EmployeeAccount) => Boolean(emp?.email && String(emp.email).trim()));
       }
     }
   } catch {
@@ -203,6 +197,83 @@ async function removeEmployeeFromFirestore(empId: string): Promise<void> {
   }
 }
 
+export async function syncSelfRegisteredEmployeeToCloud(emp: {
+  id?: string;
+  uid?: string;
+  name?: string;
+  email: string;
+  branchName?: string;
+  branchCode?: string;
+  role?: string;
+  picture?: string;
+  authProvider?: "google" | "password" | "admin-created";
+  createdAt?: string;
+  lastLogin?: string;
+  nickname?: string;
+  department?: string;
+  recoveryNote?: string;
+}): Promise<EmployeeAccount | null> {
+  const normalizedEmail = emp.email.trim().toLowerCase();
+  if (!normalizedEmail) return null;
+
+  const safeUid = (emp.uid || auth.currentUser?.uid || "").replace(/[^a-zA-Z0-9_-]/g, "");
+  const fallbackId = safeUid
+    ? `EMP-U-${safeUid.slice(0, 12)}`
+    : `EMP-${normalizedEmail.replace(/[^a-zA-Z0-9]/g, "").slice(0, 12).toUpperCase()}`;
+  const docId = (emp.id || fallbackId).replace(/[^a-zA-Z0-9_-]/g, "") || fallbackId;
+  const role = emp.role?.trim() || "Probationary Employee";
+  const now = new Date().toISOString();
+
+  const record: EmployeeAccount = {
+    id: docId,
+    uid: emp.uid || auth.currentUser?.uid || `uid-${docId}`,
+    name: emp.name?.trim() || normalizedEmail.split("@")[0],
+    email: normalizedEmail,
+    branchName: emp.branchName?.trim() || "GELV INC Advertising",
+    branchCode: emp.branchCode?.trim() || "GELV-01",
+    role,
+    adminDbAccess: hasAdminDbAccess(role),
+    department: emp.department || (role.toLowerCase().includes("probationary") ? "Probationary" : "Branch Operations"),
+    status: "Active",
+    authProvider: emp.authProvider || "google",
+    createdAt: emp.createdAt || now,
+    lastLogin: emp.lastLogin || now,
+    picture: emp.picture || undefined,
+    nickname: emp.nickname || undefined,
+    recoveryNote:
+      emp.recoveryNote ||
+      (role.toLowerCase().includes("probationary")
+        ? "Auto-registered as Probationary Employee (no admin access)"
+        : "Auto-registered via authenticated sign-in"),
+  };
+
+  // Update local cache immediately
+  try {
+    const localList = readLocalEmployees();
+    const exists = localList.some((e) => e.email.trim().toLowerCase() === normalizedEmail);
+    if (!exists) {
+      writeLocalEmployees([record, ...localList]);
+    } else {
+      writeLocalEmployees(
+        localList.map((e) =>
+          e.email.trim().toLowerCase() === normalizedEmail
+            ? { ...e, lastLogin: record.lastLogin, picture: e.picture || record.picture, uid: e.uid || record.uid }
+            : e
+        )
+      );
+    }
+  } catch {
+    // ignore local cache errors
+  }
+
+  // Persist directly to Firestore employees collection so the Employee Tracker sees it across all devices & environments
+  await syncEmployeeToFirestore(record).catch((err) => {
+    console.warn("Could not sync self-registered employee to Firestore:", err);
+  });
+
+  return record;
+}
+
 async function readFirestoreEmployees(): Promise<EmployeeAccount[]> {
   if (!auth.currentUser) return [];
   const path = "employees";
@@ -216,6 +287,48 @@ async function readFirestoreEmployees(): Promise<EmployeeAccount[]> {
       handleFirestoreError(err, OperationType.LIST, path);
     }
     console.warn("Firestore employee list warning:", err);
+    return [];
+  }
+}
+
+async function readFirestoreRegisteredUsers(): Promise<EmployeeAccount[]> {
+  if (!auth.currentUser) return [];
+  const path = "users";
+  try {
+    const q = query(collection(db, path), limit(100));
+    const snap = await getDocs(q);
+    const list: EmployeeAccount[] = [];
+    for (const d of snap.docs) {
+      const data = d.data() as Record<string, any>;
+      const email = typeof data?.email === "string" ? data.email.trim().toLowerCase() : "";
+      if (!email) continue;
+      const role = typeof data.role === "string" && data.role.trim() ? data.role.trim() : "Probationary Employee";
+      const safeId = d.id.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 12);
+      const isGoogle =
+        typeof data.picture === "string" &&
+        (data.picture.includes("googleusercontent.com") || data.picture.includes("google"));
+      list.push({
+        id: `EMP-U-${safeId || "USER"}`,
+        uid: typeof data.id === "string" && data.id ? data.id : d.id,
+        name: typeof data.name === "string" && data.name.trim() ? data.name.trim() : email.split("@")[0],
+        email,
+        branchName: typeof data.branchName === "string" && data.branchName.trim() ? data.branchName.trim() : "GELV INC Advertising",
+        branchCode: typeof data.branchCode === "string" && data.branchCode.trim() ? data.branchCode.trim() : "GELV-01",
+        role,
+        adminDbAccess: hasAdminDbAccess(role),
+        department: role.toLowerCase().includes("probationary") ? "Probationary" : "Branch Operations",
+        status: "Active",
+        authProvider: isGoogle ? "google" : "password",
+        createdAt: typeof data.createdAt === "string" ? data.createdAt : new Date().toISOString(),
+        lastLogin: typeof data.lastLogin === "string" ? data.lastLogin : undefined,
+        picture: typeof data.picture === "string" ? data.picture : undefined,
+        nickname: typeof data.nickname === "string" && data.nickname.trim() ? data.nickname.trim() : undefined,
+        recoveryNote: "Synced from registered Firebase user account",
+      });
+    }
+    return list;
+  } catch (err) {
+    console.warn("Firestore registered users read warning:", err);
     return [];
   }
 }
@@ -234,14 +347,14 @@ function mergeEmployeeLists(primary: EmployeeAccount[], secondary: EmployeeAccou
 export async function fetchEmployeeDirectory(
   headers: Record<string, string>
 ): Promise<EmployeeAccount[]> {
+  let serverList: EmployeeAccount[] | null = null;
+
   try {
     const res = await fetch("/api/admin/employees", { headers });
     const { isJson, data } = await safeParseJsonResponse(res);
     if (isJson && res.ok && data?.success && Array.isArray(data.data)) {
-      writeLocalEmployees(data.data);
-      return data.data;
-    }
-    if (isJson && !res.ok && res.status === 403) {
+      serverList = data.data;
+    } else if (isJson && !res.ok && res.status === 403) {
       throw new Error(data?.error || `Access denied (HTTP ${res.status})`);
     }
   } catch (err: any) {
@@ -250,9 +363,22 @@ export async function fetchEmployeeDirectory(
     }
   }
 
+  const [fsEmployees, fsUsers] = await Promise.all([
+    readFirestoreEmployees().catch(() => [] as EmployeeAccount[]),
+    readFirestoreRegisteredUsers().catch(() => [] as EmployeeAccount[]),
+  ]);
+
+  // Priority: server directory > Firestore employees > Firestore registered users (catches every self-signup)
+  const cloudMerged = mergeEmployeeLists(fsEmployees, fsUsers);
+
+  if (serverList !== null) {
+    const merged = mergeEmployeeLists(serverList, cloudMerged);
+    writeLocalEmployees(merged);
+    return merged;
+  }
+
   const localList = readLocalEmployees();
-  const fsList = await readFirestoreEmployees();
-  const merged = fsList.length > 0 ? mergeEmployeeLists(fsList, localList) : localList;
+  const merged = cloudMerged.length > 0 ? mergeEmployeeLists(cloudMerged, localList) : localList;
   writeLocalEmployees(merged);
   return merged;
 }
@@ -403,14 +529,16 @@ export async function updateEmployeeProvision(
     });
     const { isJson, data } = await safeParseJsonResponse(res);
     if (isJson) {
-      if (!res.ok || !data?.success) {
+      if (res.ok && data?.success) {
+        const updatedEmp: EmployeeAccount = data.data;
+        const next = readLocalEmployees().map((e) => (e.id === updatedEmp.id ? updatedEmp : e));
+        writeLocalEmployees(next);
+        await syncEmployeeToFirestore(updatedEmp).catch(() => {});
+        return updatedEmp;
+      }
+      if (res.status !== 404) {
         throw new Error(data?.error || "Failed to update employee");
       }
-      const updatedEmp: EmployeeAccount = data.data;
-      const next = readLocalEmployees().map((e) => (e.id === updatedEmp.id ? updatedEmp : e));
-      writeLocalEmployees(next);
-      await syncEmployeeToFirestore(updatedEmp).catch(() => {});
-      return updatedEmp;
     }
   } catch (err: any) {
     const msg = err?.message || "";
@@ -419,7 +547,11 @@ export async function updateEmployeeProvision(
     }
   }
 
-  const list = mergeEmployeeLists(await readFirestoreEmployees().catch(() => []), readLocalEmployees());
+  const [fsEmployees, fsUsers] = await Promise.all([
+    readFirestoreEmployees().catch(() => [] as EmployeeAccount[]),
+    readFirestoreRegisteredUsers().catch(() => [] as EmployeeAccount[]),
+  ]);
+  const list = mergeEmployeeLists(mergeEmployeeLists(fsEmployees, fsUsers), readLocalEmployees());
   const idx = list.findIndex((e) => e.id === id || e.email.toLowerCase() === id.toLowerCase());
   if (idx === -1) throw new Error("Employee profile not found.");
 
@@ -608,8 +740,11 @@ export async function findEmployeeInCloudOrLocal(
   email: string
 ): Promise<EmployeeAccount | null> {
   const normalized = email.trim().toLowerCase();
-  const fsList = await readFirestoreEmployees().catch(() => []);
+  const [fsEmployees, fsUsers] = await Promise.all([
+    readFirestoreEmployees().catch(() => [] as EmployeeAccount[]),
+    readFirestoreRegisteredUsers().catch(() => [] as EmployeeAccount[]),
+  ]);
   const localList = readLocalEmployees();
-  const merged = mergeEmployeeLists(fsList, localList);
+  const merged = mergeEmployeeLists(mergeEmployeeLists(fsEmployees, fsUsers), localList);
   return merged.find((e) => e.email.trim().toLowerCase() === normalized) || null;
 }

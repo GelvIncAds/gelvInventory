@@ -290,14 +290,7 @@ function loadData() {
       saveData();
     }
 
-    // Keep only accounts connected to a @gmail.com address
-    const beforeEmpCount = employeesDb.length;
-    employeesDb = employeesDb.filter((emp) =>
-      String(emp.email || "").trim().toLowerCase().endsWith("@gmail.com")
-    );
-    if (employeesDb.length !== beforeEmpCount) {
-      saveData();
-    }
+    // Preserve all registered employee accounts across every email domain
 
     // Ensure all employees carry accurate adminDbAccess flag, enforce jade.gelv8@gmail.com as Admin Assistant, and write JSON files
     let employeesChanged = false;
