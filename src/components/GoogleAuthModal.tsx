@@ -58,16 +58,25 @@ export const GoogleAuthModal: React.FC = () => {
 
   if (!showAuthModal) return null;
 
+  const currentDomain =
+    typeof window !== "undefined" && window.location.hostname
+      ? window.location.hostname
+      : "gelvincads.github.io";
+  const currentOrigin =
+    typeof window !== "undefined" && window.location.origin
+      ? window.location.origin
+      : `https://${currentDomain}`;
+
   const handleCopyDomain = () => {
-    navigator.clipboard.writeText("gelvincads.github.io");
+    navigator.clipboard.writeText(currentDomain);
     setCopiedDomain(true);
     setTimeout(() => setCopiedDomain(false), 2000);
   };
 
   const isUnauthorizedDomain = authError && (
-    authError.includes("unauthorized-domain") || 
-    authError.includes("gelvincads.github.io") ||
-    authError.includes("Authorized domains")
+    authError.includes("unauthorized-domain") ||
+    authError.includes("Authorized domains") ||
+    authError.includes("internal-error")
   );
 
   const handleActualGoogleLogin = async () => {
@@ -213,7 +222,7 @@ export const GoogleAuthModal: React.FC = () => {
                 <AlertCircle className={`w-4 h-4 flex-shrink-0 mt-0.5 ${isUnauthorizedDomain ? "text-amber-400" : "text-rose-400"}`} />
                 <div className="flex-1 min-w-0">
                   <p className="font-bold text-xs uppercase tracking-[0.04em]">
-                    {isUnauthorizedDomain ? "GitHub Pages Domain Authorization Required" : "Authentication Notice"}
+                    {isUnauthorizedDomain ? "Domain Authorization Required" : "Authentication Notice"}
                   </p>
                   <p className="mt-1 leading-relaxed text-[11px]">{authError}</p>
                 </div>
@@ -234,16 +243,17 @@ export const GoogleAuthModal: React.FC = () => {
                   </div>
 
                   <div className="bg-slate-900 border border-slate-800 text-amber-300 px-2.5 py-1.5 rounded-sm font-mono text-[11px] font-semibold select-all flex items-center justify-between gap-2">
-                    <span>gelvincads.github.io</span>
-                    <span className="text-[10px] text-slate-500 font-sans font-normal">(No /gelvinc or https://)</span>
+                    <span className="truncate">{currentDomain}</span>
+                    <span className="text-[10px] text-slate-500 font-sans font-normal shrink-0">(No https:// or path)</span>
                   </div>
 
                   <div className="text-[11px] text-slate-400 space-y-1 pt-0.5">
                     <div className="font-semibold text-slate-200">How to authorize:</div>
                     <ol className="list-decimal pl-4 space-y-1">
                       <li>Open <a href="https://console.firebase.google.com/project/gen-lang-client-0842081261/authentication/settings" target="_blank" rel="noopener noreferrer" className="text-sky-400 hover:text-sky-300 underline font-semibold inline-flex items-center gap-0.5">Firebase Console Settings <ExternalLink className="w-2.5 h-2.5" /></a></li>
-                      <li>Go to <strong className="text-slate-200">Authorized domains</strong> &rarr; Click <strong className="text-slate-200">Add domain</strong></li>
-                      <li>Enter <code className="bg-slate-800 px-1 py-0.5 rounded-sm font-mono text-amber-300">gelvincads.github.io</code> and save.</li>
+                      <li>Go to <strong className="text-slate-200">Authorized domains</strong> &rarr; Click <strong className="text-slate-200">Add domain</strong> &rarr; Save <code className="bg-slate-800 px-1 py-0.5 rounded-sm font-mono text-amber-300">{currentDomain}</code>.</li>
+                      <li>In <a href="https://console.cloud.google.com/apis/credentials?project=gen-lang-client-0842081261" target="_blank" rel="noopener noreferrer" className="text-sky-400 hover:text-sky-300 underline font-semibold inline-flex items-center gap-0.5">Google Cloud Credentials <ExternalLink className="w-2.5 h-2.5" /></a>, add <code className="bg-slate-800 px-1 py-0.5 rounded-sm font-mono text-sky-300">{currentOrigin}</code> to Authorized JavaScript origins.</li>
+                      <li>In <a href="https://console.cloud.google.com/apis/credentials/consent?project=gen-lang-client-0842081261" target="_blank" rel="noopener noreferrer" className="text-sky-400 hover:text-sky-300 underline font-semibold inline-flex items-center gap-0.5">OAuth Consent Screen <ExternalLink className="w-2.5 h-2.5" /></a>, publish the app or add user emails under Test users.</li>
                     </ol>
                   </div>
 
@@ -264,7 +274,7 @@ export const GoogleAuthModal: React.FC = () => {
                 className="text-[10px] font-mono uppercase tracking-[0.04em] text-slate-500 hover:text-sky-400 inline-flex items-center gap-1 transition-colors"
               >
                 <Globe className="w-3 h-3" />
-                <span>{showDomainGuide ? "Hide Domain Guide" : "GitHub Pages Domain Guide"}</span>
+                <span>{showDomainGuide ? "Hide Domain Guide" : "External Domain Setup Guide"}</span>
               </button>
 
               {showDomainGuide && (
@@ -272,7 +282,7 @@ export const GoogleAuthModal: React.FC = () => {
                   <div className="flex items-center justify-between gap-2 font-semibold text-slate-100">
                     <span className="flex items-center gap-1.5">
                       <Globe className="w-3.5 h-3.5 text-sky-400" />
-                      GitHub Pages Domain Config
+                      External Domain Config
                     </span>
                     <button
                       type="button"
@@ -284,7 +294,7 @@ export const GoogleAuthModal: React.FC = () => {
                     </button>
                   </div>
                   <p className="text-slate-400 leading-relaxed">
-                    In <a href="https://console.firebase.google.com/project/gen-lang-client-0842081261/authentication/settings" target="_blank" rel="noopener noreferrer" className="text-sky-400 underline font-semibold">Firebase Console &rarr; Auth Settings</a>, whitelist <code className="bg-slate-900 border border-slate-800 px-1 rounded-sm font-mono text-amber-300">gelvincads.github.io</code> (omit subpath like <code className="text-rose-400">/gelvinc</code>).
+                    In <a href="https://console.firebase.google.com/project/gen-lang-client-0842081261/authentication/settings" target="_blank" rel="noopener noreferrer" className="text-sky-400 underline font-semibold">Firebase Console &rarr; Auth Settings</a>, whitelist <code className="bg-slate-900 border border-slate-800 px-1 rounded-sm font-mono text-amber-300">{currentDomain}</code> (omit <code className="text-rose-400">https://</code> and subpaths). Also add <code className="bg-slate-900 border border-slate-800 px-1 rounded-sm font-mono text-sky-300">{currentOrigin}</code> to Google Cloud OAuth Authorized JavaScript origins.
                   </p>
                 </div>
               )}

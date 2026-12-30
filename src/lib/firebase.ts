@@ -20,20 +20,19 @@ export const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfi
 // Initialize Firebase Auth
 export const auth = getAuth(app);
 
-// Initialize Google Auth Provider with Gmail send + Google Sheets + Drive file export capability
+// Base Google Auth Provider: standard sign-in only (no sensitive Workspace scopes)
+// Gmail and Sheets/Drive permissions are requested incrementally when those features are used,
+// preventing unverified-app / scope blocks when signing in outside AI Studio.
 export const GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
 export const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 export const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
 export const googleProvider = new GoogleAuthProvider();
-googleProvider.addScope(GMAIL_SEND_SCOPE);
-googleProvider.addScope(SHEETS_SCOPE);
-googleProvider.addScope(DRIVE_FILE_SCOPE);
 googleProvider.setCustomParameters({
   prompt: "select_account",
 });
 
-// In-memory cache only for Workspace OAuth access token (never persist in localStorage/sessionStorage)
+// In-memory cache only for Workspace OAuth access tokens (never persist in localStorage/sessionStorage)
 let cachedGmailAccessToken: string | null = null;
 let cachedSheetsAccessToken: string | null = null;
 
@@ -56,8 +55,6 @@ export function setCachedSheetsAccessToken(token: string | null): void {
 export async function requestGmailSendAccess(loginHint?: string): Promise<string> {
   const provider = new GoogleAuthProvider();
   provider.addScope(GMAIL_SEND_SCOPE);
-  provider.addScope(SHEETS_SCOPE);
-  provider.addScope(DRIVE_FILE_SCOPE);
   const customParams: Record<string, string> = {
     prompt: "consent select_account",
     include_granted_scopes: "true",
@@ -73,13 +70,11 @@ export async function requestGmailSendAccess(loginHint?: string): Promise<string
     throw new Error("Could not obtain Gmail permission token from Google sign-in.");
   }
   cachedGmailAccessToken = credential.accessToken;
-  cachedSheetsAccessToken = credential.accessToken;
   return credential.accessToken;
 }
 
 export async function requestGoogleSheetsAccess(loginHint?: string): Promise<string> {
   const provider = new GoogleAuthProvider();
-  provider.addScope(GMAIL_SEND_SCOPE);
   provider.addScope(SHEETS_SCOPE);
   provider.addScope(DRIVE_FILE_SCOPE);
   const customParams: Record<string, string> = {
@@ -96,7 +91,6 @@ export async function requestGoogleSheetsAccess(loginHint?: string): Promise<str
   if (!credential?.accessToken) {
     throw new Error("Could not obtain Google Sheets permission token from Google sign-in.");
   }
-  cachedGmailAccessToken = credential.accessToken;
   cachedSheetsAccessToken = credential.accessToken;
   return credential.accessToken;
 }

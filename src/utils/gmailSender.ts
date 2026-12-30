@@ -193,6 +193,10 @@ export function buildGmailWebComposeUrl(params: {
 export function formatGmailConnectError(err: any): string {
   const code = String(err?.code || "");
   const message = String(err?.message || "");
+  const currentHost =
+    typeof window !== "undefined" && window.location.hostname
+      ? window.location.hostname
+      : "this domain";
   if (code === "auth/popup-blocked") {
     return "Your browser blocked the Google sign-in popup. Allow pop-ups for this site and click again, or use 'Open in Gmail Web' below.";
   }
@@ -200,12 +204,15 @@ export function formatGmailConnectError(err: any): string {
     return "Google sign-in was closed before finishing. Click 'Connect & Send' again and approve Gmail send permission.";
   }
   if (code === "auth/unauthorized-domain") {
-    return "This domain is not authorized for Google sign-in yet. Use 'Open in Gmail Web' below or contact your administrator.";
+    return `Domain '${currentHost}' is not authorized in Firebase Console -> Authentication -> Settings -> Authorized domains. Add '${currentHost}' (no https:// or path), or use 'Open in Gmail Web' below.`;
   }
   if (code === "auth/account-exists-with-different-credential") {
     return "This email uses a different sign-in method. Sign in with your Google account directly or use 'Open in Gmail Web' below.";
   }
-  return message || "Could not connect to Google Gmail. Allow pop-ups and try again, or use 'Open in Gmail Web' below.";
+  if (message) {
+    return code && !message.includes(code) ? `${message} (${code})` : message;
+  }
+  return `Could not connect to Google Gmail${code ? ` (${code})` : ""}. Allow pop-ups and try again, or use 'Open in Gmail Web' below.`;
 }
 
 export async function sendGmailMessageWithAttachment(

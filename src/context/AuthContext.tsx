@@ -18,7 +18,6 @@ import {
   requestGoogleSheetsAccess,
   FirebaseUser 
 } from "../lib/firebase";
-import { GoogleAuthProvider } from "firebase/auth";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { OFFICIAL_BRANCHES } from "../data/branches";
 import { INITIAL_EMPLOYEES } from "../data/initialEmployees";
@@ -194,7 +193,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const connectGmailForSending = async (loginHint?: string): Promise<string> => {
     const token = await requestGmailSendAccess(loginHint || user?.email);
     setHasGmailAccess(Boolean(token));
-    setHasSheetsAccess(Boolean(token));
     return token;
   };
 
@@ -208,7 +206,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const connectGoogleSheets = async (loginHint?: string): Promise<string> => {
     const token = await requestGoogleSheetsAccess(loginHint || user?.email);
     setHasSheetsAccess(Boolean(token));
-    setHasGmailAccess(Boolean(token));
     return token;
   };
 
@@ -399,6 +396,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Helper to format Firebase errors
   const formatAuthError = (code: string, fallback: string): string => {
+    const currentHost =
+      typeof window !== "undefined" && window.location.hostname
+        ? window.location.hostname
+        : "this domain";
+
     switch (code) {
       case "auth/email-already-in-use":
         return "This email is already registered. Please switch to Sign In.";
@@ -411,15 +413,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       case "auth/invalid-credential":
         return "Invalid email or password. Please check your credentials or create a new account.";
       case "auth/popup-closed-by-user":
-        return "Google sign-in popup was closed before completion.";
+        return "Google sign-in popup was closed before completion. If it closed immediately, check that this domain is authorized in Firebase Console.";
+      case "auth/cancelled-popup-request":
+        return "Sign-in popup was cancelled because another sign-in request started. Please click the button once and wait for the popup.";
       case "auth/popup-blocked":
         return "The Google sign-in window was blocked by browser pop-up settings. Please allow pop-ups or use email sign-in.";
       case "auth/unauthorized-domain":
-        return "Firebase OAuth Error: Domain 'gelvincads.github.io' needs to be authorized in Firebase Console -> Authentication -> Settings -> Authorized domains. (Add only 'gelvincads.github.io' without paths). You can also sign in/up with Email & Password below instantly!";
+        return `Firebase OAuth Error (auth/unauthorized-domain): Domain '${currentHost}' is not authorized yet. Add '${currentHost}' (no https:// or subpath) in Firebase Console -> Authentication -> Settings -> Authorized domains, or sign in with Email & Password below.`;
+      case "auth/operation-not-allowed":
+        return "Google Sign-In is disabled in Firebase Console. Enable Google under Authentication -> Sign-in method -> Google.";
+      case "auth/account-exists-with-different-credential":
+        return "An account already exists with this email using a different sign-in method (such as Email & Password). Sign in with that method instead.";
+      case "auth/web-storage-unsupported":
+        return "Browser storage or cookies are blocked in this browser/webview. Enable cookies or open the site in Chrome/Safari to sign in with Google.";
+      case "auth/invalid-api-key":
+      case "auth/app-not-authorized":
+      case "auth/configuration-not-found":
+        return `Firebase Auth configuration error (${code}) for '${currentHost}'. Verify your API key HTTP referrer restrictions and Authorized domains in Google Cloud / Firebase Console.`;
+      case "auth/internal-error":
+        return `Google Sign-In encountered an internal error (auth/internal-error) on '${currentHost}'. Verify Authorized domains, OAuth Authorized JavaScript origins, and OAuth consent screen test users in Firebase / Google Cloud Console.`;
       case "auth/network-request-failed":
         return "Network connection error. Please check your internet connection.";
       default:
-        return fallback;
+        if (code && fallback && !fallback.includes(code)) {
+          return `${fallback} (${code})`;
+        }
+        return fallback || `Authentication failed${code ? ` (${code})` : ""}.`;
     }
   };
 
@@ -828,13 +847,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsAuthLoading(true);
     try {
       const result = await signInWithPopup(auth, googleProvider);
-      const credential = GoogleAuthProvider.credentialFromResult(result);
-      if (credential?.accessToken) {
-        setCachedGmailAccessToken(credential.accessToken);
-        setCachedSheetsAccessToken(credential.accessToken);
-        setHasGmailAccess(true);
-        setHasSheetsAccess(true);
-      }
       const fbUser = result.user;
       const userEmail = fbUser.email?.toLowerCase() || "";
       const isUserAdmin = isAdminEmail(userEmail);

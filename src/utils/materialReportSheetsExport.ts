@@ -91,6 +91,10 @@ const APPROVED_HEADERS = [
 export function formatSheetsConnectError(err: any): string {
   const code = String(err?.code || "");
   const message = String(err?.message || "");
+  const currentHost =
+    typeof window !== "undefined" && window.location.hostname
+      ? window.location.hostname
+      : "this domain";
   if (code === "auth/popup-blocked") {
     return "Your browser blocked the Google sign-in popup. Allow pop-ups for this site and click 'Reconnect Google Sheets' again.";
   }
@@ -98,12 +102,15 @@ export function formatSheetsConnectError(err: any): string {
     return "Google sign-in was closed before finishing. Click again and allow Google Sheets permission.";
   }
   if (code === "auth/unauthorized-domain") {
-    return "This domain is not authorized for Google sign-in yet. Contact your administrator to add it in Firebase Auth.";
+    return `Domain '${currentHost}' is not authorized in Firebase Console -> Authentication -> Settings -> Authorized domains. Add '${currentHost}' (no https:// or path) and try again.`;
   }
   if (code === "auth/account-exists-with-different-credential") {
     return "This email uses a different sign-in method. Sign in with Google directly to connect Google Sheets.";
   }
-  return message || "Could not connect to Google Sheets. Allow pop-ups and try again.";
+  if (message) {
+    return code && !message.includes(code) ? `${message} (${code})` : message;
+  }
+  return `Could not connect to Google Sheets${code ? ` (${code})` : ""}. Allow pop-ups and try again.`;
 }
 
 async function parseWorkspaceError(res: Response, fallback: string): Promise<Error> {
