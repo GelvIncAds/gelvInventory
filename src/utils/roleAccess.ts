@@ -5,18 +5,17 @@ import { TemporaryAdminClearance } from "../types";
  * Corporate Role Hierarchy Tiers
  * 5 - Executive (CEO) — Full Admin DB Access
  * 4 - Senior Management (Operations Manager) — Full Admin DB Access
- * 3 - Branch Management (Branch Manager) — Full Admin DB Access
  * 2 - Administration (Admin Executive, Admin Assistant) — Full Admin DB Access
- * 1 - Field & Sales Supervision (Field Supervisor, Sales Executive) — Standard Branch Access Only
- * 0 - Staff & Production (Sales Assistant, Graphic Artist, Logistics) — Standard Branch Access Only
+ * 1 - Branch Management & Field Supervision (Branch Manager, Field Supervisor, Sales Executive) — Branch Access Only
+ * 0 - Staff & Production (Sales Assistant, Graphic Artist, Logistics) — Branch Access Only
  */
 export const ROLE_HIERARCHY_RANK: Record<string, number> = {
   "CEO": 5,
   "Operations Manager": 4,
-  "Branch Manager": 3,
   "Admin Executive": 2,
   "Admin": 2,
   "Admin Assistant": 2,
+  "Branch Manager": 1,
   "Field Supervisor": 1,
   "Sales Executive": 1,
   "Sales Assistant": 0,
@@ -24,13 +23,12 @@ export const ROLE_HIERARCHY_RANK: Record<string, number> = {
   "Logistics": 0,
 };
 
-export const ADMIN_DB_MINIMUM_RANK = 2; // Admin / Admin Assistant / Admin Executive and above
+export const ADMIN_DB_MINIMUM_RANK = 2; // Admin / Admin Assistant / Admin Executive and above (excludes Branch Manager)
 
 export const ADMIN_DB_ELIGIBLE_ROLES: readonly string[] = [
   "Admin Assistant",
   "Admin",
   "Admin Executive",
-  "Branch Manager",
   "Operations Manager",
   "CEO",
 ];
@@ -55,9 +53,10 @@ export function hasActiveTemporaryClearance(
 }
 
 /**
- * Returns true if the given role is "Admin" (Admin Assistant / Admin Executive)
- * or higher ("Branch Manager", "Operations Manager", "CEO"),
+ * Returns true if the given role is "Admin" (Admin Assistant / Admin Executive),
+ * "Operations Manager", or "CEO",
  * OR if the user holds an active Temporary Trainee Admin Clearance.
+ * Branch Managers have branch-only access.
  */
 export function hasAdminDbAccess(
   role?: string | null,
@@ -76,10 +75,16 @@ export function hasAdminDbAccess(
   }
 
   const normalized = trimmed.toLowerCase();
+  if (normalized.includes("branch manager")) {
+    return false;
+  }
+
   if (
     normalized.includes("ceo") ||
     normalized.includes("chief executive") ||
-    normalized.includes("manager") ||
+    normalized.includes("operations manager") ||
+    normalized.includes("ops manager") ||
+    normalized.includes("general manager") ||
     normalized.includes("admin")
   ) {
     return true;
@@ -94,8 +99,8 @@ export function getRoleTierRank(role?: string | null): number {
   if (trimmed in ROLE_HIERARCHY_RANK) return ROLE_HIERARCHY_RANK[trimmed];
   const lower = trimmed.toLowerCase();
   if (lower.includes("ceo")) return 5;
-  if (lower.includes("operations manager")) return 4;
-  if (lower.includes("manager")) return 3;
+  if (lower.includes("operations manager") || lower.includes("ops manager") || lower.includes("general manager")) return 4;
+  if (lower.includes("branch manager")) return 1;
   if (lower.includes("admin")) return 2;
   if (lower.includes("supervisor") || lower.includes("sales executive")) return 1;
   return 0;
@@ -115,7 +120,7 @@ export function getRoleAccessMeta(
   const rank = getRoleTierRank(role);
   const roleHasAccess = hasAdminDbAccess(role);
   const tempActive = hasActiveTemporaryClearance(temporaryClearance);
-  const hasAccess = roleHasAccess || tempActive;
+  const isBranchManager = String(role || "").toLowerCase().includes("branch manager");
 
   if (rank >= 5) {
     return {
@@ -127,17 +132,17 @@ export function getRoleAccessMeta(
       description: "Full corporate authority across all Admin DB consoles, personnel, and inventory.",
     };
   }
-  if (rank >= 3) {
+  if (rank >= 4) {
     return {
       hasAccess: true,
       isTemporary: false,
       rank,
-      tierLabel: "Management Tier",
-      badgeText: "Admin DB Access (Manager+)",
-      description: "Management clearance granting full access to Admin DB Portal and branch controls.",
+      tierLabel: "Senior Management Tier",
+      badgeText: "Admin DB Access (Operations Mgr)",
+      description: "Senior management clearance granting full access to Admin DB Portal and HQ controls.",
     };
   }
-  if (rank >= 2) {
+  if (rank >= 2 && roleHasAccess) {
     return {
       hasAccess: true,
       isTemporary: false,
@@ -157,12 +162,22 @@ export function getRoleAccessMeta(
       description: `Temporary trainee admin clearance active until ${new Date(temporaryClearance.expiresAt).toLocaleString()}.`,
     };
   }
+  if (isBranchManager) {
+    return {
+      hasAccess: false,
+      isTemporary: false,
+      rank,
+      tierLabel: "Branch Management Tier",
+      badgeText: "Branch Access Only",
+      description: "Branch-level access only. Admin DB requires Admin, Operations Manager, CEO role, or Temporary Trainee Clearance.",
+    };
+  }
   return {
     hasAccess: false,
     isTemporary: false,
     rank,
     tierLabel: rank === 1 ? "Supervisory / Sales Tier" : "Branch Staff Tier",
     badgeText: "No Admin DB Access",
-    description: "Standard branch portal access only. Admin DB requires Admin, Manager, CEO role, or Temporary Trainee Clearance.",
+    description: "Standard branch portal access only. Admin DB requires Admin, Operations Manager, CEO role, or Temporary Trainee Clearance.",
   };
 }

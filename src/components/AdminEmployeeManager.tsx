@@ -536,7 +536,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
         </div>
         <h3 className="text-lg font-black text-white">Employee Accounts &amp; Admin DB Restricted</h3>
         <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
-          Your role (<strong className="text-white">{user.role}</strong>) does not have Admin DB access. Only roles <strong className="text-amber-300">Admin</strong> (Admin Assistant / Executive) or higher (<strong className="text-amber-300">Branch Manager</strong>, <strong className="text-amber-300">Operations Manager</strong>, <strong className="text-amber-300">CEO</strong>) are permitted.
+          Your role (<strong className="text-white">{user.role}</strong>) has branch-only access and does not have Admin DB access. Only roles <strong className="text-amber-300">Admin</strong> (Admin Assistant / Executive), <strong className="text-amber-300">Operations Manager</strong>, and <strong className="text-amber-300">CEO</strong> are permitted.
         </p>
       </div>
     );
@@ -629,7 +629,7 @@ export const AdminEmployeeManager: React.FC<AdminEmployeeManagerProps> = ({ onSw
           <div className="flex items-start sm:items-center space-x-2.5 text-amber-200">
             <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
             <span>
-              <strong className="text-amber-300">Admin DB Clearance Rule:</strong> Permanent access applies to <strong className="text-white">Admin</strong> (<span className="text-amber-200">Admin Assistant, Admin Executive</span>) and higher (<span className="text-amber-200">Branch Manager, Operations Manager, CEO</span>). Standard staff can receive time-limited <strong className="text-violet-300">Temporary Trainee Admin Clearance</strong> via the clock action.
+              <strong className="text-amber-300">Admin DB Clearance Rule:</strong> Permanent access applies to <strong className="text-white">Admin</strong> (<span className="text-amber-200">Admin Assistant, Admin Executive</span>), <span className="text-amber-200">Operations Manager</span>, and <span className="text-amber-200">CEO</span>. Branch Managers and branch staff have branch-only access (or time-limited <strong className="text-violet-300">Temporary Trainee Admin Clearance</strong> via the clock action).
             </span>
           </div>
           <span className="text-[11px] font-mono text-amber-300/80 shrink-0">

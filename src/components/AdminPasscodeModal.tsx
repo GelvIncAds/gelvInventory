@@ -18,7 +18,7 @@ export const AdminPasscodeModal: React.FC = () => {
     setError(null);
 
     if (isRoleBlocked) {
-      setError(`Access denied for role "${user?.role}". Admin DB is restricted to Admin (Admin Assistant / Executive), Manager (Branch / Operations), and CEO roles.`);
+      setError(`Access denied for role "${user?.role}". Admin DB is restricted to Admin (Admin Assistant / Executive), Operations Manager, and CEO roles.`);
       return;
     }
 
@@ -75,7 +75,7 @@ export const AdminPasscodeModal: React.FC = () => {
                 <span>Access Restricted by Role</span>
               </div>
               <p className="leading-relaxed text-rose-200/90">
-                Role <strong className="text-white">{user?.role}</strong> has standard branch access only. Admin DB requires <strong>Admin</strong>, <strong>Manager</strong>, or <strong>CEO</strong> clearance.
+                Role <strong className="text-white">{user?.role}</strong> has branch-only access. Admin DB requires <strong>Admin</strong>, <strong>Operations Manager</strong>, or <strong>CEO</strong> clearance.
               </p>
             </div>
             <button
@@ -152,7 +152,7 @@ export const AdminPasscodeModal: React.FC = () => {
 
         <div className="pt-3 border-t border-slate-800 text-[11px] text-slate-400 flex items-center gap-2">
           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-          <span>Authorized Admin, Manager, and CEO accounts receive clearance upon sign-in.</span>
+          <span>Authorized Admin, Operations Manager, and CEO accounts receive clearance upon sign-in.</span>
         </div>
       </div>
     </div>

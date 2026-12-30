@@ -48,7 +48,6 @@ const ADMIN_DB_ROLES = new Set([
   "Admin",
   "Admin Assistant",
   "Admin Executive",
-  "Branch Manager",
   "Operations Manager",
   "CEO",
 ]);
@@ -59,10 +58,13 @@ function hasAdminDbAccess(role?: string | null): boolean {
   if (!trimmed) return false;
   if (ADMIN_DB_ROLES.has(trimmed)) return true;
   const lower = trimmed.toLowerCase();
+  if (lower.includes("branch manager")) return false;
   return (
     lower.includes("ceo") ||
     lower.includes("chief executive") ||
-    lower.includes("manager") ||
+    lower.includes("operations manager") ||
+    lower.includes("ops manager") ||
+    lower.includes("general manager") ||
     lower.includes("admin")
   );
 }
@@ -291,6 +293,7 @@ function loadData() {
     }
 
     // Ensure all employees carry accurate adminDbAccess flag, enforce jade.gelv8@gmail.com as Admin Assistant, and write JSON files
+    let employeesChanged = false;
     employeesDb = employeesDb.map((emp) => {
       const isJade = emp.email?.trim().toLowerCase() === "jade.gelv8@gmail.com";
       const normalizedRole =
@@ -303,11 +306,18 @@ function loadData() {
         branchName: isJade ? (emp.branchName && emp.branchName !== "Great Print & Sign" ? emp.branchName : "GELV INC Advertising") : emp.branchName,
         branchCode: isJade ? (emp.branchCode && emp.branchCode !== "GPS-02" ? emp.branchCode : "GELV-01") : emp.branchCode,
       };
+      const computedAccess = hasEmployeeAdminAccess(updatedEmp);
+      if (emp.adminDbAccess !== computedAccess || emp.role !== normalizedRole) {
+        employeesChanged = true;
+      }
       return {
         ...updatedEmp,
-        adminDbAccess: hasEmployeeAdminAccess(updatedEmp),
+        adminDbAccess: computedAccess,
       };
     });
+    if (employeesChanged) {
+      saveData();
+    }
     employeesDb.forEach((emp) => {
       saveUserProvisioningJson(emp, "System Bootstrapping & Directory Initialization");
     });
@@ -675,11 +685,11 @@ async function startServer() {
         effectiveRole = callerEmail === "jade.gelv8@gmail.com" ? "Admin Assistant" : "Admin";
       }
       const tempActive = emp ? hasActiveTempClearance(emp.temporaryAdminClearance) : false;
-      const authorized = Boolean((effectiveRole && hasAdminDbAccess(effectiveRole)) || tempActive || isKnownAdminEmail || callerAdminSession);
+      const authorized = Boolean((effectiveRole && hasAdminDbAccess(effectiveRole)) || tempActive || isKnownAdminEmail);
       if (!authorized) {
         return {
           authorized: false,
-          error: `Access denied: Role '${effectiveRole || "Standard User"}' does not have Admin Sub-Strain clearance. Required: Admin Assistant/Executive, Branch/Operations Manager, CEO, or active Temporary Trainee Clearance.`,
+          error: `Access denied: Role '${effectiveRole || "Standard User"}' has branch-only access and does not have Admin Sub-Strain clearance. Required: Admin Assistant/Executive, Operations Manager, CEO, or active Temporary Trainee Clearance.`,
         };
       }
       return {
@@ -725,7 +735,7 @@ async function startServer() {
 
     return {
       authorized: false,
-      error: "Admin Sub-Strain access denied: Valid Admin, Manager, CEO role or HQ Admin clearance required.",
+      error: "Admin Sub-Strain access denied: Valid Admin, Operations Manager, CEO role or HQ Admin clearance required.",
     };
   };
 
@@ -759,10 +769,8 @@ async function startServer() {
       ? 2
       : roleLower.includes("ceo")
       ? 5
-      : roleLower.includes("operations manager")
+      : roleLower.includes("operations manager") || roleLower.includes("ops manager") || roleLower.includes("general manager")
       ? 4
-      : roleLower.includes("manager")
-      ? 3
       : 2;
 
     res.json({
@@ -775,8 +783,8 @@ async function startServer() {
         ? "Trainee Admin (Temporary)"
         : clearanceRank >= 5
         ? "Executive Tier"
-        : clearanceRank >= 3
-        ? "Management Tier"
+        : clearanceRank >= 4
+        ? "Senior Management Tier"
         : "Admin Tier",
       clearanceRank,
       permissions: {
@@ -1600,8 +1608,9 @@ async function startServer() {
     const effectiveBranchCode = matchedEmp?.branchCode || callerBranchCode;
     const effectiveBranchName = matchedEmp?.branchName || callerBranchName;
 
-    // Exceptions: Admins (Admin Assistant / Admin Executive), Managers (Branch / Operations Manager), CEO,
+    // Exceptions: Admins (Admin Assistant / Admin Executive), Operations Manager, CEO,
     // and trainee admins with active temporary clearance can view all requisitions.
+    // Branch Managers and staff are strictly scoped to their own branch.
     // Also allow explicit admin-passcode HQ sessions when no non-privileged employee identity is bound.
     const canViewAllRequisitions = Boolean(
       (effectiveRole && hasAdminDbAccess(effectiveRole)) ||
@@ -1627,7 +1636,7 @@ async function startServer() {
         return matchesCode || matchesName;
       });
     } else {
-      // Privileged roles (Admin, Manager, CEO) can filter across any branch or view all
+      // Privileged roles (Admin, Operations Manager, CEO) can filter across any branch or view all
       if (branchCode && typeof branchCode === "string" && branchCode !== "All") {
         list = list.filter(r => r.branchCode.toLowerCase() === branchCode.toLowerCase());
       } else if (branchName && typeof branchName === "string" && branchName !== "All") {
@@ -1931,7 +1940,7 @@ async function startServer() {
     const isPrivileged = Boolean(
       (effectiveRole && hasAdminDbAccess(effectiveRole)) ||
       (matchedEmp && hasActiveTempClearance(matchedEmp.temporaryAdminClearance)) ||
-      callerAdminSession
+      (!callerEmail && !callerRole && callerAdminSession)
     );
     if (isPrivileged) return true;
 

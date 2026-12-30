@@ -34,12 +34,12 @@ export const AdminSubStrainGuard: React.FC<AdminSubStrainGuardProps> = ({
           <p className="text-xs text-slate-400 leading-relaxed max-w-md mx-auto">
             {isRoleBlocked ? (
               <>
-                Your account role (<strong className="text-white">{user?.role || "Branch Staff"}</strong>) is scoped to the standard branch workspace. Admin access is restricted to{" "}
-                <strong className="text-amber-300">Admin</strong>, <strong className="text-amber-300">Manager</strong>, and <strong className="text-amber-300">CEO</strong> accounts.
+                Your account role (<strong className="text-white">{user?.role || "Branch Staff"}</strong>) is scoped to branch access only. Admin access is restricted to{" "}
+                <strong className="text-amber-300">Admin</strong>, <strong className="text-amber-300">Operations Manager</strong>, and <strong className="text-amber-300">CEO</strong> accounts.
               </>
             ) : (
               <>
-                Sign in with an authorized Admin, Manager, or CEO account—or unlock the HQ Admin session—to enter the admin console.
+                Sign in with an authorized Admin, Operations Manager, or CEO account—or unlock the HQ Admin session—to enter the admin console.
               </>
             )}
           </p>

@@ -700,7 +700,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         </div>
         <h2 className="text-xl font-black text-white">Admin DB Access Restricted</h2>
         <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
-          Your account role (<strong className="text-white">{user.role || "Branch Staff"}</strong>) does not have permission to access the Admin DB Console. Only roles <strong className="text-amber-300">Admin</strong> (Admin Assistant / Admin Executive) or higher (<strong className="text-amber-300">Branch Manager</strong>, <strong className="text-amber-300">Operations Manager</strong>, <strong className="text-amber-300">CEO</strong>) are authorized.
+          Your account role (<strong className="text-white">{user.role || "Branch Staff"}</strong>) is scoped to branch access only and does not have permission to access the Admin DB Console. Only roles <strong className="text-amber-300">Admin</strong> (Admin Assistant / Admin Executive), <strong className="text-amber-300">Operations Manager</strong>, and <strong className="text-amber-300">CEO</strong> are authorized.
         </p>
       </div>
     );
