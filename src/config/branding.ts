@@ -11,3 +11,8 @@ export const SITE_LOGO_URL = SITE_LOGO_FILE.startsWith("http")
   ? SITE_LOGO_FILE
   : `${BASE_URL}${SITE_LOGO_FILE.replace(/^\/+/, "")}`;
 export const SITE_LOGO_ALT = "GELV INC Advertising Logo";
+
+export const LANDING_BACKGROUND_FILE = "assets/aistudio/image_80252f68.png";
+export const LANDING_BACKGROUND_URL = LANDING_BACKGROUND_FILE.startsWith("http")
+  ? LANDING_BACKGROUND_FILE
+  : `${BASE_URL}${LANDING_BACKGROUND_FILE.replace(/^\/+/, "")}`;

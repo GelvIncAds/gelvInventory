@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Package, Search, X, ArrowRight } from "lucide-react";
 import type { AdItem } from "../types";
 import { getItemStockCondition } from "../utils/stockThresholds";
-import { SITE_LOGO_ALT, SITE_LOGO_URL } from "../config/branding";
+import { LANDING_BACKGROUND_URL, SITE_LOGO_ALT, SITE_LOGO_URL } from "../config/branding";
 
 interface SearchLandingPageProps {
   items: AdItem[];
@@ -129,8 +129,21 @@ export const SearchLandingPage: React.FC<SearchLandingPageProps> = ({
 
   return (
     <div className="relative flex-1 w-full bg-slate-950 text-slate-100 flex items-center justify-center px-4 sm:px-6 py-10 overflow-x-hidden">
+      {/* Full-bleed landing page photo */}
+      <div
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+        aria-hidden="true"
+      >
+        <img
+          src={LANDING_BACKGROUND_URL}
+          alt=""
+          className="w-full h-full object-cover object-center blur-md scale-[1.06]"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/75 via-slate-950/42 to-slate-950/58" />
+      </div>
+
       {/* Centered live search box */}
-      <div className="relative w-full max-w-2xl -mt-10 sm:-mt-14">
+      <div className="relative z-10 w-full max-w-2xl -mt-10 sm:-mt-14">
         <div className="flex items-center justify-center gap-3 mb-5">
           <div className="h-16 flex items-center justify-center shrink-0">
             <img
@@ -144,13 +157,13 @@ export const SearchLandingPage: React.FC<SearchLandingPageProps> = ({
             <div className="text-lg sm:text-xl font-bold uppercase tracking-[0.08em] text-slate-100">
               GELV INC <span className="text-sky-400">Advertising</span>
             </div>
-            <div className="text-[11px] uppercase tracking-[0.08em] text-slate-400">
+            <div className="text-[11px] font-medium uppercase tracking-[0.08em] text-slate-300">
               Live Inventory Search
             </div>
           </div>
         </div>
         <div
-          className={`flex items-center h-12 sm:h-13 px-3.5 sm:px-4 rounded-sm bg-slate-900 border transition-colors duration-150 ${
+          className={`flex items-center h-12 sm:h-13 px-3.5 sm:px-4 rounded-sm bg-slate-900/95 backdrop-blur-sm shadow-2xl shadow-black/25 border transition-colors duration-150 ${
             hasQuery
               ? "border-sky-500/70 ring-1 ring-sky-500/25"
               : "border-slate-700/90 hover:border-slate-600 focus-within:border-sky-500/70 focus-within:ring-1 focus-within:ring-sky-500/25"
