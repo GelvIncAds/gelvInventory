@@ -127,12 +127,51 @@ service cloud.firestore {
       allow write: if isAuthenticated();
     }
 
+    // Validation blueprint for strictly private per-user landing page preferences
+    function isValidLandingPreference(data) {
+      return data.keys().hasAll(['ownerUid', 'blurLevel', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'blurLevel', 'backgroundDataUrl', 'updatedAt'])
+        && data.ownerUid is string
+        && data.ownerUid == request.auth.uid
+        && data.ownerUid.size() >= 1
+        && data.ownerUid.size() <= 128
+        && data.blurLevel is number
+        && data.blurLevel >= 0
+        && data.blurLevel <= 5
+        && (!('backgroundDataUrl' in data) || (
+          data.backgroundDataUrl is string
+          && data.backgroundDataUrl.size() >= 25
+          && data.backgroundDataUrl.size() <= 700000
+          && data.backgroundDataUrl[0:11] == 'data:image/'
+        ))
+        && data.updatedAt is string
+        && data.updatedAt.size() >= 10
+        && data.updatedAt.size() <= 40;
+    }
+
     // User profiles can be read by authenticated users, written by owner
     match /users/{userId} {
       allow read: if isAuthenticated();
       allow write: if isOwner(userId)
         && (!('nickname' in request.resource.data) || (request.resource.data.nickname is string && request.resource.data.nickname.size() <= 40))
         && (!('picture' in request.resource.data) || (request.resource.data.picture is string && request.resource.data.picture.size() <= 80000));
+
+      // Strictly private per-user preferences (e.g., personal landing page background & blur)
+      match /preferences/{prefId} {
+        allow get: if isOwner(userId) && isValidId(prefId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(prefId)
+          && prefId == 'landing'
+          && isValidLandingPreference(request.resource.data);
+        allow update: if isOwner(userId)
+          && isValidId(prefId)
+          && prefId == 'landing'
+          && isValidLandingPreference(request.resource.data)
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blurLevel', 'backgroundDataUrl', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(prefId) && prefId == 'landing';
+      }
 
       // Per-user hidden chat messages (Delete For Me)
       match /hidden_chat/{messageId} {

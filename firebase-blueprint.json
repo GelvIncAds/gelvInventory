@@ -1,0 +1,42 @@
+{
+  "entities": {
+    "LandingPreference": {
+      "title": "LandingPreference",
+      "description": "Strictly private per-user landing page background photo and blur level preference. Readable and writable only by the owning user.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "blurLevel": {
+          "type": "number",
+          "description": "Discrete blur preset level from 0 (0px) to 5 (24px)."
+        },
+        "backgroundDataUrl": {
+          "type": "string",
+          "description": "Compressed base64 image data URL for the user's private landing page background.",
+          "minLength": 25,
+          "maxLength": 700000
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO-8601 timestamp of the latest update.",
+          "minLength": 10,
+          "maxLength": 40
+        }
+      },
+      "required": ["ownerUid", "blurLevel", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": {
+        "$ref": "#/entities/LandingPreference"
+      },
+      "description": "Owner-only subcollection storing private personal UI preferences (prefId='landing'). No other user can read, list, write, or delete these documents."
+    }
+  }
+}
