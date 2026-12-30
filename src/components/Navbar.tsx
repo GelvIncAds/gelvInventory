@@ -120,12 +120,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="flex items-center gap-2 text-left whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-sky-500 rounded-sm group cursor-pointer"
               title="Return to landing page"
             >
-              <div className="w-7 h-7 rounded-sm bg-slate-800 border border-slate-600/80 flex items-center justify-center overflow-hidden group-hover:border-sky-500/80 transition-colors shrink-0">
+              <div className="h-8 flex items-center justify-center shrink-0">
                 <img
                   src={SITE_LOGO_URL}
                   alt={SITE_LOGO_ALT}
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
+                  className="h-8 w-auto object-contain transition-transform duration-150 group-hover:scale-105"
                 />
               </div>
               <div className="leading-none">

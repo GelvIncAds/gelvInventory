@@ -132,12 +132,12 @@ export const SearchLandingPage: React.FC<SearchLandingPageProps> = ({
       {/* Centered live search box */}
       <div className="relative w-full max-w-2xl -mt-10 sm:-mt-14">
         <div className="flex items-center justify-center gap-3 mb-5">
-          <div className="w-12 h-12 rounded-sm overflow-hidden border border-slate-700/90 bg-slate-900 shrink-0">
+          <div className="h-16 flex items-center justify-center shrink-0">
             <img
               src={SITE_LOGO_URL}
               alt={SITE_LOGO_ALT}
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover"
+              className="h-16 w-auto object-contain"
             />
           </div>
           <div className="leading-tight">
