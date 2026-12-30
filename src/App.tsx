@@ -13,6 +13,7 @@ import { UserProfileView } from "./components/UserProfileView";
 import { SiteSettingsView } from "./components/SiteSettingsView";
 import { NotebookLMView } from "./components/NotebookLMView";
 import { SearchLandingPage } from "./components/SearchLandingPage";
+import { LoginPage } from "./components/LoginPage";
 import { FloatingTeamChat } from "./components/FloatingTeamChat";
 import { hasAdminDbAccess } from "./utils/roleAccess";
 import { buildAdminSubStrainHeaders } from "./admin/adminApiClient";
@@ -136,10 +137,11 @@ function MainApp() {
   const fetchInventoryRef = useRef(fetchInventory);
   fetchInventoryRef.current = fetchInventory;
 
-  // Trigger fetch on filter change
+  // Trigger fetch on filter change (only when authenticated)
   useEffect(() => {
+    if (!user) return;
     fetchInventory(true);
-  }, [fetchInventory]);
+  }, [fetchInventory, user]);
 
   // Live build-version check on every reload, focus, visibility return, and reconnect
   useEffect(() => {
@@ -147,7 +149,9 @@ function MainApp() {
 
     const handleLiveResync = () => {
       void checkForUpdatedBuild();
-      void fetchInventoryRef.current(false);
+      if (user) {
+        void fetchInventoryRef.current(false);
+      }
     };
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
@@ -163,10 +167,11 @@ function MainApp() {
       window.removeEventListener("online", handleLiveResync);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, []);
+  }, [user]);
 
-  // Real-time inventory live subscription (local mutations always; remote Firestore/SSE/cross-tab when autoRefresh is on)
+  // Real-time inventory live subscription (only active when signed in)
   useEffect(() => {
+    if (!user) return;
     const unsubscribe = subscribeToInventoryLive({
       enableRemoteSync: autoRefresh,
       onUpdate: (liveAllItems) => {
@@ -184,7 +189,7 @@ function MainApp() {
       },
     });
     return () => unsubscribe();
-  }, [autoRefresh]);
+  }, [autoRefresh, user]);
 
   const canUseAdminDb = Boolean(isAdmin && (!user || hasAdminDbAccess(user.role, user.temporaryAdminClearance)));
 
@@ -225,15 +230,23 @@ function MainApp() {
     return () => window.removeEventListener("popstate", handlePopState);
   }, [canUseAdminDb, activeTab]);
 
-  // Forward to Profile view when user signs in or triggers profile redirect while logged in
+  // Land on the landing page after signing in; reset private view state on sign out
   useEffect(() => {
     if (!prevUserRef.current && user) {
-      setActiveTab("profile");
-    } else if (!user && (activeTab === "profile" || activeTab === "settings")) {
-      setActiveTab("catalog");
+      const openedAdminUrl =
+        typeof window !== "undefined" && isAdminSubStrainPath(window.location.pathname);
+      if (openedAdminUrl && canUseAdminDb) {
+        setActiveTab("admin");
+      } else {
+        setActiveTab("landing");
+      }
+    } else if (prevUserRef.current && !user) {
+      setSelectedItemModal(null);
+      setSearchQuery("");
+      setActiveTab("landing");
     }
     prevUserRef.current = user;
-  }, [user, activeTab]);
+  }, [user, canUseAdminDb]);
 
   useEffect(() => {
     if (redirectToProfileTrigger > 0 && user) {
@@ -347,9 +360,29 @@ function MainApp() {
     0
   );
 
+  if (!user) {
+    return <LoginPage />;
+  }
+
   if (activeTab === "landing") {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-sky-600 selection:text-white">
+        {authSuccessMessage && (
+          <div className="fixed top-14 right-4 z-50 max-w-md bg-slate-900 text-emerald-300 px-3.5 py-2.5 rounded-sm border border-emerald-500/50 flex items-center justify-between gap-3 animate-in slide-in-from-top-4 duration-200">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-400" />
+              <span className="text-xs font-medium">{authSuccessMessage}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAuthSuccessMessage(null)}
+              className="text-slate-400 hover:text-white p-0.5 rounded-sm cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
         <Navbar
           activeTab={activeTab}
           setActiveTab={setActiveTab}
